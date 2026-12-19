@@ -1,0 +1,136 @@
+// Every sound is made here from noise and tones, so there are no audio files.
+const Sound = (() => {
+  let ctx = null, out = null, noise = null, volume = 0.8, scratch = null, grain = null;
+  const surface = { wood: 'wood', table: 'wood' }; // what the tray rim and the table are made of
+
+  function start() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return true; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC();
+    out = ctx.createGain();
+    out.gain.value = volume;
+    const comp = ctx.createDynamicsCompressor();
+    out.connect(comp); comp.connect(ctx.destination);
+    noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return true;
+  }
+  addEventListener('pointerdown', start, { capture: true });
+  addEventListener('keydown', start, { capture: true });
+
+  function setVolume(v) { volume = v; if (out) out.gain.value = v; }
+
+  function burst(t, dest, { type = 'bandpass', freq, q = 1, gain, decay }) {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noise; f.type = type; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    s.connect(f); f.connect(g); g.connect(dest);
+    s.start(t, Math.random() * 1.5, decay + 0.02);
+  }
+  function tone(t, dest, freq, gain, decay, type = 'sine') {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + decay + 0.02);
+  }
+
+  function hit(t, kind, power, x = 0, exact = false) {
+    if (!exact) kind = surface[kind] || kind;
+    const pan = ctx.createStereoPanner(), j = 0.9 + Math.random() * 0.25;
+    pan.pan.value = Math.max(-0.7, Math.min(0.7, x / 7)); pan.connect(out);
+    if (kind === 'dice') {
+      burst(t, pan, { freq: 3600 * j, q: 2.5, gain: 0.9 * power, decay: 0.03 });
+      tone(t, pan, 2500 * j, 0.22 * power, 0.035); tone(t, pan, 4150 * j, 0.12 * power, 0.025);
+    } else if (kind === 'stone') {
+      burst(t, pan, { freq: 2500 * j, q: 2, gain: 0.8 * power, decay: 0.03 });
+      tone(t, pan, 1750 * j, 0.26 * power, 0.035); tone(t, pan, 3300 * j, 0.12 * power, 0.025); tone(t, pan, 240 * j, 0.2 * power, 0.04);
+    } else if (kind === 'metal') {
+      burst(t, pan, { freq: 3000 * j, q: 1.5, gain: 0.45 * power, decay: 0.025 });
+      tone(t, pan, 890 * j, 0.16 * power, 0.22); tone(t, pan, 2370 * j, 0.10 * power, 0.17); tone(t, pan, 4480 * j, 0.05 * power, 0.11);
+    } else if (kind === 'wood' || kind === 'place') {
+      burst(t, pan, { freq: 1300 * j, q: 1.4, gain: 0.8 * power, decay: 0.05 });
+      tone(t, pan, 410 * j, 0.45 * power, 0.08); tone(t, pan, 930 * j, 0.2 * power, 0.05);
+    } else {
+      burst(t, pan, { type: 'lowpass', freq: 1100 * j, gain: 0.85 * power, decay: 0.055 });
+      tone(t, pan, 165 * j, 0.6 * power, 0.07); burst(t, pan, { freq: 3000 * j, q: 1.5, gain: 0.16 * power, decay: 0.02 });
+    }
+  }
+
+  // Dice rattling in the hand, then the impacts from the physics, at their real times.
+  function roll(hits, delay, count) {
+    if (!start()) return;
+    const t0 = ctx.currentTime + 0.02;
+    if (count > 1) for (let t = 0.12; t < delay - 0.05; t += 0.028 + Math.random() * 0.035) hit(t0 + t, 'dice', 0.1 + Math.random() * 0.22, 0);
+    hits.forEach(h => hit(t0 + delay + h.t, h.kind, 0.15 + h.power * 0.85, h.x));
+  }
+  function place(x = 0) { if (start()) hit(ctx.currentTime, 'place', 0.28, x); }
+
+  // A draughts piece put down on the board or on another piece: both of them sound.
+  function piece(made, on, power, x) { if (!start()) return; const t = ctx.currentTime; hit(t, made, power * 0.75, x, true); hit(t + 0.004, on, power * 0.6, x, true); }
+  // Pieces thrown beside the board, from the physics.
+  function clatter(hits, made) {
+    if (!start()) return;
+    const t0 = ctx.currentTime + 0.01;
+    hits.slice(0, 60).forEach(h => { const p = 0.10 + h.power * 0.6; hit(t0 + h.t, made, h.kind === 'table' ? p * 0.45 : p, h.x, true); if (h.kind !== 'piece') hit(t0 + h.t, h.kind, p * 0.8, h.x); });
+  }
+
+  // A steel ball of the Newton's cradle, some way off.
+  function clack(v) { if (ctx && v > 0.05) { const t = ctx.currentTime; tone(t, out, 3150, 0.030 * v, 0.06); tone(t, out, 5200, 0.018 * v, 0.04); burst(t, out, { freq: 4200, q: 2, gain: 0.03 * v, decay: 0.012 }); } }
+
+  // Graphite on paper: a soft hiss, broken up by the grain of the paper. `speed` is how
+  // fast the tip moves (0..1); a slow tip is nearly silent.
+  function paperGrain(rate) {
+    const n = rate * 2, buf = ctx.createBuffer(1, n, rate), d = buf.getChannelData(0);
+    let hiss = 0, body = 0, grain = 0.5, to = 0.5, left = 0;
+    for (let i = 0; i < n; i++) {
+      if (--left < 0) { left = rate * (0.004 + Math.random() * 0.014); to = 0.25 + 0.75 * Math.random() * Math.random(); }
+      grain += (to - grain) * 0.006;
+      const w = Math.random() * 2 - 1;
+      hiss += (w - hiss) * 0.42; body += (w - body) * 0.09; // keeps the middle, drops harsh highs and rumble
+      d[i] = (hiss - body) * grain;
+    }
+    for (let i = 0, m = rate * 0.03; i < m; i++) d[i] = d[i] * i / m + d[n - Math.floor(m) + i] * (1 - i / m); // loop without a click
+    return buf;
+  }
+  function pencilDown() {
+    if (!start()) return;
+    pencilUp();
+    grain ??= paperGrain(ctx.sampleRate);
+    const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = grain; s.loop = true; s.loopEnd = 1.97; s.playbackRate.value = 0.9 + Math.random() * 0.15;
+    lp.type = 'lowpass'; lp.frequency.value = 3000; lp.Q.value = 0.3;
+    g.gain.value = 0;
+    s.connect(lp); lp.connect(g); g.connect(out);
+    s.start(0, Math.random() * 1.8);
+    scratch = { s, g, lp };
+    burst(ctx.currentTime, out, { type: 'lowpass', freq: 700, gain: 0.035, decay: 0.018 }); // the tip touching down
+  }
+  function pencilMove(speed) {
+    if (!scratch) return;
+    const t = ctx.currentTime;
+    scratch.g.gain.setTargetAtTime(0.045 + 0.33 * Math.sqrt(speed), t, 0.03);
+    scratch.lp.frequency.setTargetAtTime(2300 + 1900 * speed, t, 0.04);
+  }
+  function pencilUp() {
+    if (!scratch) return;
+    const { s, g } = scratch; scratch = null;
+    g.gain.setTargetAtTime(0, ctx.currentTime, 0.022); s.stop(ctx.currentTime + 0.15);
+  }
+
+  function chime(notes, gap = 0.09) {
+    if (!start()) return;
+    notes.forEach((f, i) => {
+      const t = ctx.currentTime + i * gap;
+      tone(t, out, f, 0.3, 0.7); tone(t, out, f * 4, 0.07, 0.18); tone(t, out, f * 2, 0.08, 0.35);
+    });
+  }
+  const fivedive = () => chime([523, 659, 784, 1047, 1319, 1568]);
+  const win = () => chime([392, 523, 659, 784, 659, 784, 1047], 0.13);
+
+  function setSurfaces(rim, table) { surface.wood = rim; surface.table = table; }
+
+  return { setVolume, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win };
+})();

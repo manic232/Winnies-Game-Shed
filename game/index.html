@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winnie’s Game Shed</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="table" aria-hidden="true"></canvas>
+<div id="diceButtons"></div>
+<div id="squares"></div>
+
+<header id="bar">
+  <button type="button" id="openHome">The Shed</button>
+  <h1 id="gameTitle">Five Dive</h1>
+  <nav>
+    <button type="button" id="openPlayers">Players &amp; new game</button>
+    <button type="button" id="openScores">High scores</button>
+    <button type="button" id="openStats">Statistics</button>
+    <button type="button" id="openRules">Rules</button>
+    <button type="button" id="openStyle">Table style</button>
+    <button type="button" id="openSettings">Settings</button>
+    <button type="button" id="exit">Exit</button>
+  </nav>
+</header>
+
+<section id="controls" aria-label="Game">
+  <p id="status" aria-live="polite"></p>
+  <div class="actions" data-for="fivedive">
+    <button type="button" id="roll"><span id="rollText">Roll</span><span id="rollsLeft" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    <button type="button" id="write" hidden></button>
+    <button type="button" id="undo" hidden>Undo last score</button>
+    <button type="button" id="endGame" hidden>End game</button>
+    <button type="button" data-go="players" hidden>Players &amp; new game</button>
+    <button type="button" data-go="shed" hidden>Back to the shed</button>
+  </div>
+  <div class="actions" data-for="draughts">
+    <button type="button" id="again" hidden>Play again</button>
+    <button type="button" id="undoMove" hidden>Undo last move</button>
+    <button type="button" id="offerDraw" hidden>Offer a draw</button>
+    <button type="button" id="resign" hidden>Resign</button>
+    <button type="button" data-go="players" hidden>Players &amp; new game</button>
+    <button type="button" data-go="shed" hidden>Back to the shed</button>
+  </div>
+</section>
+
+<main id="sheetArea"><div id="page"><canvas id="pageUnder" aria-hidden="true"></canvas><div id="sheet"></div><canvas id="pageOver" aria-hidden="true"></canvas><i id="pageEar" hidden></i></div></main>
+
+<dialog id="homeDialog" aria-labelledby="homeTitle">
+  <div class="room">
+  <canvas id="shed" aria-hidden="true"></canvas>
+  <div class="lid">
+    <canvas id="spider" aria-hidden="true"></canvas>
+    <header class="sign">
+      <h2 id="homeTitle"><small data-paint="yellow">Winnie’s</small> Game Shed</h2>
+      <p class="edition" data-version data-paint="yellow"></p>
+    </header>
+    <div class="shelf">
+      <div class="gameSlot" data-box="fivedive">
+        <div class="box">
+          <button type="button" class="gameCard" id="playFiveDive" aria-describedby="fivediveState" autofocus>
+            <canvas id="fivedivePicture" width="720" height="560" aria-hidden="true"></canvas>
+            <b>Five Dive</b>
+            <span class="facts"><span><strong>1–6</strong> players</span><span>Ages <strong>8+</strong></span><span><strong>30</strong> mins</span></span>
+          </button>
+        </div>
+        <div class="ticket"><span id="fivediveState"></span><button type="button" class="gameSettings" id="fivediveSettings" aria-label="Five Dive settings">Settings</button></div>
+      </div>
+      <div class="gameSlot" data-box="draughts">
+        <div class="box">
+          <button type="button" class="gameCard" id="playDraughts" aria-describedby="draughtsState">
+            <canvas id="draughtsPicture" width="720" height="560" aria-hidden="true"></canvas>
+            <b>Draughts</b>
+            <span class="facts"><span><strong>2</strong> players</span><span>Ages <strong>6+</strong></span><span><strong>20</strong> mins</span></span>
+          </button>
+        </div>
+        <div class="ticket"><span id="draughtsState"></span><button type="button" class="gameSettings" id="draughtsSettings" aria-label="Draughts settings">Settings</button></div>
+      </div>
+      <p class="later"><span>More games to come</span></p>
+    </div>
+    <nav>
+      <button type="button" id="homeSettings">General settings</button>
+      <button type="button" id="openAbout">About</button>
+      <button type="button" id="homeExit">Exit</button>
+    </nav>
+  </div>
+  </div>
+</dialog>
+
+<dialog id="playersDialog" aria-labelledby="playersTitle">
+  <h2 id="playersTitle">Who’s playing?</h2>
+  <p class="note" id="playersNote"></p>
+  <ul id="roster"></ul>
+  <fieldset id="sides" hidden></fieldset>
+  <form id="playerForm" autocomplete="off">
+    <h3 id="formTitle">Add a player</h3>
+    <div class="row">
+      <label for="playerName">Name</label>
+      <input id="playerName" maxlength="14" spellcheck="false">
+      <button type="submit" id="playerSave">Add player</button>
+      <button type="button" id="playerCancel" class="plain" hidden>Cancel</button>
+    </div>
+    <div class="row">
+      <label for="playerKind">Played by</label>
+      <select id="playerKind"><option value="0">A person</option></select>
+    </div>
+    <fieldset id="diceColour"><legend>Dice colour</legend><div id="colours"></div></fieldset>
+    <p class="error" id="playerError" role="alert"></p>
+  </form>
+  <footer>
+    <button type="button" class="plain" data-close>Close</button>
+    <button type="button" class="plain" id="swapSides" hidden>Swap sides</button>
+    <button type="button" class="main" id="startGame">Start game</button>
+  </footer>
+</dialog>
+
+<dialog id="scoresDialog" aria-labelledby="scoresTitle">
+  <h2 id="scoresTitle">High scores</h2>
+  <div id="scoresBody"></div>
+  <footer>
+    <button type="button" class="danger" id="resetScores">Reset scores…</button>
+    <button type="button" class="main" data-close autofocus>Done</button>
+  </footer>
+</dialog>
+
+<dialog id="statsDialog" aria-labelledby="statsTitle">
+  <h2 id="statsTitle">Five Dive statistics</h2>
+  <div id="statsWho" role="group" aria-label="Player"></div>
+  <div id="statsBody"></div>
+  <footer><button type="button" class="main" data-close>Done</button></footer>
+  <div id="tip" hidden></div>
+</dialog>
+
+<dialog id="settingsDialog" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">Settings</h2>
+  <section data-for="fivedive">
+  <label class="setting"><input type="checkbox" id="setHints"><span><b>Show possible scores</b>Pencils in faintly what each open box would score. Leave this off to work it out yourself.</span></label>
+  <label class="setting"><input type="checkbox" id="setTotals"><span><b>Show running totals</b>Adds up the upper, lower and grand totals as you go. When off, they’re filled in at the end of the game.</span></label>
+  <label class="setting" id="undoRow"><input type="checkbox" id="setUndo"><span><b>Allow undo</b>Lets a player take back the box they just filled in, until the next roll. <em id="undoNote"></em></span></label>
+  </section>
+  <section data-for="draughts">
+  <label class="setting"><input type="checkbox" id="setMoves"><span><b>Show possible moves</b>Lights up the pieces you can move, and where the one you’ve picked up can go.</span></label>
+  <label class="setting"><input type="checkbox" id="setSwap"><span><b>Swap sides each game</b>Play again gives each player the other pieces, so you take turns going first.</span></label>
+  <label class="setting" id="undoMoveRow"><input type="checkbox" id="setUndoMove"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it. <em id="undoMoveNote"></em></span></label>
+  </section>
+  <section data-for="shared">
+  <h3>Table and sound</h3>
+  <label class="setting choice"><span><b>Evening lighting</b>Warm lamplight, or a low sun when you’re playing on grass. <small id="eveningNote"></small></span><select id="setEvening"><option value="off">Off</option><option value="on">On</option><option value="auto">By time of day</option></select></label>
+  <label class="setting"><input type="checkbox" id="setWear"><span><b>Marks and wear</b>Coffee stains, cup rings, small tears in the felt, knocks on the trays, scuffs on the board, nicks in the dice and pieces, and well-used paper. Grass stays clean.</span></label>
+  <label class="setting slider"><span><b>Sound volume</b></span><input type="range" id="setVolume" min="0" max="1" step="0.05"></label>
+  <label class="setting"><input type="checkbox" id="setBack"><span><b>Background sound</b>Quietly repeats a recording while you play. Each table can have its own.</span></label>
+  <div class="recording">
+    <p id="backState" role="status"></p>
+    <p>Put recordings in the <b>background sounds</b> folder, next to the file that starts the game. Name each one after its table, such as <b id="backExample"></b>. Tables without their own use <b>Any table.mp3</b>, if there is one.</p>
+    <p>You can find free recordings at <b>freesound.org</b>. There’s a shortcut to it in that folder, or copy the address into your browser. Downloading needs a free account.</p>
+    <button type="button" class="plain" id="copyFreesound">Copy address</button>
+  </div>
+  <label class="setting slider" id="backVolumeRow"><span><b>Background volume</b>Remembered for each recording.</span><input type="range" id="setBackVolume" min="0.05" max="1" step="0.05"></label>
+  <h3>Window</h3>
+  <label class="setting"><input type="checkbox" id="setExit"><span><b>Ask before exiting</b>Checks with you before the game closes.</span></label>
+  <label class="setting"><input type="checkbox" id="setFull"><span><b>Full screen</b>Fills the display at its full resolution. You can also press F11. When the game starts, it goes full screen on your first click.</span></label>
+  </section>
+  <p class="note" id="settingsNote">Sound, lighting, wear and full screen are the same for every game. You’ll find them in <b>The Shed</b>, under <b>General settings</b>.</p>
+  <footer><button type="button" class="main" data-close>Done</button></footer>
+</dialog>
+
+<dialog id="styleDialog" aria-labelledby="styleTitle">
+  <h2 id="styleTitle">Table style</h2>
+  <fieldset><legend>Board</legend><div class="looks" id="look-board"></div></fieldset>
+  <fieldset><legend>Board frame</legend><div class="looks" id="look-frame"></div></fieldset>
+  <fieldset><legend>Dark pieces</legend><div class="looks" id="look-dark"></div></fieldset>
+  <fieldset><legend>Light pieces</legend><div class="looks" id="look-light"></div></fieldset>
+  <fieldset><legend>Felt</legend><div class="looks" id="look-felt"></div></fieldset>
+  <fieldset><legend>Table</legend><div class="looks" id="look-table"></div></fieldset>
+  <fieldset><legend>Dice trays</legend><div class="looks" id="look-tray"></div></fieldset>
+  <footer><button type="button" class="main" data-close>Done</button></footer>
+</dialog>
+
+<dialog id="rulesDialog" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle">How to play</h2>
+  <p>Fill in all 13 boxes on your score sheet, one each turn. The highest grand total wins. On your own, try to beat your best score.</p>
+
+  <h3>Your turn</h3>
+  <ul>
+    <li>Roll all five dice. You can stop there, or roll again up to two more times.</li>
+    <li>Before each extra roll, keep any dice you like and roll the rest. You can change your mind and roll dice you kept earlier.</li>
+    <li>When you’ve finished rolling, you must fill in one open box. If the dice don’t fit any box you have left, one of them has to take a zero.</li>
+    <li>Each box can be used only once, in any order.</li>
+  </ul>
+
+  <h3>Upper section</h3>
+  <p>Add up only the dice that match the box. These dice score 9 in Threes, 2 in Twos or 4 in Fours:</p>
+  <p data-dice="33324"></p>
+  <p>If the upper section adds up to <b>63 or more</b>, you get a <b>35-point bonus</b>. Three of each number gets you exactly 63, but any mix that reaches it counts.</p>
+
+  <h3>Lower section</h3>
+  <table class="rules">
+    <tbody>
+      <tr><th scope="row">3 of a kind</th><td>At least three dice the same. Add up <b>all five dice</b>, not just the three.</td><td data-dice="55521">18</td></tr>
+      <tr><th scope="row">4 of a kind</th><td>At least four dice the same. Add up <b>all five dice</b>.</td><td data-dice="22226">14</td></tr>
+      <tr><th scope="row">Full house</th><td>Three of one number and two of another.</td><td data-dice="33355">25</td></tr>
+      <tr><th scope="row">Small straight</th><td>Any four numbers in a row.</td><td data-dice="12346">30</td></tr>
+      <tr><th scope="row">Large straight</th><td>Five numbers in a row.</td><td data-dice="23456">40</td></tr>
+      <tr><th scope="row">Five Dive</th><td>All five dice the same.</td><td data-dice="11111">50</td></tr>
+      <tr><th scope="row">Chance</th><td>Anything. Add up all five dice.</td><td data-dice="14566">22</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Extra Five Dives</h3>
+  <p>If you roll another Five Dive after scoring 50 in the Five Dive box, you get a <b>100-point bonus</b> every time. If you put a zero there, there’s no bonus.</p>
+  <p>Either way, you still fill in a box, in this order:</p>
+  <ol>
+    <li>Use the upper box for that number if it’s open.</li>
+    <li>If it isn’t, use any open lower box. Full house, small straight and large straight score their full 25, 30 and 40.</li>
+    <li>If the lower section is full too, put a zero in any open upper box.</li>
+  </ol>
+
+  <h3>In this game</h3>
+  <ul>
+    <li>To choose who goes first, the usual way is for everyone to roll all five dice, with the highest total starting. Then pick the players in that order.</li>
+    <li>Computer players roll the same fair dice as you, and see only their own card.</li>
+    <li>Now and then a die bounces out of the tray. It still counts, and you can keep it or roll it again as usual.</li>
+  </ul>
+  <p class="note">Five Dive is a five-dice game in the style of the traditional games Yacht and Generala.</p>
+  <footer><button type="button" class="main" data-close>Done</button></footer>
+</dialog>
+
+<dialog id="draughtsRules" aria-labelledby="draughtsRulesTitle">
+  <h2 id="draughtsRulesTitle">How to play draughts</h2>
+  <p>Take all of the other player’s pieces, or leave them with no move they can make.</p>
+
+  <h3>Moving</h3>
+  <ul>
+    <li>Drag a piece to the square you want, or click the piece and then the square. Click the piece again, or press Esc, to put it back down.</li>
+    <li>The dark pieces go first, and then you take turns. Everything happens on the dark squares.</li>
+    <li>A piece moves one square diagonally forwards, onto an empty square.</li>
+  </ul>
+
+  <h3>Taking pieces</h3>
+  <ul>
+    <li>If one of the other player’s pieces is diagonally in front of yours and the square beyond it is empty, you jump over it and take it.</li>
+    <li>If you land where you can jump again, you carry on with the same piece until it has no more to take. Go straight to the last square to make all the jumps at once.</li>
+    <li><b>If you can take a piece, you have to.</b> If there’s a choice, any of them will do, even if another would take more.</li>
+  </ul>
+
+  <h3>Kings</h3>
+  <ul>
+    <li>A piece that reaches the far side of the board becomes a king, and another piece is put on top of it, crown side up. Its turn ends there, even if it could jump again.</li>
+    <li>Kings move and jump backwards as well as forwards, still one square at a time.</li>
+    <li>Kings can be taken like any other piece.</li>
+  </ul>
+
+  <h3>Winning and drawing</h3>
+  <ul>
+    <li>You win when the other player has no pieces left, can’t move, or resigns.</li>
+    <li>It’s a draw if the same position comes up three times with the same player to move, or if each side makes 40 moves without a piece being taken or an uncrowned piece moving.</li>
+    <li>You can also offer a draw. A computer agrees if the game is well under way and it isn’t ahead.</li>
+  </ul>
+
+  <h3>In this game</h3>
+  <ul>
+    <li>The slip of paper shows whose turn it is and how many pieces each side has taken.</li>
+    <li>Pieces that are taken get tossed to the side of the board. Each player’s pile is on their own right. Every piece has a crown on its underside, so you’ll see some in the piles.</li>
+    <li>Choose who has which pieces under <b>Players &amp; new game</b>. <b>Play again</b> swaps the sides, so you take turns going first. You can turn that off in <b>Settings</b>.</li>
+  </ul>
+  <p class="note">These are the usual British rules, also called English draughts or American checkers.</p>
+  <footer><button type="button" class="main" data-close>Done</button></footer>
+</dialog>
+
+<dialog id="aboutDialog" aria-labelledby="aboutTitle">
+  <canvas id="aboutDice" width="1016" height="380" aria-hidden="true"></canvas>
+  <h2 id="aboutTitle">Winnie’s Game Shed</h2>
+  <p class="note" data-version></p>
+  <p class="lead">This game shed is 100% AI-generated, directed by Michael Winn.</p>
+  <p>All of the code, graphics and built-in sounds were made by Claude, an AI by Anthropic. Michael came up with the ideas, decided how it should look and play, and tested it.</p>
+  <p>AI isn’t for everyone, so it’s only fair to be open about how this was made.</p>
+  <footer><button type="button" class="main" data-close>Done</button></footer>
+</dialog>
+
+<dialog id="overDialog" aria-labelledby="overTitle">
+  <h2 id="overTitle"></h2>
+  <p class="note" id="overNote"></p>
+  <ol id="overList"></ol>
+  <p class="looks"><button type="button" class="plain" data-close>Look at the table</button> <button type="button" class="plain" id="overScores">All results</button></p>
+  <footer>
+    <button type="button" class="plain" data-go="shed">Back to the shed</button>
+    <button type="button" class="plain" data-go="players">Players &amp; new game</button>
+    <button type="button" class="main" id="overAgain">Play again</button>
+  </footer>
+</dialog>
+
+<dialog id="askDialog" aria-labelledby="askTitle">
+  <h2 id="askTitle"></h2>
+  <p id="askText"></p>
+  <footer>
+    <button type="button" class="plain" id="askNo">Cancel</button>
+    <button type="button" class="danger" id="askYes"></button>
+  </footer>
+</dialog>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<div id="pencil" aria-hidden="true">
+  <svg width="300" height="300" viewBox="0 0 300 300">
+    <defs>
+      <linearGradient id="pBody" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="#ffdf6b"/><stop offset=".3" stop-color="#fbc21f"/><stop offset=".32" stop-color="#f2ae08"/>
+        <stop offset=".68" stop-color="#e89b00"/><stop offset=".7" stop-color="#b87000"/><stop offset="1" stop-color="#8f5200"/>
+      </linearGradient>
+      <linearGradient id="pWood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f8dfb4"/><stop offset=".6" stop-color="#dfb57c"/><stop offset="1" stop-color="#a97842"/></linearGradient>
+      <linearGradient id="pMetal" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#dfe6e8"/><stop offset=".25" stop-color="#fff"/><stop offset=".6" stop-color="#8d989c"/><stop offset="1" stop-color="#4c5558"/></linearGradient>
+      <linearGradient id="pRubber" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffb3b3"/><stop offset=".5" stop-color="#ee7f86"/><stop offset="1" stop-color="#b04c58"/></linearGradient>
+      <filter id="pBlur" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="4"/></filter>
+    </defs>
+    <g transform="translate(0 300) rotate(-24)"><path d="M4 0 L40 -5 H270 V7 H40Z" fill="#000" opacity=".3" filter="url(#pBlur)"/></g>
+    <g transform="translate(0 300) rotate(-47)">
+      <path d="M0 0 L44 -10 V10Z" fill="url(#pWood)"/>
+      <path d="M0 0 L13 -3 Q11 0 13 3Z" fill="#33343a"/>
+      <path d="M44 -10 Q37 -7 43 -3.500 Q36 0 43 3.500 Q37 7 44 10 H262 V-10Z" fill="url(#pBody)"/>
+      <rect x="262" y="-10.500" width="22" height="21" rx="1.500" fill="url(#pMetal)"/>
+      <path d="M267 -10V10M272 -10V10M277 -10V10" stroke="#59646a" stroke-width="1" opacity=".6"/>
+      <path d="M284 -9.500 H300 Q307 -9 307 0 Q307 9 300 9.500 H284Z" fill="url(#pRubber)"/>
+    </g>
+  </svg>
+</div>
+
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <filter id="graphite" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="4" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.600 2.420" result="grain"/>
+    <feComposite in="SourceGraphic" in2="grain" operator="in"/>
+  </filter>
+</svg>
+
+<p id="noWebGL" hidden>The dice need WebGL 2, which this browser has turned off. Open the game in an up-to-date Edge, Chrome or Firefox with hardware acceleration switched on.</p>
+
+<script src="rules.js"></script>
+<script src="draughts-rules.js"></script>
+<script src="looks.js"></script>
+<script src="daylight.js"></script>
+<script src="physics.js"></script>
+<script src="toss.js"></script>
+<script src="audio.js"></script>
+<script src="backdrop.js"></script>
+<script src="props.js"></script>
+<script src="table3d.js"></script>
+<script src="village.js"></script>
+<script src="furnishings.js"></script>
+<script src="spider.js"></script>
+<script src="shed.js"></script>
+<script src="computer.js"></script>
+<script src="hand.js"></script>
+<script src="paper.js"></script>
+<script src="stats.js"></script>
+<script src="draughts.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

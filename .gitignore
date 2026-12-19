@@ -1,0 +1,7 @@
+# Players, scores and settings
+saves/
+
+# Your own recordings
+background sounds/*
+!background sounds/Read me.txt
+!background sounds/Freesound (free recordings).url
