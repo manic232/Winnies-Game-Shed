@@ -1,10 +1,11 @@
-// The Game Shed itself, with its players, settings and saved scores, and the game of Five Dive.
-// Draughts is in draughts.js.
+// The Game Shed itself, with its players, settings and saved scores, and the game of Five Dice.
+// Draughts is in draughts.js, Reversi in reversi.js, Chess in chess.js, 4 In Line in four.js, Peg Solitaire in peg.js and Dominoes in dominoes.js.
 (() => {
   const $ = id => document.getElementById(id);
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const wait = ms => new Promise(r => setTimeout(r, ms));
+  let unpaused = null; // while the game is paused, a promise that it will carry on
+  const wait = ms => new Promise(r => setTimeout(r, ms)).then(() => unpaused);
 
   const COLOURS = {
     red: { name: 'Red', hex: '#c8101e', pip: '#ffffff', clear: 0.6 },
@@ -16,15 +17,21 @@
     ivory: { name: 'Ivory', hex: '#f1e8d2', pip: '#17171b', clear: 0.12 },
     black: { name: 'Black', hex: '#191a20', pip: '#ffffff', clear: 0.3 },
   };
-  const MAX_PLAYERS = 6, VERSION = 'v0.1 Beta';
+  const MAX_PLAYERS = 6, VERSION = 'v0.2 Beta';
 
   // ---- saved data ----
   const KEY = 'fivedive.v1';
-  const store = { players: [], games: [], lineup: [], current: null, dice: {}, playing: 'fivedive', draughts: { games: [], lineup: [], current: null }, settings: { hints: false, moves: false, undoMove: false, swap: true, totals: true, volume: 0.8, undo: false, confirmExit: true, wear: true, evening: 'on', back: true, backVolumes: {}, fullscreen: false, look: {} } };
+  const store = { players: [], games: [], lineup: [], current: null, dice: {}, playing: 'fivedive', draughts: { games: [], lineup: [], current: null }, reversi: { games: [], lineup: [], current: null }, chess: { games: [], lineup: [], current: null }, four: { games: [], lineup: [], current: null }, peg: { games: [], lineup: [], current: null }, dominoes: { games: [], lineup: [], current: null }, settings: { view: 'medium', hints: false, moves: false, draughtsOwn: false, undoMove: false, swap: true, showSquares: false, countDiscs: true, swapDiscs: true, undoDisc: false, chessMoves: false, chessLetters: true, swapChess: true, undoChess: false, fourHint: false, fourTurns: true, undoFour: false, pegMoves: false, undoPeg: false, pegBoard: 'classic', pegMiddle: false, dominoGame: 'draw', dominoOne: false, dominoPairs: false, dominoOwn: false, dominoHint: false, dominoHide: true, undoDomino: false, totals: true, volume: 0.8, undo: false, confirmExit: true, wear: true, arachnophobia: false, evening: 'on', back: true, backVolumes: {}, fullscreen: false, look: {} } };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved) Object.assign(store, saved, { settings: { ...store.settings, ...saved.settings } });
   } catch (e) { console.warn('Saved data could not be read', e); }
+  // Saves from v0.1 had computer players you added yourself, at one of five levels. Any that have played are kept.
+  store.players = store.players.filter(p => {
+    if (!p.cpu) return true;
+    const sat = x => x.games.some(g => g.ids?.includes(p.id) || g.results?.some(r => r.id === p.id)) || x.current?.ids.includes(p.id);
+    p.level = [2, 4, 6, 7, 9][p.cpu - 1]; delete p.cpu; return [store, store.draughts, store.reversi, store.chess, store.four].some(sat);
+  });
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { console.warn('Could not save', e); } }
 
   // ---- state on screen ----
@@ -34,13 +41,15 @@
   let picked = null;          // box chosen but not written yet
   let moves = [];             // dice being moved to or from the keep tray
   let playing = 'fivedive';    // the game that's out on the table
-  let draughts;
+  let boards = {};            // the games for two, played on a board: { draughts, reversi, chess, four }, peg, which is for one, and dominoes, which is for up to four
+  const rival = () => boards[playing], anyBoard = fn => Object.values(boards).some(fn); // the one that's out, if it is one of those
 
-  const player = id => store.players.find(p => p.id === id) || { id, name: '?', colour: 'red' };
+  const everyone = () => [...store.players, ...Computer.OPPONENTS]; // the people who play, then the computer opponents
+  const player = id => everyone().find(p => p.id === id) || { id, name: '?', colour: 'red' };
   const nowId = () => game.ids[game.turn % game.ids.length];
   const nowCard = () => game.cards[nowId()];
   const canWrite = () => game && !over && !busy && game.rolls > 0;
-  const levelOf = p => Computer.LEVELS[p.cpu];            // undefined for people
+  const levelOf = p => p.level;                           // 1 to 10 for a computer, and undefined for people
   const cpuTurn = () => !!(game && !over && levelOf(player(nowId())));
   const canClick = () => canWrite() && !cpuTurn();
 
@@ -208,6 +217,7 @@
   let turnNo = 0; // goes up whenever a computer's turn is started afresh, which stops the old one
   async function computerTurn() {
     const run = ++turnNo, g = game; if (!g) return;
+    if (!over) for (const id of g.ids) Computer.ready(levelOf(player(id))); // the best player needs a while to prepare
     const mine = () => run === turnNo && playing === 'fivedive' && game === g && cpuTurn();
     const pause = async ms => { // also waits for any open window to be closed
       await wait(ms);
@@ -215,7 +225,8 @@
       return mine();
     };
     if (!await pause(g.undo ? 3500 : 600)) return; // long enough to reach for Undo
-    const turn = g.turn, level = player(nowId()).cpu, card = nowCard();
+    const turn = g.turn, level = levelOf(player(nowId())), card = nowCard();
+    await Computer.ready(level); if (!await pause(0)) return;
     while (g.rolls < 3) {
       if (g.rolls) {
         const keep = Computer.keep(card, g.dice, 3 - g.rolls, level);
@@ -307,12 +318,12 @@
     { sum: 'upper', label: 'Upper total', how: '' },
     { band: 'Lower section' },
     ...Rules.LOWER.map(c => ({ cat: c })),
-    { sum: 'fivediveBonus', label: 'Five Dive bonus', how: '100 each' },
+    { sum: 'fivediveBonus', label: 'Five Dice bonus', how: '100 each' },
     { sum: 'lower', label: 'Lower total', how: '' },
     { sum: 'grand', label: 'Grand total', how: '', grand: true },
   ];
 
-  const usePaper = () => Paper.set({ wear: store.settings.wear, cup: playing === 'fivedive', seed: (playing === 'fivedive' ? game : draughts.game)?.sheet || 1, color: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() });
+  const usePaper = () => Paper.set({ wear: store.settings.wear, cup: playing === 'fivedive', seed: (rival() ? rival().game : game)?.sheet || 1, color: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() });
   function refreshSheet(fadeId) {
     if (playing !== 'fivedive') return;
     const sheet = $('sheet');
@@ -352,7 +363,7 @@
           }
           td.append(b);
         } else if (r.sum) {
-          // The Five Dive bonus is written by the player, so it always shows once earned.
+          // The Five Dice bonus is written by the player, so it always shows once earned.
           const t = Rules.totals(card), show = r.sum === 'fivediveBonus' ? card.bonus > 0 || over : over || (store.settings.totals && Rules.filled(card) > 0);
           const early = r.sum === 'upperBonus' && !t.upperBonus && !over && Rules.UPPER.some(c => Rules.isOpen(card, c)); // could still be earned
           if (show && !early) { const h = Hand.number(t[r.sum], id + r.sum); if (id === fadeId || over) h.classList.add('appear'); td.append(h); }
@@ -380,7 +391,7 @@
     $('rollsLeft').hidden = !game || over;
     if (!game || over) {
       r.disabled = false; $('rollText').textContent = game ? 'Play again' : 'Choose players';
-      $('status').textContent = game ? (game.ids.every(id => Rules.isDone(game.cards[id])) ? 'Game over.' : 'Game ended early, so it doesn’t count.') : store.players.length ? 'Choose who’s playing to start a game.' : 'Add some players to start a game.';
+      $('status').textContent = game ? (game.ids.every(id => Rules.isDone(game.cards[id])) ? 'Game over.' : 'Game ended early, so it doesn’t count.') : 'Choose who’s playing to start a game.';
       return;
     }
     [...$('rollsLeft').children].forEach((d, i) => d.classList.toggle('used', i < game.rolls));
@@ -394,7 +405,7 @@
     else if (!game.rolls) msg = game.ids.length > 1 ? `${name}, it’s your turn.` : `Ready when you are, ${name}.`;
     else if (Rules.isJoker(nowCard(), game.dice) && game.rolls === 3 || Rules.isJoker(nowCard(), game.dice) && game.held.every(h => h >= 0)) {
       const ok = Rules.legal(nowCard(), game.dice), extra = Rules.earnsBonus(nowCard(), game.dice) ? '100 bonus points! ' : '';
-      msg = `Another Five Dive! ${extra}` + (ok.length === 1 ? `It has to go in ${Rules.NAMES[ok[0]]}.` : Rules.LOWER.includes(ok[0]) ? 'Use it in any open lower box for full marks.' : 'Choose an open upper box.');
+      msg = `Another five of a kind! ${extra}` + (ok.length === 1 ? `It has to go in ${Rules.NAMES[ok[0]]}.` : Rules.LOWER.includes(ok[0]) ? 'Use it in any open lower box for full marks.' : 'Choose an open upper box.');
     }
     else if (game.rolls < 3 && game.held.every(h => h >= 0)) msg = 'Choose a box, or click a die to put it back.';
     else if (game.rolls === 3) msg = 'Choose a box on the score sheet.';
@@ -412,7 +423,7 @@
     $('diceButtons').append(b); return b;
   });
   function placeButtons() {
-    if (playing !== 'fivedive') return draughts.placeButtons();
+    if (rival()) return rival().placeButtons();
     diceButtons.forEach((b, i) => {
       const d = dice[i];
       b.hidden = !canClick() || !d.show || !!d.moving;
@@ -431,13 +442,13 @@
   function fits() { if ($('controls').offsetHeight <= room) return false; layout(); return true; }
   function layout() {
     const narrow = innerWidth <= 860, s = $('sheet').getBoundingClientRect();
-    const slip = playing === 'draughts', w = slip || narrow || !s.width ? innerWidth : Math.max(260, s.left);
+    const slip = playing !== 'fivedive', w = slip || narrow || !s.width ? innerWidth : Math.max(260, s.left);
     $('bar').style.width = $('controls').style.width = w + 'px';
     $('bar').style.paddingRight = slip && s.width ? innerWidth - s.left + 10 + 'px' : '';
     const bottom = room = $('controls').offsetHeight, h = narrow && !slip ? innerHeight * 0.58 : innerHeight; let top = $('bar').offsetHeight;
     if (hasGL && slip) { // the slip of paper lies in the corner, unless the board would reach under it
       Table3D.frame(innerWidth, innerHeight, { x: 0, y: top, w, h: Math.max(120, h - top - bottom) });
-      const [x, y] = Table3D.toScreen([BOARD.hx + RIM, 0.3, BOARD.z - BOARD.hz - RIM]); if (s.width && x > s.left - 14 && y < s.bottom + 10) top = Math.max(top, s.bottom);
+      const [x, y] = Table3D.toScreen(rival().corner || [BOARD.hx + RIM, 0.3, BOARD.z - BOARD.hz - RIM]); if (s.width && x > s.left - 14 && y < s.bottom + 10) top = Math.max(top, s.bottom);
     }
     if (hasGL) { Table3D.frame(innerWidth, innerHeight, { x: 0, y: top, w, h: Math.max(120, h - top - bottom) }); placeButtons(); }
   }
@@ -446,6 +457,11 @@
   document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => {
     if (e.target.closest('[data-close]')) d.close();
   }));
+  // Clicking beside a window is the same as its Cancel, or its Done if that's all it has. The press has to start out there too, so dragging out of a box of text doesn't count.
+  const beside = (d, e) => { const r = d.getBoundingClientRect(); return e.target === d && d.id !== 'homeDialog' && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+  let pressed = null;
+  addEventListener('pointerdown', e => { pressed = e.button === 0 && e.target.matches?.('dialog') && beside(e.target, e) ? e.target : null; }, { capture: true });
+  addEventListener('click', e => { const d = pressed; pressed = null; if (d?.open && beside(d, e)) (d.querySelector('[data-cancel]') || { click: () => d.close() }).click(); });
   function ask(title, text, yes) {
     const d = $('askDialog');
     $('askTitle').textContent = title; $('askText').textContent = text; $('askYes').textContent = yes;
@@ -467,65 +483,73 @@
   const whereNext = (name, show) => { for (const b of document.querySelectorAll(`.actions[data-for=${name}] [data-go]`)) b.hidden = !show; };
   async function whenStill(fn) {
     if (queued) return;
-    queued = fn; while (busy || draughts.busy) await wait(30);
+    queued = fn; while (busy || anyBoard(b => b.busy)) await wait(30);
     queued = null; if (!document.querySelector('dialog[open]')) fn();
   }
-  const seats = () => playing === 'draughts' ? 2 : MAX_PLAYERS;
+  const seats = () => rival()?.solo ? 1 : rival() ? rival().seats || 2 : MAX_PLAYERS;
   function openPlayers() {
-    lineup = (playing === 'draughts' ? store.draughts.lineup : store.lineup).filter(id => store.players.some(p => p.id === id));
-    editPlayer(null); drawRoster(); $('playersDialog').showModal();
+    lineup = (rival() ? rival().data.lineup : store.lineup).filter(id => everyone().some(p => p.id === id));
+    if (rival()?.solo && !lineup.length) lineup = (store.lineup.find(id => store.players.some(p => p.id === id)) || store.players[0]?.id || '').split(' ').filter(Boolean); // whoever usually plays
+    adding = !store.players.length; showing = ''; editPlayer(null); drawRoster(); remember('playersDialog'); $('playersDialog').showModal();
     if (!store.players.length) $('playerName').focus();
   }
   function drawRoster() {
-    const two = playing === 'draughts'; $('diceColour').hidden = two;
-    $('playersNote').textContent = two ? (store.players.length < 2 ? 'Draughts needs two players. Add yourself and a friend, or a computer to play against.'
-      : 'Click a name to choose the two players, then pick who has which pieces. You sit nearest when you play a computer.') + (draughts.inPlay() ? ' Starting a new game abandons the one in progress, and it won’t count.' : '')
-      : !store.players.length ? 'Add everyone who plays. Their best scores are kept for next time.'
+    const two = rival(), solo = !!two?.solo, more = seats() > 2; $('diceColour').hidden = !!two; $('opponents').hidden = $('opponentsTitle').hidden = solo;
+    $('playersNote').textContent = solo ? (store.players.length ? 'This one’s for one player. Click a name to choose who’s playing, then pick a board.' : 'This one’s for one player. Add yourself, then pick a board.') + (two.inPlay() ? ' Starting a new game abandons the one in progress, and it won’t count.' : '') : two ? (!store.players.length ? `${two.name} needs ${more ? 'at least ' : ''}two players. Add yourself, then choose a friend or one of the computer opponents.`
+      : more ? two.about(lineup.length) : `Click a name to choose the two players, then pick who has which ${two.noun}.${two.beside ? '' : ' You sit nearest when you play a computer.'}`) + (two.inPlay() ? ' Starting a new game abandons the one in progress, and it won’t count.' : '')
+      : !store.players.length ? 'Add everyone who plays, and choose some computer opponents if you like. Best scores are kept for next time.'
       : 'Click a name to switch between playing and sitting out. You can play on your own or with others. Turns go in the order shown.'
         + (store.current ? ' Starting a new game abandons the one in progress, and its scores won’t count.' : '');
-    $('roster').replaceChildren(...store.players.map(p => {
+    const row = p => {
       const at = lineup.indexOf(p.id), best = Math.max(...scoresOf(p.id).map(r => r.score));
       const b = el('button', { type: 'button', className: 'pick', onclick: () => {
-        if (at >= 0) lineup.splice(at, 1); else if (lineup.length < seats()) lineup.push(p.id); else if (two) lineup[1] = p.id;
+        const foe = two && !more && levelOf(p) ? lineup.findIndex(id => levelOf(player(id))) : -1; // a new opponent takes the old one's place
+        if (solo) lineup = at < 0 ? [p.id] : []; else if (at >= 0) lineup.splice(at, 1); else if (lineup.length < seats()) lineup.push(p.id); else if (two) lineup[more ? seats() - 1 : foe < 0 ? 1 : foe] = p.id;
         drawRoster();
       } }, el('span', { className: 'order', textContent: at >= 0 ? at + 1 : '' }), ...(two ? [] : [chip(p.colour)]),
-        el('span', { className: 'about' }, el('span', { className: 'name', textContent: p.name }), el('span', { className: 'best' }, ...(levelOf(p) ? [el('span', { textContent: `${levelOf(p).name} computer ·` }), ' '] : []), el('span', { textContent: two ? draughts.summary(p.id) : isFinite(best) ? `Best ${best}` : 'No scores yet' }))),
-        el('span', { className: 'state' }, ...(two && at >= 0 ? [draughts.counter(at ? -1 : 1)] : []), at < 0 ? 'Sitting out' : !two ? 'Playing' : at ? 'Light pieces' : 'Dark pieces'));
-      b.setAttribute('aria-pressed', at >= 0);
+        el('span', { className: 'about' }, el('span', { className: 'name', textContent: p.name }), el('span', { className: 'best' }, ...(levelOf(p) ? [el('span', { textContent: `Level ${levelOf(p)} ·` }), ' '] : []), el('span', { textContent: two ? two.summary(p.id) : isFinite(best) ? `Best ${best}` : 'No scores yet' }))),
+        el('span', { className: 'state' }, ...(two && !solo && !more && at >= 0 ? [two.counter(at ? -1 : 1)] : []), at < 0 ? 'Sitting out' : !two || solo || more ? 'Playing' : `${(two.sides || SIDES)[at]} ${two.noun}`));
+      b.setAttribute('aria-pressed', at >= 0); if (Computer.OPPONENTS.includes(p)) return el('li', {}, b);
       const edit = el('button', { type: 'button', className: 'small', textContent: 'Edit', onclick: () => { editPlayer(p); $('playerName').select(); } });
       const del = el('button', { type: 'button', className: 'small', textContent: 'Remove', onclick: () => removePlayer(p) });
       edit.setAttribute('aria-label', 'Edit ' + p.name); del.setAttribute('aria-label', 'Remove ' + p.name);
       return el('li', {}, b, edit, del);
-    }));
+    };
+    const back = $('opponents').contains(document.activeElement) && [...$('opponents').children].findIndex(x => x.contains(document.activeElement));
+    $('roster').replaceChildren(...store.players.map(row)); $('opponents').replaceChildren(...Computer.OPPONENTS.map(row));
+    if (back !== false) $('opponents').children[back].firstChild.focus({ preventScroll: true });
     drawSides(two);
-    $('swapSides').hidden = !two || lineup.length < 2; $('startGame').disabled = two ? lineup.length < 2 : !lineup.length;
-    $('startGame').textContent = two ? 'Start game' : lineup.length > 1 ? `Start game with ${lineup.length} players` : lineup.length ? `Start game with just ${player(lineup[0]).name}` : 'Start game';
+    $('swapSides').hidden = !two || solo || more || lineup.length < 2; $('startGame').disabled = two && !solo ? lineup.length < 2 : !lineup.length;
+    $('startGame').textContent = two && (!more || lineup.length < 3) ? 'Start game' : lineup.length > 1 ? `Start game with ${lineup.length} players` : lineup.length ? `Start game with just ${player(lineup[0]).name}` : 'Start game';
   }
-  // Draughts: who has the dark pieces and who has the light ones, and what they look like.
+  // Games for two: who has the dark pieces and who has the light ones, and what they look like. Whoever goes first comes first.
+  const SIDES = ['Dark', 'Light'];
+  let showing = ''; // whose choice of material is open
   function drawSides(two) {
-    $('sides').hidden = !two || store.players.length < 2; if ($('sides').hidden) return;
+    $('sides').hidden = !two; if ($('sides').hidden) return;
     const focus = document.activeElement?.closest?.('#sides') && document.activeElement, back = focus && [focus.name, focus.value];
-    $('sides').replaceChildren(el('legend', { textContent: 'Pieces' }), ...['dark', 'light'].map((part, i) => {
+    const sides = two.places || SIDES; if (two.choices) $('sides').replaceChildren(...two.choices(part => madeOf(two, part, 'The'), drawRoster, lineup)); else $('sides').replaceChildren(el('legend', { textContent: two.noun[0].toUpperCase() + two.noun.slice(1) }), ...two.parts.map((part, i) => {
       const other = 1 - i, who = el('select', { name: 'who-' + part, onchange: () => {
         const was = lineup[i], id = who.value; if (lineup[other] === id) lineup[other] = was;
-        lineup[i] = id; lineup[other] ??= store.players.find(p => p.id !== id).id; drawRoster();
-      } }, ...(lineup[i] ? [] : [el('option', { value: '', textContent: 'Choose…' })]), ...store.players.map(p => el('option', { value: p.id, textContent: p.name })));
-      who.value = lineup[i] || ''; who.setAttribute('aria-label', `Who has the ${part} pieces`);
-      const clash = look[i ? 'dark' : 'light'];
-      return el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: i ? 'Light' : 'Dark' }), i ? '' : 'Goes first'), who,
-        el('div', { className: 'discs' }, ...Object.entries(LOOKS[part]).map(([k, x]) => {
-          const input = el('input', { type: 'radio', name: 'disc-' + part, value: k, checked: look[part] === k, disabled: clash === k, onchange: () => { look[part] = k; save(); useLook(); draughts.refresh(); drawRoster(); } });
-          input.setAttribute('aria-label', x.name); return el('label', { title: x.name }, input, draughts.disc(x.hex));
-        })));
-    }));
-    if (back) document.querySelector(`#sides [name="${back[0]}"]${back[0].startsWith('who') ? '' : `[value="${back[1]}"]`}`)?.focus();
+        lineup[i] = id; lineup[other] ??= everyone().find(p => p.id !== id).id; drawRoster();
+      } }, ...(lineup[i] ? [] : [el('option', { value: '', textContent: 'Choose…' })]), ...[['People', store.players], ['Computer opponents', Computer.OPPONENTS]].filter(([, list]) => list.length).map(([label, list]) => el('optgroup', { label }, ...list.map(p => el('option', { value: p.id, textContent: levelOf(p) ? `${p.name} (level ${levelOf(p)})` : p.name })))));
+      who.value = lineup[i] || ''; who.setAttribute('aria-label', `Who has the ${sides[i].toLowerCase()} ${two.noun}`);
+      return el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: sides[i] }), i || two.places ? '' : 'Goes first'), who, ...madeOf(two, part, sides[i]));
+    }), ...(two.extras?.() || []));
+    if (back) document.querySelector(`#sides [name="${back[0]}"]${/^(disc|shape)/.test(back[0]) ? `[value="${back[1]}"]` : ''}`)?.focus();
+  }
+  function madeOf(two, part, whose) { // what they're made of: a button that opens the same pictures as Table style
+    const now = LOOKS[part][look[part]], made = el('button', { type: 'button', className: 'made', name: 'made-' + part, onclick: () => { showing = showing === part ? '' : part; drawRoster(); } }, two.disc(now.hex), el('span', { textContent: now.name }));
+    made.setAttribute('aria-expanded', showing === part); made.setAttribute('aria-label', `${whose} ${two.noun}: ${now.name}. Change`);
+    return [made, ...(showing === part ? [el('div', { className: 'looks' }, ...lookTiles([part], 'disc-', drawRoster)[part])] : [])];
   }
   function editPlayer(p) {
     editing = p;
     $('formTitle').textContent = p ? `Edit ${p.name}` : 'Add a player';
     $('playerSave').textContent = p ? 'Save' : 'Add player';
-    $('playerCancel').hidden = !p; $('playerError').textContent = '';
-    $('playerName').value = p ? p.name : ''; $('playerKind').value = p && p.cpu || 0; kindChanged();
+    $('playerForm').hidden = !p && !adding; $('addPlayer').hidden = !$('playerForm').hidden;
+    $('playerCancel').hidden = !p && !store.players.length; $('playerError').textContent = '';
+    $('playerName').value = p ? p.name : ''; 
     const free = Object.keys(COLOURS).find(c => !store.players.some(x => x.colour === c)) || 'red';
     const want = p ? p.colour : free;
     $('colours').replaceChildren(...Object.entries(COLOURS).map(([k, c]) => {
@@ -534,29 +558,24 @@
       return el('label', { title: c.name }, i, chip(k));
     }));
   }
-  $('playerKind').append(...Object.entries(Computer.LEVELS).map(([k, l]) => el('option', { value: k, textContent: `Computer, level ${k}: ${l.name}` })));
-  const CPU_NAMES = { 1: 'Bertie', 2: 'Daisy', 3: 'Walter', 4: 'Olive', 5: 'Ada' };
-  function kindChanged() { // offers a name for a new computer player
-    const k = $('playerKind').value, box = $('playerName'), taken = n => store.players.some(p => p !== editing && p.name === n);
-    if (!editing && (!box.value.trim() || Object.values(CPU_NAMES).includes(box.value))) box.value = CPU_NAMES[k] && !taken(CPU_NAMES[k]) ? CPU_NAMES[k] : '';
-  }
-  $('playerKind').onchange = kindChanged;
+  let adding = false; // the form stays open while you add people
+  $('addPlayer').onclick = () => { adding = true; editPlayer(null); $('playerName').focus(); };
   $('playerForm').addEventListener('submit', e => {
     e.preventDefault();
-    const name = $('playerName').value.trim().replace(/\s+/g, ' '), colour = document.querySelector('[name=colour]:checked').value, cpu = +$('playerKind').value || undefined;
+    const name = $('playerName').value.trim().replace(/\s+/g, ' '), colour = document.querySelector('[name=colour]:checked').value;
     if (!name) { $('playerError').textContent = 'Type a name first.'; return; }
-    if (store.players.some(p => p !== editing && p.name.toLowerCase() === name.toLowerCase())) { $('playerError').textContent = `There’s already a player called ${name}.`; return; }
-    if (editing) Object.assign(editing, { name, colour, cpu });
+    if (everyone().some(p => p !== editing && p.name.toLowerCase() === name.toLowerCase())) { $('playerError').textContent = `There’s already a player called ${name}.`; return; }
+    if (editing) Object.assign(editing, { name, colour });
     else {
-      const p = { id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), name, colour, cpu };
+      const p = { id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), name, colour };
       store.players.push(p); if (lineup.length < seats()) lineup.push(p.id);
     }
-    save(); editPlayer(null); drawRoster(); $('playerName').focus();
-    if (playing === 'draughts') draughts.show(); else if (game) { picked = null; refreshSheet(); refreshControls(); placeButtons(); colourDice(); computerTurn(); }
+    save(); editPlayer(null); drawRoster(); $(adding ? 'playerName' : 'addPlayer').focus();
+    if (rival()) rival().show(); else if (game) { picked = null; refreshSheet(); refreshControls(); placeButtons(); colourDice(); computerTurn(); }
   });
-  $('playerCancel').onclick = () => editPlayer(null);
+  $('playerCancel').onclick = () => { if (!editing) adding = false; editPlayer(null); };
   async function removePlayer(p) {
-    const n = scoresOf(p.id).length + store.draughts.games.filter(g => g.ids.includes(p.id)).length, sat = game && !over && game.ids.includes(p.id) || draughts.game && !draughts.over && draughts.game.ids.includes(p.id);
+    const n = scoresOf(p.id).length + Object.values(boards).reduce((a, b) => a + b.data.games.filter(g => g.ids.includes(p.id)).length, 0), sat = game && !over && game.ids.includes(p.id) || anyBoard(b => b.game && !b.over && b.game.ids.includes(p.id));
     const text = (n ? `This also deletes ${n === 1 ? 'the result of their 1 saved game' : `the results of their ${n} saved games`}.` : 'They have no saved scores.') + (sat ? ' It ends the game in progress too.' : '') + ' You can’t undo this.';
     if (!await ask(`Remove ${p.name}?`, text, 'Remove player')) return;
     store.players = store.players.filter(x => x !== p);
@@ -564,10 +583,10 @@
     delete store.dice[p.id];
     lineup = lineup.filter(id => id !== p.id); store.lineup = store.lineup.filter(id => id !== p.id);
     if (game && game.ids.includes(p.id)) { game = store.current = null; over = false; picked = null; if (playing === 'fivedive') showGame(); }
-    draughts.forget(p.id);
+    for (const b of Object.values(boards)) b.forget(p.id);
     save(); editPlayer(null); drawRoster();
   }
-  $('startGame').onclick = () => { $('playersDialog').close(); if (playing === 'draughts') draughts.start(lineup); else startGame(lineup); };
+  $('startGame').onclick = () => { delete before.playersDialog; $('playersDialog').close(); if (rival()) rival().start(lineup); else startGame(lineup); };
   $('swapSides').onclick = () => { lineup.reverse(); drawRoster(); };
 
   // High scores
@@ -575,14 +594,14 @@
     const all = store.games.flatMap(g => g.results.map(r => ({ ...r, date: g.date }))).filter(r => !levelOf(player(r.id))).sort((a, b) => b.score - a.score || a.date - b.date);
     const day = d => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
     const cell = (v, cls = '') => el('td', { className: cls }, v);
-    const name = p => cell(el('span', {}, ...(playing === 'fivedive' ? [chip(p.colour)] : []), p.name, levelOf(p) ? el('small', { textContent: levelOf(p).name + ' computer' }) : ''), 'l name');
+    const name = p => cell(el('span', {}, ...(playing === 'fivedive' ? [chip(p.colour)] : []), p.name, levelOf(p) ? el('small', { textContent: `Level ${levelOf(p)} computer` }) : ''), 'l name');
     const table = (heads, rows) => el('div', { className: 'wide' }, el('table', { className: 'scores' }, el('thead', {}, el('tr', {}, ...heads.map(([t, l]) => el('th', { textContent: t, className: l ? 'l' : '', scope: 'col' })))), el('tbody', {}, ...rows)));
-    const two = playing === 'draughts', count = two ? store.draughts.games.length : store.games.length;
-    $('scoresTitle').textContent = two ? 'Draughts results' : 'High scores'; $('resetScores').textContent = two ? 'Reset results…' : 'Reset scores…'; $('resetScores').disabled = !count;
-    if (two) $('scoresBody').replaceChildren(...draughts.results(table, cell, name, day));
+    const two = rival(), count = two ? two.data.games.length : store.games.length;
+    $('scoresTitle').textContent = two ? `${two.name} results` : 'High scores'; $('resetScores').textContent = two ? 'Reset results…' : 'Reset scores…'; $('resetScores').disabled = !count;
+    if (two) $('scoresBody').replaceChildren(...two.results(table, cell, name, day));
     else if (!store.games.length) $('scoresBody').replaceChildren(el('p', { className: 'note', textContent: 'No finished games yet. Scores appear here at the end of each game.' }));
     else {
-      const people = store.players.map(p => {
+      const people = everyone().map(p => {
         const s = scoresOf(p.id), pts = s.map(r => r.score);
         // A win needs at least one opponent.
         const wins = store.games.filter(g => g.results.length > 1 && g.results.some(r => r.id === p.id && r.score === Math.max(...g.results.map(x => x.score)))).length;
@@ -592,29 +611,48 @@
         el('h3', { textContent: 'Best games' }),
         table([['', 1], ['Player', 1], ['Score'], ['Date']], all.slice(0, 10).map((r, i) => el('tr', {}, cell(String(i + 1), 'l'), name(player(r.id)), cell(Hand.number(r.score, 'hs' + i), 'pts'), cell(day(r.date))))),
         el('h3', { textContent: 'Player records' }),
-        table([['Player', 1], ['Best'], ['Average'], ['Games'], ['Wins'], ['Five Dives']], people.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.best, 'pr' + x.p.id), 'pts'), ...[x.avg, x.games, x.wins, x.y].map(v => cell(String(v)))))));
+        table([['Player', 1], ['Best'], ['Average'], ['Games'], ['Wins'], ['Five of a kind']], people.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.best, 'pr' + x.p.id), 'pts'), ...[x.avg, x.games, x.wins, x.y].map(v => cell(String(v)))))));
     }
     if (!$('scoresDialog').open) $('scoresDialog').showModal();
   }
   $('resetScores').onclick = async () => {
-    if (playing === 'draughts') {
-      const n = store.draughts.games.length;
-      if (!await ask('Reset draughts results?', `This deletes the results of ${n === 1 ? 'the 1 finished game' : `all ${n} finished games`} of draughts, for every player. Players, Five Dive scores and any game in progress are kept. You can’t undo this.`, 'Reset results')) return;
-      store.draughts.games.length = 0; save(); return openScores();
+    const two = rival(); if (two) {
+      const n = two.data.games.length, name = two.proper ? two.name : two.name.toLowerCase();
+      if (!await ask(`Reset ${name} results?`, `This deletes the results of ${n === 1 ? 'the 1 finished game' : `all ${n} finished games`} of ${name}, for every player. Players, the other games’ scores and any game in progress are kept. You can’t undo this.`, 'Reset results')) return;
+      two.data.games.length = 0; save(); return openScores();
     }
     const n = store.games.length;
-    if (!await ask('Reset all scores?', `This deletes the scores and statistics from ${n === 1 ? 'the 1 finished game' : `all ${n} finished games`} of Five Dive, for every player. Players, draughts results and any game in progress are kept. You can’t undo this.`, 'Reset scores')) return;
+    if (!await ask('Reset all scores?', `This deletes the scores and statistics from ${n === 1 ? 'the 1 finished game' : `all ${n} finished games`} of Five Dice, for every player. Players, the other games’ results and any game in progress are kept. You can’t undo this.`, 'Reset scores')) return;
     store.games = []; store.dice = {}; save(); openScores();
   };
 
   // Settings
   $('setHints').onchange = e => { store.settings.hints = e.target.checked; save(); if (!busy) refreshSheet(); };
   $('setTotals').onchange = e => { store.settings.totals = e.target.checked; save(); if (!busy) refreshSheet(); };
+  $('setView').onchange = e => { store.settings.view = e.target.value; save(); Table3D.setView(store.settings.view); layout(); };
   $('setEvening').onchange = e => { store.settings.evening = e.target.value; save(); useLight(); drawEvening(); };
   $('setVolume').oninput = e => { store.settings.volume = +e.target.value; Sound.setVolume(store.settings.volume); save(); useBack(); };
   $('setVolume').onchange = () => Sound.place();
 
-  $('setMoves').onchange = e => { store.settings.moves = e.target.checked; save(); draughts.refresh(); };
+  $('setDraughtsOwn').onchange = e => { store.settings.draughtsOwn = e.target.checked; save(); hintRows(); boards.draughts.refresh(); };
+  $('setMoves').onchange = e => { store.settings.moves = e.target.checked; save(); boards.draughts.refresh(); };
+  $('setSquares').onchange = e => { store.settings.showSquares = e.target.checked; save(); boards.reversi.refresh(); };
+  $('setCount').onchange = e => { store.settings.countDiscs = e.target.checked; save(); boards.reversi.refresh(); };
+  $('setSwapDiscs').onchange = e => { store.settings.swapDiscs = e.target.checked; save(); };
+  $('setUndoDisc').onchange = e => { store.settings.undoDisc = e.target.checked; save(); };
+  $('setChessMoves').onchange = e => { store.settings.chessMoves = e.target.checked; save(); boards.chess.refresh(); };
+  $('setLetters').onchange = e => { store.settings.chessLetters = e.target.checked; save(); boards.chess.refresh(); };
+  $('setSwapChess').onchange = e => { store.settings.swapChess = e.target.checked; save(); };
+  $('setUndoChess').onchange = e => { store.settings.undoChess = e.target.checked; save(); };
+  $('setFourHint').onchange = e => { store.settings.fourHint = e.target.checked; save(); boards.four.refresh(); };
+  $('setFourTurns').onchange = e => { store.settings.fourTurns = e.target.checked; save(); };
+  $('setUndoFour').onchange = e => { store.settings.undoFour = e.target.checked; save(); };
+  $('setPegMoves').onchange = e => { store.settings.pegMoves = e.target.checked; save(); boards.peg.refresh(); };
+  $('setUndoPeg').onchange = e => { store.settings.undoPeg = e.target.checked; save(); };
+  $('setDominoOwn').onchange = e => { store.settings.dominoOwn = e.target.checked; save(); hintRows(); };
+  $('setDominoHint').onchange = e => { store.settings.dominoHint = e.target.checked; save(); boards.dominoes.refresh(); };
+  $('setDominoHide').onchange = e => { store.settings.dominoHide = e.target.checked; save(); if (playing === 'dominoes') boards.dominoes.show(); };
+  $('setUndoDomino').onchange = e => { store.settings.undoDomino = e.target.checked; save(); };
   $('setSwap').onchange = e => { store.settings.swap = e.target.checked; save(); };
   $('setUndoMove').onchange = e => { store.settings.undoMove = e.target.checked; save(); };
   $('setUndo').onchange = e => { store.settings.undo = e.target.checked; save(); };
@@ -647,7 +685,7 @@
     const want = store.settings.look[part]; return [part, all[want] ? want : FIRST_LOOK[part]];
   }));
   function useLook() {
-    Table3D.setLook(look); Sound.setSurfaces(playing === 'draughts' ? LOOKS.frame[look.frame].sound : LOOKS.tray[look.tray].sound, LOOKS.table[look.table].sound); useLight(); findBack();
+    Table3D.setLook(look); Sound.setSurfaces(rival() ? LOOKS[rival().rim][look[rival().rim]].sound : LOOKS.tray[look.tray].sound, LOOKS.table[look.table].sound); useLight(); findBack();
   }
   // Evening light: 'off', 'on', or 'auto' to follow the sun outside. The score sheet and windows are lit by
   // the same lamp as the table, so their colours change with it. `eve` runs from 0, full day, to 1.
@@ -672,19 +710,54 @@
       : t.to ? `Today it comes on gradually from ${at(t.from)} to ${at(t.to)}.` : `Today it starts to come on at ${at(t.from)}.`;
   }
   function drawLooks() {
-    const parts = PARTS[playing], clash = { dark: 'light', light: 'dark' };
+    const parts = PARTS[playing];
     for (const part of Object.keys(LOOKS)) { const f = $('look-' + part).parentElement; f.hidden = !parts.includes(part); }
-    const items = parts.flatMap(part => Object.keys(LOOKS[part]).map(k => ({ part, k })));
-    const pics = hasGL ? Table3D.previews(items.map(({ part, k }) => ({ ...look, [part]: k })), 168, 99) : items.map(() => document.createElement('canvas'));
-    const focus = document.activeElement?.closest?.('.looks') && document.activeElement;
-    const back = focus && [focus.name, focus.value];
-    for (const part of parts) $('look-' + part).replaceChildren(...items.map((x, i) => [x, pics[i]]).filter(([x]) => x.part === part).map(([x, pic]) => {
-      const input = el('input', { type: 'radio', name: 'look-' + part, value: x.k, checked: look[part] === x.k, disabled: look[clash[part]] === x.k, onchange: () => { look[part] = x.k; save(); useLook(); draughts.refresh(); drawLooks(); } }); // both sides can't be red
-      return el('label', {}, input, pic, el('span', { textContent: LOOKS[part][x.k].name }));
-    }));
+    const focus = document.activeElement?.closest?.('.looks') && document.activeElement, back = focus && [focus.name, focus.value];
+    for (const [part, tiles] of Object.entries(lookTiles(parts, 'look-', drawLooks))) $('look-' + part).replaceChildren(...tiles);
     if (back) document.querySelector(`[name="${back[0]}"][value="${back[1]}"]`)?.focus();
   }
-  $('openStyle').onclick = () => whenStill(() => { $('styleDialog').showModal(); drawLooks(); });
+  // A picture with a name for everything these parts of the table can be made of. `then` draws them again after one is picked.
+  function lookTiles(parts, prefix, then) {
+    const clash = { dark: 'light', light: 'dark', darkside: 'lightside', lightside: 'darkside', darkmen: 'lightmen', lightmen: 'darkmen', ones: 'twos', twos: 'ones', bones: 'spots', spots: 'bones' };
+    const items = parts.flatMap(part => Object.keys(LOOKS[part]).map(k => ({ part, k })));
+    const pics = hasGL ? Table3D.previews(items.map(({ part, k }) => ({ ...look, [part]: k })), 168, 99) : items.map(() => document.createElement('canvas'));
+    return Object.fromEntries(parts.map(part => [part, items.map((x, i) => [x, pics[i]]).filter(([x]) => x.part === part).map(([x, pic]) => {
+      const input = el('input', { type: 'radio', name: prefix + part, value: x.k, checked: look[part] === x.k, disabled: look[clash[part]] === x.k, onchange: () => { look[part] = x.k; save(); useLook(); rival()?.refresh(); then(); } }); // both sides can't be red, nor a domino's spots the same as the rest of it
+      return el('label', {}, input, pic, el('span', { textContent: LOOKS[part][x.k].name }));
+    })]));
+  }
+  $('openStyle').onclick = () => whenStill(() => { remember('styleDialog'); $('styleDialog').showModal(); drawLooks(); });
+
+  // Changes show straight away, so you can see them. Cancel, or Esc, puts everything back as it was when the window opened.
+  const before = {}; // for each window that's open
+  const remember = id => { before[id] = JSON.stringify(store.settings); };
+  function putBack(id) {
+    const was = before[id], then = was && was !== JSON.stringify(store.settings) && JSON.parse(was); delete before[id]; if (!then) return;
+    const full = store.settings.fullscreen !== then.fullscreen;
+    Object.assign(look, then.look); Object.assign(store.settings, then, { look }); save();
+    Sound.setVolume(then.volume); Table3D.setView(then.view); layout(); Table3D.setWear(then.wear); Shed.setWear(then.wear); Spider.show(!then.arachnophobia); useLook(); useBack(); usePaper();
+    if (!busy) refreshSheet(); for (const b of Object.values(boards)) b.refresh(); if (full) setFull(then.fullscreen);
+  }
+  for (const id of ['settingsDialog', 'styleDialog', 'playersDialog']) {
+    const d = $(id); d.addEventListener('click', e => { if (e.target.closest('[data-keep]')) { delete before[id]; d.close(); } else if (e.target.closest('[data-cancel]')) { putBack(id); d.close(); } });
+    d.addEventListener('close', () => { if (!d.open) putBack(id); });
+  }
+
+  // Pausing stops everything exactly where it is: pieces in the air, the pencil, the sounds and the computer.
+  let resume = null;
+  function pause(on) {
+    if (on === !!unpaused) return;
+    if (on) unpaused = new Promise(r => { resume = r; }); else { unpaused = null; resume(); }
+    Table3D.hold(on); Hand.hold(on); Sound.hold(on); Backdrop.set({ held: on });
+    if (on) $('pauseDialog').showModal(); else $('pauseDialog').close();
+  }
+  $('pause').onclick = () => pause(true); $('resume').onclick = () => pause(false);
+  $('pauseDialog').addEventListener('close', () => pause(false));
+  $('pauseShed').onclick = () => { pause(false); whenStill(openHome); };
+  addEventListener('keydown', e => {
+    if (e.key.toLowerCase() !== 'p' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || document.body.classList.contains('dragging')) return;
+    if (unpaused) pause(false); else if (!document.querySelector('dialog[open]')) pause(true);
+  });
 
   // Rules and About
   document.querySelectorAll('[data-dice]').forEach((n, i) => {
@@ -692,7 +765,7 @@
     n.replaceChildren(...[...n.dataset.dice].map(v => face(+v, 'die', '#fffdf6', '#1c2750', '#1c2750')));
     if (score) n.append(Hand.number(score, 'rule' + i));
   });
-  $('openRules').onclick = () => { const d = $(playing === 'draughts' ? 'draughtsRules' : 'rulesDialog'); d.showModal(); d.scrollTop = 0; };
+  $('openRules').onclick = () => { const d = $(rival()?.rules || 'rulesDialog'); d.showModal(); d.scrollTop = 0; };
   $('openAbout').onclick = () => {
     $('aboutDialog').showModal(); $('aboutDice').hidden = !hasGL;
     if (hasGL) Table3D.showcase($('aboutDice'), ['blue', 'ivory', 'red', 'purple', 'teal'].map(k => [COLOURS[k].hex, COLOURS[k].pip, COLOURS[k].clear]), () => $('aboutDialog').open);
@@ -720,43 +793,50 @@
   $('setFull').onchange = e => setFull(e.target.checked);
   $('setWear').onchange = e => { store.settings.wear = e.target.checked; save(); Table3D.setWear(store.settings.wear); Shed.setWear(store.settings.wear); usePaper(); };
 
+  $('setArachnophobia').onchange = e => { store.settings.arachnophobia = e.target.checked; save(); Spider.show(!e.target.checked); };
+
   // The list of games, which is also the first thing you see.
   document.title = `Winnie’s Game Shed – ${VERSION}`;
   document.querySelectorAll('[data-version]').forEach(n => { n.textContent = VERSION; });
   const andList = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
   function openHome() {
     $('fivediveState').textContent = inPlay() ? `Carry on: ${andList(game.ids.map(id => player(id).name))}, round ${Math.floor(game.turn / game.ids.length) + 1} of 13` : '1 to 6 players, people or computers';
-    $('draughtsState').textContent = draughts.state();
-    $('fivedivePicture').hidden = $('draughtsPicture').hidden = !hasGL;
+    for (const [k, b] of Object.entries(boards)) $(k + 'State').textContent = b.state();
+    for (const k of Object.keys(GAMES)) $(k + 'Picture').hidden = !hasGL;
     $('homeDialog').showModal(); Shed.redraw();
-    if (hasGL) Table3D.boardPortrait($('draughtsPicture'));
+    if (hasGL) { Table3D.boardPortrait($('draughtsPicture')); Table3D.discPortrait($('reversiPicture')); Table3D.chessPortrait($('chessPicture')); Table3D.fourPortrait($('fourPicture')); Table3D.pegPortrait($('pegPicture')); Table3D.dominoPortrait($('dominoesPicture')); }
     if (hasGL) Table3D.portrait($('fivedivePicture'), ['red', 'ivory', 'blue', 'orange', 'teal'].map(k => [COLOURS[k].hex, COLOURS[k].pip, COLOURS[k].clear]));
   }
   $('openHome').onclick = () => whenStill(openHome);
   // Puts a game out on the table.
-  const GAMES = { fivedive: 'Five Dive', draughts: 'Draughts' };
+  const GAMES = { fivedive: 'Five Dice', draughts: 'Draughts', reversi: 'Reversi', chess: 'Chess', four: '4 In Line', peg: 'Peg Solitaire', dominoes: 'Dominoes' };
   function enter(name) {
     playing = store.playing = name; save(); turnNo++;
-    root.dataset.game = name; $('gameTitle').textContent = GAMES[name]; $('openScores').textContent = name === 'draughts' ? 'Results' : 'High scores';
+    root.dataset.game = name; $('gameTitle').textContent = GAMES[name]; $('openScores').textContent = rival() ? 'Results' : 'High scores';
     $('openStats').hidden = $('diceButtons').hidden = name !== 'fivedive';
-    draughts.hide(); Table3D.setPieces([]); Table3D.setStage(name); useLook();
-    if (name === 'draughts') { layout(); draughts.show(); layout(); } else showGame(); // once for the camera, and again when the slip and the buttons are there
+    for (const b of Object.values(boards)) b.hide(); Table3D.setPieces([]); Table3D.setStage(name); useLook();
+    if (rival()) { layout(); rival().show(); layout(); } else showGame(); // once for the camera, and again when the slip and the buttons are there
   }
   const choose = name => { if (playing !== name) enter(name); $('homeDialog').close(); };
   $('playFiveDive').onclick = () => choose('fivedive');
   $('playDraughts').onclick = () => choose('draughts');
+  $('playReversi').onclick = () => choose('reversi');
+  $('playChess').onclick = () => choose('chess');
+  $('playFour').onclick = () => choose('four');
+  $('playPeg').onclick = () => choose('peg');
+  $('playDominoes').onclick = () => choose('dominoes');
   $('homeDialog').addEventListener('cancel', e => e.preventDefault());
-  $('homeDialog').addEventListener('close', () => { if (!(playing === 'draughts' ? draughts.game : game) && !leaving) openPlayers(); });
+  $('homeDialog').addEventListener('close', () => { if (!(rival() ? rival().game : game) && !leaving) openPlayers(); });
   $('homeExit').onclick = () => $('exit').click();
 
-  $('openStats').onclick = () => Stats.open({ store, player, levelOf, chip, face, colours: COLOURS });
-  $('gameTitle').ondblclick = () => Table3D.peek(placeButtons); // a closer look at what's on the table
+  $('openStats').onclick = () => Stats.open({ store, everyone, player, levelOf, chip, face, colours: COLOURS });
+  $('gameTitle').ondblclick = () => { Table3D.peek(placeButtons); if (playing === 'dominoes') rival().refresh(); }; // a closer look at what's on the table
 
   // Leaving
   let leaving = false;
   const inPlay = () => game && !over && (game.turn > 0 || game.rolls > 0);
   $('exit').onclick = async () => {
-    if (store.settings.confirmExit && !await ask('Exit the Game Shed?', inPlay() || draughts.inPlay() ? 'Your game is saved, so you can carry on next time.' : 'Your players and scores are saved.', 'Exit')) return;
+    if (store.settings.confirmExit && !await ask('Exit the Game Shed?', inPlay() || anyBoard(b => b.inPlay()) ? 'Your game is saved, so you can carry on next time.' : 'Your players and scores are saved.', 'Exit')) return;
     leaving = true; save(); window.close();
     // A normal browser tab may refuse to close itself.
     setTimeout(() => { leaving = false; $('status').textContent = 'Everything is saved. You can close this window now.'; }, 600);
@@ -771,25 +851,41 @@
   $('homeSettings').onclick = () => openSettings('shared');
   $('fivediveSettings').onclick = () => openSettings('fivedive');
   $('draughtsSettings').onclick = () => openSettings('draughts');
+  $('reversiSettings').onclick = () => openSettings('reversi');
+  $('chessSettings').onclick = () => openSettings('chess');
+  $('fourSettings').onclick = () => openSettings('four');
+  $('pegSettings').onclick = () => openSettings('peg');
+  $('dominoSettings').onclick = () => openSettings('dominoes');
+  function hintRows() { // there are no hints when you've asked to think for yourself
+    for (const [own, hint, row, note, why] of [['setDraughtsOwn', 'setMoves', 'hintMoveRow', 'hintMoveNote', 'Not used when you spot captures yourself.'], ['setDominoOwn', 'setDominoHint', 'hintDominoRow', 'hintDominoNote', 'Not used when you place them yourself.']]) {
+      const off = $(own).checked; $(hint).disabled = off; $(row).classList.toggle('locked', off); $(note).textContent = off ? why : '';
+    }
+  }
   function openSettings(part) {
     $('settingsTitle').textContent = `${GAMES[part] || 'General'} settings`; $('settingsNote').hidden = part === 'shared' || $('homeDialog').open;
     for (const s of $('settingsDialog').querySelectorAll('section')) s.hidden = s.dataset.for !== part;
     $('setSwap').checked = store.settings.swap; $('setMoves').checked = store.settings.moves; $('setUndoMove').checked = store.settings.undoMove;
-    $('setUndoMove').disabled = draughts.inPlay(); $('undoMoveRow').classList.toggle('locked', draughts.inPlay());
-    $('undoMoveNote').textContent = draughts.inPlay() ? 'Locked while a game is being played. You can change it before the first move of a new game.' : '';
+    $('setSquares').checked = store.settings.showSquares; $('setCount').checked = store.settings.countDiscs; $('setSwapDiscs').checked = store.settings.swapDiscs; $('setUndoDisc').checked = store.settings.undoDisc;
+    $('setChessMoves').checked = store.settings.chessMoves; $('setLetters').checked = store.settings.chessLetters; $('setSwapChess').checked = store.settings.swapChess; $('setUndoChess').checked = store.settings.undoChess;
+    $('setFourHint').checked = store.settings.fourHint; $('setFourTurns').checked = store.settings.fourTurns; $('setUndoFour').checked = store.settings.undoFour; $('setPegMoves').checked = store.settings.pegMoves; $('setUndoPeg').checked = store.settings.undoPeg;
+    $('setDominoOwn').checked = boards.dominoes.own; $('setDraughtsOwn').checked = boards.draughts.own; hintRows(); $('setDominoHint').checked = store.settings.dominoHint; $('setDominoHide').checked = store.settings.dominoHide; $('setUndoDomino').checked = store.settings.undoDomino;
+    for (const [b, row, box, note] of [[boards.draughts, 'ownMoveRow', 'setDraughtsOwn', 'ownMoveNote'], [boards.draughts, 'undoMoveRow', 'setUndoMove', 'undoMoveNote'], [boards.reversi, 'undoDiscRow', 'setUndoDisc', 'undoDiscNote'], [boards.chess, 'undoChessRow', 'setUndoChess', 'undoChessNote'], [boards.four, 'undoFourRow', 'setUndoFour', 'undoFourNote'], [boards.peg, 'undoPegRow', 'setUndoPeg', 'undoPegNote'], [boards.dominoes, 'undoDominoRow', 'setUndoDomino', 'undoDominoNote'], [boards.dominoes, 'ownDominoRow', 'setDominoOwn', 'ownDominoNote']]) {
+      $(box).disabled = b.inPlay(); $(row).classList.toggle('locked', b.inPlay());
+      $(note).textContent = !b.inPlay() ? '' : box === 'setDominoOwn' ? 'Locked while a game is being played. You can choose it under New game.' : b === boards.dominoes ? 'Locked while a game is being played. You can change it when this one’s over.' : 'Locked while a game is being played. You can change it before the first move of a new game.';
+    }
     $('setHints').checked = store.settings.hints; $('setTotals').checked = store.settings.totals; $('setVolume').value = store.settings.volume;
     $('setExit').checked = store.settings.confirmExit; $('setUndo').checked = store.settings.undo;
-    $('setEvening').value = store.settings.evening; drawEvening();
+    $('setView').value = store.settings.view; $('setEvening').value = store.settings.evening; drawEvening();
     $('setBack').checked = store.settings.back; findBack();
-    $('setWear').checked = store.settings.wear; $('setFull').checked = !!document.fullscreenElement;
+    $('setWear').checked = store.settings.wear; $('setArachnophobia').checked = store.settings.arachnophobia; $('setFull').checked = !!document.fullscreenElement;
     const locked = !!inPlay();
     $('setUndo').disabled = locked; $('undoRow').classList.toggle('locked', locked);
     $('undoNote').textContent = locked ? 'Locked while a game is being played. You can change it before the first roll of a new game.' : '';
-    $('settingsDialog').showModal(); $('settingsDialog').scrollTop = 0;
+    remember('settingsDialog'); $('settingsDialog').showModal(); $('settingsDialog').scrollTop = 0;
   }
   $('overScores').onclick = () => { $('overDialog').close(); openScores(); };
   for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { $('overDialog').close(); whenStill(b.dataset.go === 'shed' ? openHome : openPlayers); };
-  $('overAgain').onclick = () => { $('overDialog').close(); if (playing === 'draughts') $('again').click(); else startGame(game.ids); };
+  $('overAgain').onclick = () => { $('overDialog').close(); if (rival()) rival().again(); else startGame(game.ids); };
   $('roll').onclick = () => { if (!game) openPlayers(); else if (over) startGame(game.ids); else roll(); };
   $('write').onclick = writeBox;
   $('undo').onclick = undo;
@@ -821,12 +917,13 @@
 
   // ---- go ----
   Sound.setVolume(store.settings.volume);
-  Spider.init($('spider')); Shed.init($('shed')); Shed.setWear(store.settings.wear); // first, so it's getting ready while the table is
+  Spider.init($('spider')); Spider.show(!store.settings.arachnophobia); Shed.init($('shed')); Shed.setWear(store.settings.wear); // first, so it's getting ready while the table is
   hasGL = Table3D.init($('table'));
   Paper.init({ under: $('pageUnder'), over: $('pageOver'), ear: $('pageEar') });
   $('noWebGL').hidden = hasGL;
-  draughts = Draughts({ $, el, wait, calm, store, save, player, levelOf, ask, look, confetti, usePaper, layout, fits, openPlayers, whereNext });
-  Table3D.setWear(store.settings.wear); Table3D.onClack(Sound.clack);
+  const app = { $, el, wait, calm, store, save, everyone, player, levelOf, ask, look, confetti, usePaper, layout, fits, openPlayers, whereNext };
+  boards = { draughts: Draughts(app), reversi: Reversi(app), chess: Chess(app), four: Four(app), peg: Pegs(app), dominoes: Dominoes(app) };
+  Table3D.setView(store.settings.view); Table3D.setWear(store.settings.wear); Table3D.onClack(Sound.clack);
   enter(GAMES[store.playing] ? store.playing : 'fivedive');
   new ResizeObserver(layout).observe($('sheet'));
   new ResizeObserver(layout).observe($('bar'));

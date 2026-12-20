@@ -1,6 +1,5 @@
 // The rules of English draughts and the computer players.
-// `engine` is self-contained: its source is also handed to a worker, so that a computer can
-// think without holding up the animation.
+// `engine` is self-contained, so that it can run in the background (see thinking.js).
 //
 // Only the 32 dark squares count, numbered 0 to 31. Dark starts on 1 to 12 and moves
 // first, towards 32. A board is 32 numbers: 1 dark man, 2 dark king, -1 light man, -2 light king.
@@ -53,30 +52,27 @@ const DraughtsRules = (() => {
     // Looks ahead through the moves and replies, always finishing any run of captures.
     let seed = 99; const rnd32 = () => { seed = Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x9e3779b9 | 0; return seed ^ (seed >>> 13); };
     const ZA = new Int32Array(160).map(rnd32), ZB = new Int32Array(160).map(rnd32), TURN_A = rnd32(), TURN_B = rnd32();
-    const BITS = 19, SIZE = 1 << BITS, tKey = new Int32Array(SIZE), tVal = new Int16Array(SIZE), tInfo = new Int16Array(SIZE), tMove = new Int16Array(SIZE);
+    const BITS = 21, SIZE = 1 << BITS, tKey = new Int32Array(SIZE), tVal = new Int16Array(SIZE), tInfo = new Int16Array(SIZE), tMove = new Int16Array(SIZE);
     const WIN = 10000;
     let ha = 0, hb = 0, nodes = 0, stopAt = 0, stopped = false, trail = [], quiet = new Int32Array(1024);
     const flip = (s, v) => { const i = s * 5 + v + 2; ha ^= ZA[i]; hb ^= ZB[i]; };
     function hashOf(b, side) { ha = hb = 0; for (let s = 0; s < 32; s++) if (b[s]) flip(s, b[s]); if (side === LIGHT) { ha ^= TURN_A; hb ^= TURN_B; } }
 
-    const CENTRE = Array.from({ length: 32 }, (_, s) => 3.5 - Math.max(Math.abs(rowOf(s) - 3.5), Math.abs(colOf(s) - 3.5)));
-    function judge(b, side) { // how good the position is for `side`; a man is worth 100
-      let dm = 0, dk = 0, lm = 0, lk = 0, v = 0;
+    // What a piece is worth on each square, for dark (light's are the same from its own side of the board): a man near the
+    // end and at the start of the game, and a king. Learnt from the results of 7,200 games the computer played against itself.
+    const LATE = [142,107,99,80,102,79,92,102,103,88,108,119,113,101,100,125,131,122,130,112,111,122,143,141,121,122,130,138,0,0,0,0];
+    const EARLY = [146,183,162,127,129,147,144,116,119,134,107,109,127,109,120,86,73,88,91,121,109,88,69,70,96,131,114,98,0,0,0,0];
+    const KING = [130,73,101,82,142,135,78,82,135,117,82,86,86,117,98,88,90,119,115,114,62,108,113,141,95,99,132,152,108,79,114,151].map((v, s, a) => Math.round((v + a[31 - s]) / 4 + 60));
+    function judge(b, side) { // how good the position is for `side`; a man is worth about 100
+      let late = 0, early = 0, kings = 0, men = 0, all = 0, dk = 0, lk = 0;
       for (let s = 0; s < 32; s++) {
-        const p = b[s]; if (!p) continue;
-        const r = s >> 2;
-        if (p === 1) { dm++; v += r * 2 + (r === 6 ? 14 : r === 5 ? 6 : 0) + CENTRE[s] * 2; }
-        else if (p === -1) { lm++; v -= (7 - r) * 2 + (r === 1 ? 14 : r === 2 ? 6 : 0) + CENTRE[s] * 2; }
-        else if (p === 2) { dk++; v += CENTRE[s] * 5; } else { lk++; v -= CENTRE[s] * 5; }
+        const p = b[s]; if (!p) continue; all++;
+        if (p === 1) { late += LATE[s]; early += EARLY[s]; men++; } else if (p === -1) { late -= LATE[31 - s]; early -= EARLY[31 - s]; men--; }
+        else if (p === 2) { kings += KING[s]; dk++; } else { kings -= KING[s]; lk++; }
       }
-      // Men left at home stop the other side getting kings.
-      if (lm) v += (b[0] === 1 ? 5 : 0) + (b[2] === 1 ? 9 : 0) + (b[1] === 1 ? 4 : 0);
-      if (dm) v -= (b[31] === -1 ? 5 : 0) + (b[29] === -1 ? 9 : 0) + (b[30] === -1 ? 4 : 0);
-      const d = dm * 100 + dk * 145, l = lm * 100 + lk * 145, all = dm + dk + lm + lk;
-      v += d - l;
-      if (d !== l) v += (d > l ? 1 : -1) * (24 - all) * 4; // when ahead, swapping off helps
-      if (all <= 8 && d !== l && dk && lk) { // close in on a side that's losing
-        const up = d > l ? 1 : -1; let far = 0, n = 0;
+      const up = Math.sign(men * 100 + (dk - lk) * 130); let v = (late * (24 - all) + early * all) / 24 + kings + up * (24 - all) * 2; // when ahead, swapping off helps
+      if (all <= 8 && up && dk && lk) { // close in on a side that's losing
+        let far = 0, n = 0;
         for (let s = 0; s < 32; s++) if (b[s] === 2 * up) for (let t = 0; t < 32; t++) if (b[t] * up < 0) { far += Math.max(Math.abs(rowOf(s) - rowOf(t)), Math.abs(colOf(s) - colOf(t))); n++; }
         v -= up * far / n * 4;
       }
@@ -134,14 +130,17 @@ const DraughtsRules = (() => {
     }
 
     // `slack` is how far, in hundredths of a man, a level can misjudge a move; `slip` how often it doesn't look at all.
-    const LEVELS = { 1: { depth: 1, slack: 90, slip: 0.22 }, 2: { depth: 2, slack: 45, slip: 0.05 }, 3: { depth: 4, slack: 18 }, 4: { depth: 6, slack: 8 }, 5: { depth: 40, slack: 2, ms: 1300 } };
+    const LEVELS = {
+      1: { depth: 1, slack: 200, slip: 0.50 }, 2: { depth: 1, slack: 110, slip: 0.22 }, 3: { depth: 2, slack: 75, slip: 0.12 }, 4: { depth: 2, slack: 36, slip: 0.04 }, 5: { depth: 3, slack: 24 },
+      6: { depth: 4, slack: 16 }, 7: { depth: 5, slack: 10 }, 8: { depth: 6, slack: 8 }, 9: { depth: 8, slack: 7 }, 10: { depth: 60, slack: 1, ms: 6000 },
+    };
     // `seen` lists earlier positions as [board, side], so that a computer that's ahead doesn't go round in circles.
     function think(board, side, level, seen = [], ms) {
-      const b = [...board], list = moves(b, side), L = LEVELS[level];
+      const b = [...board], list = moves(b, side), L = LEVELS[level], begun = performance.now(), most = ms || L.ms || 4000;
       if (!list.length) return null;
       const any = () => list[Math.floor(Math.random() * list.length)];
       if (L.slip && Math.random() < L.slip) return { move: any(), score: 0, depth: 0 };
-      tInfo.fill(0); quiet.fill(0); nodes = 0; stopped = false; stopAt = performance.now() + (ms || L.ms || 4000);
+      tInfo.fill(0); quiet.fill(0); nodes = 0; stopped = false; stopAt = begun + most;
       trail = seen.map(([p, s]) => { hashOf(p, s); return ha; });
       hashOf(b, side); const sa = ha, sb = hb;
       trail = trail.filter(h => h !== sa); trail.push(sa);
@@ -154,11 +153,14 @@ const DraughtsRules = (() => {
           if (v > low) v = -search(b, -side, d - 1, -WIN * 2, -low, 1);
           unmake(b, m, u); ha = sa; hb = sb;
           if (stopped) break;
+          if (!now.length && d > 4 && v < order[0].v - 25) stopAt = Math.max(stopAt, begun + most * 1.7); // the best move has gone wrong, so there's more to think about
           now.push({ m, v }); alpha = Math.max(alpha, v);
         }
-        if (stopped && now.length < order.length) { if (now.length && now[0].v > -WIN + 200 && now[0].v >= order[0].v - 30) order = [...now.sort((x, y) => y.v - x.v), ...order.filter(o => !now.some(n => n.m === o.m))]; break; }
+        if (stopped && now.length < order.length) { // out of time: go by what's been looked at this far ahead, as older scores can't be compared with it
+          if (now.length) order = [...now.sort((x, y) => y.v - x.v), ...order.filter(o => !now.some(n => n.m === o.m)).map(o => ({ m: o.m, v: -Infinity }))]; break;
+        }
         order = now.sort((x, y) => y.v - x.v); depth = d;
-        if (Math.abs(order[0].v) > WIN - 200 || (list.length === 1 && d > 5)) break;
+        if (Math.abs(order[0].v) > WIN - 200 || (list.length === 1 && d > 5) || performance.now() - begun > most * 0.6) break; // there wouldn't be time to look one further
       }
       const best = order[0].v, sure = Math.abs(best) > WIN - 200;
       let choice = order[0], top = -Infinity;
@@ -167,23 +169,5 @@ const DraughtsRules = (() => {
     }
     return { DARK, LIGHT, rowOf, colOf, start, crowned, moves, play, keyOf, judge, think, LEVELS };
   };
-
-  // ---- thinking in the background ----
-  const here = engine();
-  let worker = null, asked = 0; const waiting = new Map();
-  function open() {
-    if (worker !== null) return worker;
-    try { // a page opened from a folder can't load a worker file, but it can run one made on the spot
-      const code = `const e=(${engine.toString()})();onmessage=m=>{const{id,a}=m.data;postMessage({id,out:e.think(...a)});};`;
-      worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
-      worker.onmessage = m => { const w = waiting.get(m.data.id); waiting.delete(m.data.id); w?.done(m.data.out); };
-      worker.onerror = e => { console.warn('Thinking on the page instead', e.message); worker = false; for (const w of waiting.values()) w.done(here.think(...w.a)); waiting.clear(); };
-    } catch (e) { console.warn('Thinking on the page instead', e); worker = false; }
-    return worker;
-  }
-  const ponder = (...a) => new Promise(done => {
-    const w = open(); if (!w) return done(here.think(...a));
-    waiting.set(++asked, { done, a }); w.postMessage({ id: asked, a });
-  });
-  return { ...here, ponder };
+  return Thinking(engine);
 })();

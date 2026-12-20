@@ -1,9 +1,9 @@
 // Plays a recording quietly in the background, round and round. Recordings live in the
-// "background sounds" folder beside the game and are named after the table they go with.
+// "sounds" folder beside the game and are named after the table they go with.
 const Backdrop = (() => {
-  const FOLDER = '../background sounds/', SPARE = 'Any table'; // SPARE is for tables without their own
+  const FOLDER = '../sounds/', SPARE = 'Any table'; // SPARE is for tables without their own
   const TYPES = ['mp3', 'ogg', 'wav', 'm4a', 'flac', 'opus'];
-  const want = { on: true, volume: 0, master: 0.8 };
+  const want = { held: false, on: true, volume: 0, master: 0.8 };
   let name = '', decks = [], live = 0, old = [], timer = null, look = 0;
 
   // A web page can't list a folder, so it tries each name the file could have. Windows often
@@ -26,7 +26,7 @@ const Backdrop = (() => {
   }
 
   // Two players take turns. Each fades in over the end of the other, so there's no gap or bump.
-  const wanted = () => !!name && want.on && want.volume > 0 && want.master > 0 && !document.hidden;
+  const wanted = () => !!name && !want.held && want.on && want.volume > 0 && want.master > 0 && !document.hidden;
   const overlap = el => Math.min(4, el.duration / 3) || 4; // seconds
   function play(d) { // the browser refuses until the first click
     d.to = 1; d.el.play().catch(e => { if (e.name !== 'AbortError') d.to = d.fade = 0; });

@@ -1,7 +1,7 @@
 * text=auto eol=lf
 *.vbs text eol=crlf
 *.url text eol=crlf
-background[[:space:]]sounds/*.txt text eol=crlf
+sounds/*.txt text eol=crlf
 *.jpg binary
 
 # Left out of the download zip

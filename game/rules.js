@@ -1,4 +1,4 @@
-// Five Dive rules: pure functions, no display code.
+// Five Dice rules: pure functions, no display code.
 const Rules = (() => {
   const UPPER = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes'];
   const LOWER = ['three', 'four', 'full', 'small', 'large', 'fivedive', 'chance'];
@@ -6,7 +6,7 @@ const Rules = (() => {
   const NAMES = {
     ones: 'Aces', twos: 'Twos', threes: 'Threes', fours: 'Fours', fives: 'Fives', sixes: 'Sixes',
     three: '3 of a kind', four: '4 of a kind', full: 'Full house', small: 'Small straight',
-    large: 'Large straight', fivedive: 'Five Dive', chance: 'Chance',
+    large: 'Large straight', fivedive: 'Five Dice', chance: 'Chance',
   };
   const HOW = {
     ones: 'Add only aces', twos: 'Add only twos', threes: 'Add only threes',
@@ -32,7 +32,7 @@ const Rules = (() => {
   const newCard = () => ({ scores: {}, bonus: 0 });
   const isOpen = (card, cat) => card.scores[cat] === undefined;
 
-  // A Five Dive rolled when the Five Dive box is already filled is a "joker".
+  // A Five Dice rolled when the Five Dice box is already filled is a "joker".
   const isJoker = (card, dice) => isFive(dice) && !isOpen(card, 'fivedive');
   // It also earns 100 extra points, but only if that box holds 50 rather than 0.
   const earnsBonus = (card, dice) => isJoker(card, dice) && card.scores.fivedive === 50;

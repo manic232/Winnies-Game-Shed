@@ -43,10 +43,11 @@ const Hand = (() => {
   let at = null;
   const place = (x, y, tilt = 0) => { at = { x, y }; pencil().style.transform = `translate(${x}px, ${y}px) rotate(${tilt}deg)`; };
   const ease = t => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+  let held = false; const hold = on => { held = on; }; // the pencil stops in mid-air while the game is paused
   function run(ms, fn) {
     return new Promise(done => {
-      let t0;
-      const step = now => { t0 ??= now; const t = Math.min(1, (now - t0) / ms); fn(t); t < 1 ? requestAnimationFrame(step) : done(); };
+      let t = 0, prev;
+      const step = now => { if (!held) t = Math.min(1, t + (now - (prev ?? now)) / ms); prev = now; if (!held) fn(t); t < 1 ? requestAnimationFrame(step) : done(); };
       requestAnimationFrame(step);
     });
   }
@@ -84,5 +85,5 @@ const Hand = (() => {
     travel(innerWidth + 140, at.y - 60, 480, 20).then(() => { pencil().classList.remove('on'); at = null; });
   }
 
-  return { number, write };
+  return { number, write, hold };
 })();

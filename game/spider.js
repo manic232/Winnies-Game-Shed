@@ -77,5 +77,7 @@ const Spider = (() => {
     x.globalAlpha = 0.30; x.fillStyle = '#fff'; x.beginPath(); x.ellipse(s.p[0] - c * 6.4 - 1.5, s.p[1] - n * 6.4 - 1.8, 1.7, 1.1, -0.6, 0, 7); x.fill(); x.globalAlpha = 1;
   }
 
-  return { init, go, setEvening(v) { evening = v; if (canvas && !out) sit(); }, get out() { return out; } };
+  function show(on) { canvas.hidden = !on; if (on && !out) sit(); } // for anyone who'd rather not see it; it goes home if it was out
+
+  return { init, go, show, setEvening(v) { evening = v; if (canvas && !out) sit(); }, get out() { return out; } };
 })();

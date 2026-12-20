@@ -1,4 +1,4 @@
-BACKGROUND SOUNDS
+SOUNDS
 
 Put a recording in this folder and name it after the table it goes with.
 The game finds it by itself and repeats it quietly while you play.
@@ -7,6 +7,7 @@ The game finds it by itself and repeats it quietly while you play.
     Walnut.mp3
     Mahogany.mp3
     Pine.mp3
+    Maple.mp3
     Ebony.mp3
     White marble.mp3
     Black marble.mp3
@@ -14,7 +15,6 @@ The game finds it by itself and repeats it quietly while you play.
     Slate.mp3
     Steel.mp3
     Grass.mp3
-    Tablecloth.mp3
 
     Any table.mp3      used for every table that has no recording of its own
 
@@ -22,7 +22,7 @@ You only need the ones you want. These types work: mp3, ogg, wav, m4a, flac and 
 Files with any other name are ignored, so you can keep spares here.
 
 A recording of a minute or more works best, so you don't notice it repeating.
-Set the volume under Settings in the game. It's remembered for each recording.
+Set the volume under General settings in the game. It's remembered for each recording.
 
 Free recordings: https://freesound.org/ (there's a shortcut in this folder)
 Each one has its own licence. Check it before you share this folder with anyone.

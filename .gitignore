@@ -2,6 +2,6 @@
 saves/
 
 # Your own recordings
-background sounds/*
-!background sounds/Read me.txt
-!background sounds/Freesound (free recordings).url
+sounds/*
+!sounds/Read me.txt
+!sounds/Freesound (free recordings).url

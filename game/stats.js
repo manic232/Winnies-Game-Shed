@@ -1,4 +1,4 @@
-// The Statistics window for Five Dive.
+// The Statistics window for Five Dice.
 const Stats = (() => {
   const $ = id => document.getElementById(id);
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -12,9 +12,9 @@ const Stats = (() => {
 
   function open(a) {
     app = a;
-    const { store, levelOf } = app;
+    const { store, levelOf, everyone } = app;
     const has = p => store.games.some(g => g.results.some(r => r.id === p.id)) || !!store.dice[p.id];
-    const known = store.players.filter(has);
+    const known = everyone().filter(has);
     if (!known.some(p => p.id === chosen)) chosen = (known.find(p => store.lineup.includes(p.id) && !levelOf(p)) || known.find(p => !levelOf(p)) || known[0])?.id;
     $('statsWho').replaceChildren(...known.map(p => {
       const b = el('button', { type: 'button', onclick: () => { chosen = p.id; open(app); $('statsWho').querySelector('[aria-pressed=true]').focus(); } }, app.chip(p.colour), p.name);
@@ -40,7 +40,7 @@ const Stats = (() => {
       out.push(el('dl', { className: 'tiles' },
         tile('Games', mine.length), tile('Best', Math.max(...scores)), tile('Average', Math.round(mean(scores))), tile('Lowest', Math.min(...scores)),
         tile('Wins', versus.length ? won.filter(Boolean).length : '–', versus.length ? ` of ${versus.length}` : ''), tile('Best winning run', versus.length ? streak : '–'),
-        tile('Upper bonus', detailed.length ? percent(bonus, detailed.length) : '–', detailed.length ? ' of games' : ''), tile('Five Dives', mine.reduce((a, x) => a + x.r.fivedives, 0))));
+        tile('Upper bonus', detailed.length ? percent(bonus, detailed.length) : '–', detailed.length ? ' of games' : ''), tile('Five of a kind', mine.reduce((a, x) => a + x.r.fivedives, 0))));
       out.push(el('h3', { textContent: 'Scores over time' }));
       if (mine.length > 1) out.push(line(mine.slice(-30)), list(mine));
       else out.push(el('p', { className: 'note', textContent: 'This chart starts after a second finished game.' }));

@@ -4,6 +4,7 @@
 // The board and pieces, in the same units as the dice. The playing surface is at height 0.
 const SQUARE = 1.06, BOARD = { x: 0, z: 0.3, hx: SQUARE * 4, hz: SQUARE * 4, r: 0 };
 const PIECE = { r: 0.405, h: 0.15 };       // radius, and half the thickness
+const DISC = { r: 0.415, h: 0.08 };         // the same, for the thinner discs of Reversi
 const YARD = 2.75;                         // how much table is in view on each side of the board
 
 const Toss = (() => {

@@ -1,10 +1,10 @@
 // Every sound is made here from noise and tones, so there are no audio files.
 const Sound = (() => {
-  let ctx = null, out = null, noise = null, volume = 0.8, scratch = null, grain = null;
+  let held = false, ctx = null, out = null, noise = null, volume = 0.8, scratch = null, grain = null;
   const surface = { wood: 'wood', table: 'wood' }; // what the tray rim and the table are made of
 
   function start() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return true; }
+    if (ctx) { if (ctx.state === 'suspended' && !held) ctx.resume(); return true; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ctx = new AC();
@@ -20,6 +20,7 @@ const Sound = (() => {
   addEventListener('pointerdown', start, { capture: true });
   addEventListener('keydown', start, { capture: true });
 
+  function hold(on) { held = on; if (ctx) on ? ctx.suspend() : ctx.resume(); } // for pausing
   function setVolume(v) { volume = v; if (out) out.gain.value = v; }
 
   function burst(t, dest, { type = 'bandpass', freq, q = 1, gain, decay }) {
@@ -132,5 +133,5 @@ const Sound = (() => {
 
   function setSurfaces(rim, table) { surface.wood = rim; surface.table = table; }
 
-  return { setVolume, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win };
+  return { hold, setVolume, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win };
 })();

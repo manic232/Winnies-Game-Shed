@@ -1,19 +1,19 @@
-// Computer players. They see only what a person would see: their own card and the dice.
+// The ten computer opponents, who play every game, and how they play Five Dice. They see only what a person would
+// see: their own card and the dice. How they play the board games is in draughts-rules.js and the others like it.
 //
 // For any dice, the code works out what every possible choice is worth on average, by
 // going through all the ways the remaining rolls could fall. The levels differ in how far
 // ahead that looks, and in how often a player misjudges it.
 const Computer = (() => {
-  // ahead: values the boxes a choice leaves open. slip: size of the misjudgements, in points.
-  // Averages over 2,000 test games: about 127, 150, 187, 215 and 245. Perfect play averages 254.6.
+  const OPPONENTS = [['Horace', 'orange'], ['Willy', 'blue'], ['Monty', 'purple'], ['Wally', 'red'], ['Dizzy', 'ivory'], ['Ted', 'teal'], ['Dan', 'pink'], ['Maroc', 'orange'], ['Luxor', 'purple'], ['Sentinel', 'black']]
+    .map(([name, colour], i) => ({ id: 'cpu' + (i + 1), name, colour, level: i + 1 }));
+  // ahead: values the boxes a choice leaves open. slip: size of the misjudgements, in points. The last one plays
+  // as well as anyone can, from a table of what every possible card is worth.
   const LEVELS = {
-    1: { name: 'Beginner', ahead: false, slip: 9 },
-    2: { name: 'Casual', ahead: false, slip: 6 },
-    3: { name: 'Steady', ahead: true, slip: 3.5 },
-    4: { name: 'Sharp', ahead: true, slip: 1.6 },
-    5: { name: 'Expert', ahead: true, slip: 0 },
+    1: { ahead: false, slip: 22 }, 2: { ahead: false, slip: 11 }, 3: { ahead: false, slip: 7 }, 4: { ahead: true, slip: 5.5 }, 5: { ahead: true, slip: 3.6 },
+    6: { ahead: true, slip: 2.6 }, 7: { ahead: true, slip: 1.7 }, 8: { ahead: true, slip: 0.9 }, 9: { ahead: true, slip: 0 }, 10: { ahead: true, slip: 0, perfect: true },
   };
-  const ENDGAME = 4; // with this many boxes left or fewer, level 5 works the rest of the game out exactly
+  const ENDGAME = 4; // with this many boxes left or fewer, level 9 works the rest of the game out exactly
 
   // ---- every set of up to five dice, as counts of each number ----
   const sets = [], find = new Map(), keyOf = c => c.reduce((k, n, i) => k + n * 6 ** i, 0);
@@ -36,7 +36,7 @@ const Computer = (() => {
   }
   const EMPTY = find.get(0);
 
-  // ---- a card boiled down: open boxes as bits, the upper total so far (63 is enough), 50 in Five Dive? ----
+  // ---- a card boiled down: open boxes as bits, the upper total so far (63 is enough), 50 in Five Dice? ----
   const FIVE_DIVE = Rules.ALL.indexOf('fivedive'), JOKER = { [Rules.ALL.indexOf('full')]: 25, [Rules.ALL.indexOf('small')]: 30, [Rules.ALL.indexOf('large')]: 40 };
   const stateOf = card => ({
     open: Rules.ALL.reduce((m, c, i) => Rules.isOpen(card, c) ? m | 1 << i : m, 0),
@@ -79,7 +79,41 @@ const Computer = (() => {
     if (v === undefined) { v = average(reroll(average(reroll(average(boxValues(st, exact)))))) [EMPTY]; known.set(key, v); }
     return v;
   }
-  const futureFor = lv => !lv.ahead ? () => 0 : lv.slip ? guess : st => bits(st.open) <= ENDGAME ? exact(st) : guess(st);
+  // The table for level 10: what every card is worth to a perfect player, filled in from the last box back to the first.
+  // It takes several seconds, so a worker does it in the background. Self-contained, as its source is handed over.
+  const solve = ({ sets, full, order, empty, fivedive, joker }) => {
+    const N = sets.length, best = new Float32Array(1 << 20), reach = Array.from({ length: 64 }, () => new Uint8Array(64)), v = new Float64Array(N), w = new Float64Array(N);
+    reach[0][0] = 1; // the upper totals you can have with these upper boxes filled in
+    for (let m = 1; m < 64; m++) { const b = 31 - Math.clz32(m), from = reach[m ^ 1 << b]; for (let u = 0; u < 64; u++) if (from[u]) for (let k = 0; k < 6; k++) reach[m][Math.min(63, u + k * (b + 1))] = 1; }
+    const part = order.filter(i => sets[i].n < 5), next = part.map(i => Int16Array.from(sets[i].next)), keeps = full.map(i => Int16Array.from(sets[i].keeps));
+    const roll = a => { for (let i = 0; i < part.length; i++) { const x = next[i]; a[part[i]] = (a[x[0]] + a[x[1]] + a[x[2]] + a[x[3]] + a[x[4]] + a[x[5]]) / 6; } };
+    const keep = (a, o) => { for (let i = 0; i < full.length; i++) { const x = keeps[i]; let m = -1; for (let k = 0; k < x.length; k++) if (a[x[k]] > m) m = a[x[k]]; o[full[i]] = m; } };
+    for (let open = 1; open < 8192; open++) for (let upper = 0; upper < 64; upper++) {
+      if (!reach[~open & 63][upper]) continue;
+      const gone = !(open & 1 << fivedive);
+      for (let fifty = 0; fifty <= (gone ? 1 : 0); fifty++) {
+        for (const i of full) {
+          const s = sets[i], j = gone && s.five >= 0, can = j ? open & 1 << s.five || open & ~63 || open : open; let top = -1;
+          for (let b = 0; b < 13; b++) if (can & 1 << b) {
+            let pts = j && joker[b] || s.points[b], u = upper; if (b < 6) { u = Math.min(63, u + pts); if (u === 63 && upper < 63) pts += 35; }
+            if (j && fifty) pts += 100;
+            const x = pts + best[((open ^ 1 << b) * 64 + u) * 2 + (fifty || b === fivedive && pts === 50 ? 1 : 0)]; if (x > top) top = x;
+          }
+          v[i] = top;
+        }
+        roll(v); keep(v, w); roll(w); keep(w, v); roll(v); best[(open * 64 + upper) * 2 + fifty] = v[empty];
+      }
+    }
+    return best;
+  };
+  let table = null, making = null;
+  // Resolves once this level is ready to play. Called early, so that it's usually ready before its turn.
+  const ready = level => !LEVELS[level]?.perfect ? Promise.resolve() : making ??= new Promise(done => {
+    const url = URL.createObjectURL(new Blob([`onmessage=m=>{const t=(${solve})(m.data);postMessage(t,[t.buffer]);}`], { type: 'text/javascript' })), w = new Worker(url);
+    w.onmessage = m => { table = m.data; w.terminate(); done(); }; w.onerror = e => { console.warn('Playing without the table', e.message); done(); };
+    w.postMessage({ sets: sets.map(s => ({ n: s.n, next: s.next, keeps: s.keeps, points: s.points, five: s.five })), full, order, empty: EMPTY, fivedive: FIVE_DIVE, joker: JOKER });
+  }).catch(e => console.warn('Playing without the table', e));
+  const futureFor = lv => !lv.ahead ? () => 0 : lv.perfect && table ? st => table[(st.open * 64 + st.upper) * 2 + st.fifty] : lv.slip ? guess : st => bits(st.open) <= ENDGAME ? exact(st) : guess(st);
 
   // ---- averages over the dice ----
   function boxValues(st, future) { // best box for each full roll
@@ -118,5 +152,5 @@ const Computer = (() => {
     return Rules.ALL[pick];
   }
 
-  return { LEVELS, keep, box };
+  return { OPPONENTS, LEVELS, ready, keep, box, exact: card => exact(stateOf(card)), worth: card => { const s = stateOf(card); return table[(s.open * 64 + s.upper) * 2 + s.fifty]; } };
 })();

@@ -31,7 +31,7 @@ button:disabled { cursor: default; }
 
 /* ---- over the table ---- */
 #bar { position: fixed; left: 0; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 14px; color: #fff3df; }
-#bar h1 { margin: 0; font-size: 27px; font-weight: 700; font-stretch: 85%; letter-spacing: .05em; text-transform: uppercase; line-height: 1; padding: 6px 12px 5px; border-radius: 6px; background: #0000005e; }
+#bar h1 { margin: 0; font-size: 27px; font-weight: 700; font-stretch: 85%; letter-spacing: .05em; text-transform: uppercase; line-height: 1; padding: 6px 12px 5px; border-radius: 6px; background: #0000005e; margin-right: 8px; }
 #bar nav { display: contents; } /* so the buttons wrap beside the title */
 #bar button { padding: 7px 10px; border-radius: 6px; background: #00000078; white-space: nowrap; }
 #bar button:hover { background: #000000b8; }
@@ -40,15 +40,15 @@ button:disabled { cursor: default; }
 #status { margin: 0; min-height: calc(1.35em + 8px); padding: 4px 14px; border-radius: 8px; background: #00000078; color: #fff3df; font-size: 17px; text-wrap: balance; }
 #status:empty { visibility: hidden; }
 .actions { display: flex; gap: 12px; align-items: stretch; justify-content: center; flex-wrap: wrap; }
-#roll, #write, #again { min-height: 54px; padding: 0 26px; border-radius: 12px; font-size: 21px; font-weight: 600; box-shadow: 0 5px 14px #0008, inset 0 1px 0 #ffffff70, inset 0 -3px 0 #0000003b; transition: transform .08s, filter .15s; }
+#roll, #write, #again, #revAgain, #chessAgain, #fourAgain, #pegAgain, #domAgain, #domNext, #domShow, #fxTopple, #fxStand, #domDraw:not(.quiet), #domKnock:not(.quiet) { min-height: 54px; padding: 0 26px; border-radius: 12px; font-size: 21px; font-weight: 600; box-shadow: 0 5px 14px #0008, inset 0 1px 0 #ffffff70, inset 0 -3px 0 #0000003b; transition: transform .08s, filter .15s; }
 #roll { display: inline-flex; align-items: center; gap: 16px; min-width: 210px; justify-content: center; background: var(--die); color: var(--die-ink); }
-#write, #again { background: var(--yellow); color: #33250a; }
-#undo, #endGame, #undoMove, #offerDraw, #resign, .actions [data-go] { min-height: 54px; padding: 0 18px; border-radius: 12px; background: #000000a6; color: #fff3df; font-weight: 600; }
-:is(#endGame, #undoMove, #offerDraw, #resign, .actions [data-go]) { min-height: 44px; }
-:is(#endGame, #offerDraw, #resign):disabled { opacity: .5; }
-#undo:hover, :is(#endGame, #undoMove, #offerDraw, #resign, .actions [data-go]):hover:enabled { background: #000000d0; }
-#roll:hover:enabled, #write:hover, #again:hover { filter: brightness(1.1); }
-#roll:active:enabled, #write:active, #again:active { transform: translateY(2px); }
+#write, #again, #revAgain, #chessAgain, #fourAgain, #pegAgain, #domAgain, #domNext, #domShow, #fxTopple, #fxStand, #domDraw:not(.quiet), #domKnock:not(.quiet) { background: var(--yellow); color: #33250a; }
+#undo, #endGame, #undoMove, #revUndo, #offerDraw, #resign, #revResign, #chessUndo, #chessDraw, #chessResign, #fourUndo, #fourResign, #pegUndo, #pegGiveUp, #domUndo, #domEnd, #domEffect, #fxClear, #fxBack, #domDraw.quiet, #domKnock.quiet, .actions [data-go] { min-height: 54px; padding: 0 18px; border-radius: 12px; background: #000000a6; color: #fff3df; font-weight: 600; }
+:is(#endGame, #undoMove, #revUndo, #offerDraw, #resign, #revResign, #chessUndo, #chessDraw, #chessResign, #fourUndo, #fourResign, #pegUndo, #pegGiveUp, #domUndo, #domEnd, #domEffect, #fxClear, #fxBack, #domDraw.quiet, #domKnock.quiet, .actions [data-go]) { min-height: 44px; }
+:is(#endGame, #offerDraw, #resign, #revResign, #chessUndo, #chessDraw, #chessResign, #fourUndo, #fourResign, #pegUndo, #pegGiveUp, #domUndo, #domEnd):disabled { opacity: .5; }
+#undo:hover, :is(#endGame, #undoMove, #revUndo, #offerDraw, #resign, #revResign, #chessUndo, #chessDraw, #chessResign, #fourUndo, #fourResign, #pegUndo, #pegGiveUp, #domUndo, #domEnd, #domEffect, #fxClear, #fxBack, #domDraw.quiet, #domKnock.quiet, .actions [data-go]):hover:enabled { background: #000000d0; }
+#roll:hover:enabled, #write:hover, #again:hover, #revAgain:hover, #chessAgain:hover, #fourAgain:hover, #pegAgain:hover, #domAgain:hover, #domNext:hover, #domShow:hover, #fxTopple:hover, #fxStand:hover, #domDraw:hover, #domKnock:hover { filter: brightness(1.1); }
+#roll:active:enabled, #write:active, #again:active, #revAgain:active, #chessAgain:active, #fourAgain:active, #pegAgain:active, #domAgain:active, #domNext:active, #domShow:active, #fxTopple:active, #fxStand:active, #domDraw:active, #domKnock:active { transform: translateY(2px); }
 #roll:disabled { background: #3b2b21; color: #b5a392; box-shadow: none; }
 #rollsLeft { display: inline-flex; gap: 5px; }
 #rollsLeft i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
@@ -59,8 +59,14 @@ button:disabled { cursor: default; }
 #squares button { position: fixed; touch-action: none; }
 .dragging, .dragging * { cursor: grabbing !important; }
 #squares button:focus-visible { outline: none; background: #4aa3ff66; } /* an outline would be clipped away */
+/* A card by each player's dominoes, with their name on. */
+.placeCard { position: fixed; padding: 1px 10px 2px; border-radius: 2px; background: var(--fibre), var(--paper); box-shadow: 1px 2px 4px #0009; color: var(--graphite); font: 600 17px/1.3 var(--hand); white-space: nowrap; pointer-events: none; }
+.placeCard.now { background: linear-gradient(#ffe8739c, #ffe8739c), var(--fibre), var(--paper); }
+#sheet .dominoSlip thead small { display: block; font-weight: 400; font-size: 12.5px; }
 /* Parts of the page that belong to one game. */
-:root[data-game=fivedive] #controls [data-for=draughts], :root[data-game=draughts] #controls [data-for=fivedive] { display: none; }
+:root[data-game=fivedive] #controls .actions:not([data-for=fivedive]), :root[data-game=draughts] #controls .actions:not([data-for=draughts]), :root[data-game=reversi] #controls .actions:not([data-for=reversi]), :root[data-game=chess] #controls .actions:not([data-for=chess]), :root[data-game=four] #controls .actions:not([data-for=four]), :root[data-game=peg] #controls .actions:not([data-for=peg]), :root[data-game=dominoes] #controls .actions:not([data-for=dominoes]) { display: none; }
+:root[data-effect] #controls .actions[data-for=dominoes], :root[data-effect] #sheetArea, :root[data-effect] #bar :is(button, nav) { display: none; }
+:root[data-effect] #controls .actions[data-for=effect] { display: flex; }
 #settingsNote { margin: 16px 0 0; }
 
 /* ---- the score sheet ---- */
@@ -100,10 +106,10 @@ button:disabled { cursor: default; }
 #sheet td.box > button:focus-visible { outline-offset: -3px; }
 
 /* Room for the biggest button is kept free, so the board never has to move when buttons come and go. */
-.actions[data-for=draughts] { min-height: 54px; align-items: center; }
-/* Draughts only needs a slip of paper, in the corner. */
-:root[data-game=draughts] #sheetArea { inset: 14px 18px auto auto; padding: 0; overflow: visible; }
-:root[data-game=draughts] #sheet { padding: 10px 12px 14px; }
+.actions:not([data-for=fivedive]) { min-height: 54px; align-items: center; }
+/* Games on a board only need a slip of paper, in the corner. */
+:root:not([data-game=fivedive]) #sheetArea { inset: 14px 18px auto auto; padding: 0; overflow: visible; }
+:root:not([data-game=fivedive]) #sheet { padding: 10px 12px 14px; }
 #sheet .slip { font-size: 15px; }
 #sheet .slip tr { height: 38px; }
 #sheet .slip thead tr { height: 26px; }
@@ -116,20 +122,27 @@ button:disabled { cursor: default; }
 .counter { flex: none; width: 24px; height: 24px; }
 #overList .counter { width: 30px; height: 30px; }
 #overList .flag.plainFlag { margin-left: auto; color: var(--ink-soft); }
-#roster .state .counter { width: 18px; height: 18px; margin: -4px 7px -4px -3px; vertical-align: middle; }
+:is(#roster, #opponents) .state .counter { width: 18px; height: 18px; margin: -4px 7px -4px -3px; vertical-align: middle; }
 #sides { margin: 18px 0 4px; }
 #sides .side { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
 #sides legend { font-weight: 700; font-size: 17px; }
 #sides .which { flex: none; width: 74px; font-size: 14px; color: var(--ink-soft); }
 #sides .which b { display: block; font-size: 16px; color: var(--ink); }
-#sides select { flex: none; width: 138px; height: 38px; padding: 0 8px; border: 1.5px solid var(--rule); border-radius: 8px; background: #fffefa; color: var(--ink); }
-#sides .discs { flex: 1; display: flex; flex-wrap: wrap; gap: 5px 4px; justify-content: flex-end; }
-#sides .discs label { position: relative; display: block; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; }
-#sides .discs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-#sides .discs .counter { display: block; width: 28px; height: 28px; border-radius: 50%; }
-#sides .discs input:checked + .counter { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--ink); }
-#sides .discs input:focus-visible + .counter { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px #4aa3ff; }
-#sides .discs input:disabled + .counter { opacity: .25; }
+#sides select { flex: none; width: 178px; height: 38px; padding: 0 8px; border: 1.5px solid var(--rule); border-radius: 8px; background: #fffefa; color: var(--ink); }
+#sides .side { flex-wrap: wrap; }
+#sides .made { flex: 1; min-width: 190px; height: 38px; display: flex; align-items: center; gap: 9px; padding: 0 12px 0 7px; border: 1.5px solid var(--rule); border-radius: 8px; background: #fffefa; text-align: left; }
+#sides .made::after { content: ""; width: 8px; height: 8px; margin: -4px 2px 0 auto; border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#sides .made[aria-expanded=true]::after { margin-top: 5px; transform: rotate(-135deg); }
+#sides .looks { flex: 1 0 100%; padding: 4px 0 10px; }
+/* The boards for Peg Solitaire. */
+#sides .shapes { grid-template-columns: repeat(5, 1fr); }
+.shapes svg { display: block; width: 100%; aspect-ratio: 1.45; border-radius: 6px; background: #d9bd8e; box-shadow: inset 0 0 0 1px #0002; }
+.shapes circle { fill: #7a2222; } .shapes .gap { fill: #f6ead0; stroke: #7a5a34; stroke-width: .07; } .shapes .ring { fill: none; stroke: #2a1a0c; stroke-width: .13; }
+.shapes input:checked + svg { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); } .shapes input:focus-visible + svg { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px #4aa3ff; }
+#sides .shapes.bones { grid-template-columns: repeat(6, 1fr); } #sides .shapes + .note { margin: 10px 0 4px; }
+.shapes .bone { fill: #f6ecd2; stroke: #6b5334; stroke-width: .07; } .shapes .back { fill: #e6d5b0; stroke: #6b5334; stroke-width: .07; } .shapes.bones circle { fill: #1d1a18; }
+#sides > .setting { margin: 8px 0; }
+@media (max-width: 560px) { #sides .shapes, #sides .shapes.bones { grid-template-columns: repeat(3, 1fr); } }
 .won { font-weight: 800; color: var(--ink); }
 
 .hand { display: inline-block; height: calc(var(--row) * .74); vertical-align: middle; overflow: visible; filter: url(#graphite); }
@@ -165,23 +178,31 @@ dialog footer button, .looks button, #playerForm button[type=submit], #playerCan
 
 #roster { list-style: none; margin: 0; padding: 0; }
 #roster li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--rule); }
-#roster .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 6px; text-align: left; border-radius: 6px; }
-#roster .pick:hover { background: #ffe87355; }
+:is(#roster, #opponents) .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 6px; text-align: left; border-radius: 6px; }
+:is(#roster, #opponents) .pick:hover { background: #ffe87355; }
 #playersDialog { width: min(620px, calc(100vw - 24px)); }
-#roster .about { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-#roster .state { flex: none; min-width: 92px; padding: 5px 10px; border-radius: 99px; text-align: center; font-size: 14px; font-weight: 600; color: var(--ink-soft); box-shadow: inset 0 0 0 1.5px var(--rule); }
-#roster .pick[aria-pressed=true] .state { background: var(--ink); color: #fff; box-shadow: none; }
-#roster .pick[aria-pressed=false] :is(.chip, .about) { opacity: .5; }
-#roster .name { min-width: 0; font: 600 19px/1.4 var(--hand); color: var(--graphite); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#roster .best { font-size: 14px; color: var(--ink-soft); }
-#roster .best span { display: inline-block; } /* too long for one line: it breaks between the two parts */
-#roster .order { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--rule); font-weight: 700; }
-#roster .pick[aria-pressed=true] .order { background: var(--ink); color: #fff; box-shadow: none; }
+:is(#roster, #opponents) .about { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+:is(#roster, #opponents) .state { flex: none; min-width: 92px; padding: 5px 10px; border-radius: 99px; text-align: center; font-size: 14px; font-weight: 600; color: var(--ink-soft); box-shadow: inset 0 0 0 1.5px var(--rule); }
+:is(#roster, #opponents) .pick[aria-pressed=true] .state { background: var(--ink); color: #fff; box-shadow: none; }
+:is(#roster, #opponents) .pick[aria-pressed=false] :is(.chip, .about) { opacity: .5; }
+:is(#roster, #opponents) .name { min-width: 0; font: 600 19px/1.4 var(--hand); color: var(--graphite); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#roster, #opponents) .best { font-size: 14px; color: var(--ink-soft); }
+:is(#roster, #opponents) .best span { display: inline-block; } /* too long for one line: it breaks between the two parts */
+:is(#roster, #opponents) .order { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--rule); font-weight: 700; }
+:is(#roster, #opponents) .pick[aria-pressed=true] .order { background: var(--ink); color: #fff; box-shadow: none; }
 #roster .small { padding: 8px 9px; color: var(--ink-soft); border-radius: 6px; }
 #roster .small:hover { color: var(--ink); background: #1c275014; }
 .chip { flex: none; width: 28px; height: 28px; }
 
-#playerKind { height: 42px; padding: 0 10px; border: 1.5px solid var(--rule); border-radius: 8px; background: #fffefa; }
+#addPlayer { margin-top: 12px; padding: 8px 13px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--rule); }
+/* The ten computer opponents, in two columns. */
+#opponents { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-template: repeat(5, auto) / repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+#opponents li { display: flex; border-bottom: 1px solid var(--rule); }
+#opponents .pick { gap: 10px; padding: 5px 4px; }
+#opponents .pick[aria-pressed=false] :is(.chip, .about) { opacity: .88; }
+#opponents .pick[aria-pressed=false] .state { display: none; }
+#opponents .state { min-width: 0; }
+@media (max-width: 560px) { #opponents { display: block; } }
 #playerForm .row + .row { margin-top: 10px; }
 #playerForm .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 #playerName { flex: 1; min-width: 150px; height: 42px; padding: 0 12px; border: 1.5px solid var(--rule); border-radius: 8px; background: #fffefa; font: 600 18px var(--hand); color: var(--graphite); user-select: text; }
@@ -220,6 +241,9 @@ legend { padding: 0; margin-bottom: 6px; }
 .room { position: relative; display: grid; place-items: center; min-height: 100%; background: repeating-linear-gradient(#0006 0 3px, #0000 3px 112px), linear-gradient(#6b4a2f, #4a3220); }
 #shed { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; }
 .painted #shed { opacity: 1; }
+.was { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 6s ease-in-out; }
+.was.gone { opacity: 0; }
+#weather { position: absolute; pointer-events: none; }
 .lid { position: relative; width: max(min(64vw, 1240px), min(100vw - 56px, 760px)); padding: 26px 0; text-align: center; }
 .sign { width: fit-content; min-width: min(100%, 500px); margin: 0 auto 40px; padding: 24px 56px 20px; border-radius: 5px; background: #173c33; }
 .painted .sign { background: none; }
@@ -233,7 +257,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .shelf, .gameSlot, .lid nav { transform-style: preserve-3d; }
 .sign { transform: translateZ(13px); }
 .lid nav button { transform: translateZ(7px); }
-.box { transform: translateZ(var(--front, 0)); }
+.box { transform: translate3d(var(--shift, 0), 0, var(--front, 0)) rotateY(var(--askew, 0)); }
 .ticket { transform: translateZ(var(--lip, 0)); }
 .later { transform: translateZ(2px); }
 /* Until it's painted: the two walls, the post between them and a bit of floor. */
@@ -243,7 +267,7 @@ legend { padding: 0; margin-bottom: 6px; }
 #spider { position: absolute; left: 0; top: 0; width: 480px; height: 330px; pointer-events: none; transform: translateZ(3px); }
 .turned #spider { transform: translateZ(3px) scaleX(-1); }
 /* Boxes get smaller once there are five or more things on the shelves, so that four or five fit on each. */
-.shelf { --box: 220px; display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--box), 1fr)); gap: 112px 26px; text-align: left; }
+.shelf { --box: 220px; display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--box), 1fr)); gap: 112px 26px; align-items: end; text-align: left; }
 .shelf:has(> :nth-child(5)) { --box: 198px; }
 .shelf:has(> :nth-child(5)) .later { min-height: 0; }
 .shelf:has(> :nth-child(5)) .ticket { font-size: 12.5px; line-height: 1.15; gap: 5px; padding-left: 9px; }
@@ -254,11 +278,12 @@ legend { padding: 0; margin-bottom: 6px; }
 .gameSlot { position: relative; }
 /* With only a few games, the shelf leaves more wall for what's hanging beside it. */
 .lid:not(:has(.shelf > :nth-child(5))) { width: max(min(56vw, 1120px), min(100vw - 56px, 760px)); }
-.turned .lid, .turned .lid:not(:has(.shelf > :nth-child(5))) { width: min(54.5vw, 1120px); padding-block: 34px 30px; }
+.turned .lid, .turned .lid:not(:has(.shelf > :nth-child(5))) { width: min(54.5vw, max(1120px, 91dvh)); padding-block: 34px 30px; }
 .turned .shelf { --box: min(220px, 15vw); }
 .turned .later { min-height: 0; }
 @media (max-width: 1400px) { .turned .ticket { font-size: 12.5px; line-height: 1.15; gap: 5px; padding-left: 9px; } .turned .ticket span { -webkit-line-clamp: 3; } .turned .gameSettings { padding: 0 7px; } }
-.turned .shelf:has(> :nth-child(5)) { --box: min(198px, 12.2vw); }
+.turned .shelf:has(> :nth-child(5)) { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1200px) { .turned .shelf:has(> :nth-child(5)) { grid-template-columns: repeat(3, 1fr); } }
 /* A game's box, standing up with its front to us. The edge of the lid shows along the top. */
 .box { position: relative; container-type: inline-size; filter: brightness(calc(1 - .07 * var(--eve, 0))) sepia(calc(.16 * var(--eve, 0))); }
 .box:has(.gameCard:hover) { filter: brightness(1.08); }
@@ -266,8 +291,15 @@ legend { padding: 0; margin-bottom: 6px; }
 .box::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 13px; clip-path: polygon(1.5% 0, 98.5% 0, 100% 100%, 0 100%); background: linear-gradient(#0000 0 4px, #0007 4px 5px, #fff3 5px 6px, #0000 6px), var(--side); }
 [data-box=fivedive] { --side: #54246e; }
 [data-box=draughts] { --side: #17284f; }
-.gameCard { position: relative; display: block; width: 100%; aspect-ratio: 1 / .92; padding: 0; overflow: hidden; border-radius: 3px; background: var(--side); color: #fff; box-shadow: 0 0 0 1px #0006 inset, 0 2px 3px #0009; }
-.gameCard canvas { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 720 / 560; }
+[data-box=reversi] { --side: #1c5a3f; }
+[data-box=chess] { --side: #8a5c1c; }
+[data-box=four] { --side: #1660b8; }
+[data-box=peg] { --side: #7b2f4f; }
+[data-box=dominoes] { --side: #145a66; }
+/* Every box is the same size, and square. */
+.gameSlot .box { width: 88%; margin: 0 auto; }
+.gameCard { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border-radius: 3px; background: var(--side); color: #fff; box-shadow: 0 0 0 1px #0006 inset, 0 2px 3px #0009; }
+.gameCard canvas { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 14cqw); object-fit: cover; }
 .gameCard::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 1px 0 #ffffff80 inset, 1px 0 0 #ffffff40 inset, -1px -1px 0 #00000059 inset; background: linear-gradient(112deg, #ffffff38, #ffffff12 24%, #fff0 25%, #fff0 62%, #ffffff0f 63%, #fff0 82%); }
 /* Corners and edges rubbed back to the card. */
 .worn .gameCard::after { background: radial-gradient(circle at 0 0, #d9c8a4b3 1.5px, #0000 4px), radial-gradient(circle at 100% 0, #d9c8a499 1px, #0000 3.5px), radial-gradient(circle at 100% 100%, #d9c8a4cc 2px, #0000 5.5px), radial-gradient(circle at 0 100%, #d9c8a499 1px, #0000 4px), radial-gradient(ellipse 9px 2px at 34% 0, #d9c8a480, #0000), radial-gradient(ellipse 2px 12px at 100% 61%, #d9c8a473, #0000), linear-gradient(112deg, #ffffff38, #ffffff12 24%, #fff0 25%, #fff0 62%, #ffffff0f 63%, #fff0 82%); }
@@ -276,15 +308,24 @@ legend { padding: 0; margin-bottom: 6px; }
 .gameCard b { position: absolute; left: 0; right: 0; top: 5cqw; text-align: center; line-height: 1; }
 [data-box=fivedive] b { top: 0; padding: 3.2cqw 0 3.6cqw; background: linear-gradient(#54246e, #54246ef2); font: 700 13.6cqw/1 Bahnschrift, "Trebuchet MS", var(--print); letter-spacing: .06em; text-transform: uppercase; color: #fff4dc; text-shadow: 0 .6cqw 0 #2a0f3a; border-bottom: .9cqw solid #f2d27a; }
 [data-box=draughts] b { padding: 3cqw 0 3.4cqw; top: 0; background: linear-gradient(#17284f, #17284ff2); font: 700 13.2cqw/1 "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: .035em; color: #f0d489; text-shadow: 0 .5cqw 0 #0b142b; border-bottom: .9cqw solid #d9b45f; }
+[data-box=reversi] b { top: 0; padding: 2.6cqw 0 3cqw; background: linear-gradient(90deg, #17171a 50%, #f1e9d4 50%); border-bottom: .9cqw solid #17171a; font: 900 14.4cqw/1 Rockwell, "Rockwell Nova", "Roboto Slab", Georgia, serif; letter-spacing: .02em; }
+[data-box=reversi] b i { font-style: normal; color: #0000; background: linear-gradient(90deg, #f1e9d4 50%, #17171a 50%); background-clip: text; -webkit-background-clip: text; display: block; }
+[data-box=chess] b { top: 0; padding: 3cqw 0 3.2cqw; background: linear-gradient(#e2ab46, #cf9330); border-bottom: .9cqw solid #3a2209; font: 700 15.5cqw/1 Constantia, "Book Antiqua", Georgia, serif; letter-spacing: .20em; text-indent: .20em; text-transform: uppercase; color: #34200c; text-shadow: 0 .4cqw 0 #f6d68a; }
+[data-box=four] b { top: 0; padding: 2.8cqw 0 3.2cqw; background: linear-gradient(#f7ce34, #eeb51a); border-bottom: .9cqw solid #b51318; font: 800 14.6cqw/1 "Arial Rounded MT Bold", "Segoe UI Black", "Trebuchet MS", var(--print); letter-spacing: -.005em; color: #c2171c; text-shadow: 0 .5cqw 0 #fff3b8; }
+[data-box=peg] b { top: 0; padding: 2.6cqw 0 3.2cqw; background: linear-gradient(#f6ead0, #ead7b1); border-bottom: .9cqw solid #7b2f4f; font: italic 700 14.4cqw/1 Candara, "Gill Sans MT", "Trebuchet MS", var(--print); color: #7b2f4f; text-shadow: 0 .4cqw 0 #fff8; }
+/* Dominoes: the name is on one, with its line down the middle. */
+[data-box=dominoes] b { top: 2cqw; left: 4cqw; right: 4cqw; padding: 2.4cqw 0 2.8cqw; border-radius: 2.4cqw; background: linear-gradient(90deg, #0000 49.5%, #2a211a99 49.5% 50.5%, #0000 50.5%), linear-gradient(#f8efd9, #e6d5b0); box-shadow: 0 .5cqw 0 #a8946a, 0 1.2cqw 1.8cqw #000a; }
+[data-box=dominoes] b i { font: 900 13.6cqw/1 "Segoe UI Black", "Arial Black", "Franklin Gothic Heavy", var(--print); letter-spacing: -.01em; color: #1d1a18; text-shadow: 0 0 1cqw #f4e8cb, 0 0 1cqw #f4e8cb; }
 .facts { position: absolute; left: 0; right: 0; bottom: 0; height: 15.6cqw; display: flex; align-items: center; justify-content: space-evenly; background: var(--side); border-top: .9cqw solid #f2d27a; font-size: max(10.5px, 4.5cqw); white-space: nowrap; }
 .facts strong { font-size: 1.35em; }
+@media (max-width: 1400px) { .turned .facts { font-size: max(8.5px, 4.5cqw); } }
 /* A card pinned to the edge of the shelf: how the game's going, and its settings. */
 .ticket { position: absolute; left: 4%; right: 4%; top: calc(100% + 13px); min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 4px 5px 4px 12px; border-radius: 2px; background: var(--fibre), var(--paper); color: var(--ink); box-shadow: 1px 3px 5px #000a; font-size: 13.5px; line-height: 1.25; }
 .ticket span { flex: 1; text-wrap: balance; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .gameSettings { flex: none; min-height: 34px; padding: 0 10px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--rule); font-weight: 600; }
 .gameSettings:hover { background: #1c275018; }
 /* A note pinned above the empty end of the shelf. */
-.later { display: flex; justify-content: center; align-items: flex-start; min-height: 220px; margin: 0; }
+.later { align-self: stretch; display: flex; justify-content: center; align-items: flex-start; min-height: 220px; margin: 0; }
 .later.alone { display: none; }
 .later span { position: relative; width: 170px; padding: 32px 14px 20px; background: var(--fibre), var(--paper-2); color: var(--graphite); font: 600 17px/1.3 var(--hand); text-align: center; transform: rotate(-3deg); box-shadow: 3px 5px 7px #0007; }
 .later span::before { content: ""; position: absolute; left: calc(50% - 7px); top: 9px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9d8d, #c3231d 45%, #7a0f0c); box-shadow: 3px 4px 3px #0006; }
@@ -341,10 +382,10 @@ legend { padding: 0; margin-bottom: 6px; }
 .looks input:disabled ~ * { opacity: .35; }
 #styleDialog legend { font-weight: 700; font-size: 17px; }
 
-#rulesDialog, #draughtsRules { width: min(680px, calc(100vw - 24px)); }
-:is(#rulesDialog, #draughtsRules) :is(ul, ol) { margin: 0 0 12px; padding-left: 22px; }
-:is(#rulesDialog, #draughtsRules) li { margin-bottom: 5px; }
-#rulesDialog, #draughtsRules, #aboutDialog { font-size: 16px; line-height: 1.45; }
+#rulesDialog, #draughtsRules, #reversiRules, #chessRules, #fourRules, #pegRules, #dominoRules { width: min(680px, calc(100vw - 24px)); }
+:is(#rulesDialog, #draughtsRules, #reversiRules, #chessRules, #fourRules, #pegRules, #dominoRules) :is(ul, ol) { margin: 0 0 12px; padding-left: 22px; }
+:is(#rulesDialog, #draughtsRules, #reversiRules, #chessRules, #fourRules, #pegRules, #dominoRules) li { margin-bottom: 5px; }
+#rulesDialog, #draughtsRules, #reversiRules, #chessRules, #fourRules, #pegRules, #dominoRules, #aboutDialog { font-size: 16px; line-height: 1.45; }
 .rules { width: 100%; border-collapse: collapse; }
 .rules th, .rules td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: middle; }
 .rules th { white-space: nowrap; }
@@ -360,12 +401,21 @@ legend { padding: 0; margin-bottom: 6px; }
 .scores .l { text-align: left; }
 .scores .name { font: 600 17px/1.4 var(--hand); color: var(--graphite); }
 .scores .name span { display: flex; align-items: center; gap: 9px; }
+.scores .name.several { white-space: normal; }
+.scores .several span { display: inline; white-space: nowrap; }
 .scores small { font: 13px var(--print); color: var(--ink-soft); }
 .scores .chip { width: 20px; height: 20px; }
 .scores .pts .hand, #overList .hand { height: 25px; }
 .wide { overflow-x: auto; }
 
 #overDialog .looks { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 16px 0 0; } #overDialog .looks button { min-height: 36px; padding: 0 14px; font-weight: 500; }
+#pauseDialog, #promoteDialog { width: min(440px, calc(100vw - 24px)); text-align: center; }
+#pauseDialog footer, #promoteDialog footer { justify-content: center; }
+#promoteDialog { width: min(600px, calc(100vw - 24px)); }
+#promoteList { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+#promoteList button { display: grid; justify-items: center; gap: 6px; padding: 8px 8px 10px; border-radius: 10px; font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--rule); }
+#promoteList button:hover { box-shadow: inset 0 0 0 3px var(--rule); }
+#promoteList canvas { width: 100%; max-width: 130px; border-radius: 7px; display: block; }
 #overDialog footer { margin-top: 18px; justify-content: center; }
 #overList { list-style: none; margin: 0; padding: 0; }
 #overList li { display: flex; align-items: center; gap: 14px; padding: 10px 4px; border-bottom: 1px solid var(--rule); }
@@ -378,17 +428,17 @@ legend { padding: 0; margin-bottom: 6px; }
   :root { --row: 32px; }
   #sheetArea { right: 0; left: 0; top: 58dvh; overflow: auto; align-items: flex-start; justify-content: safe center; padding: 4px 10px 14px; }
   #controls { bottom: 42dvh; padding-bottom: 12px; }
-  :root[data-game=draughts] #controls { bottom: 0; }
+  :root:not([data-game=fivedive]) #controls { bottom: 0; }
   #bar { padding: 10px 12px; }
   #bar h1 { font-size: 21px; }
   #bar button { padding: 6px 9px; }
   #sheet td.how, #sheet th.howHead { display: none; }
-  #roll, #write, #again { min-height: 46px; font-size: 18px; }
+  #roll, #write, #again, #revAgain, #chessAgain, #fourAgain, #pegAgain, #domAgain, #domNext, #domShow, #fxTopple, #fxStand, #domDraw:not(.quiet), #domKnock:not(.quiet) { min-height: 46px; font-size: 18px; }
   #undo { min-height: 46px; }
   #styleDialog { margin: auto auto 12px; max-height: 56dvh; }
   .rules td:last-child { white-space: normal; }
   .tiles { grid-template-columns: repeat(2, 1fr); }
   .sign { padding: 20px 34px 16px; margin-bottom: 28px; }
-  #roster .state { min-width: 0; }
+  :is(#roster, #opponents) .state { min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .appear { animation: none; } #roll, #write { transition: none; } }

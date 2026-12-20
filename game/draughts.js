@@ -2,7 +2,7 @@
 // The rules are in draughts-rules.js, and the pieces thrown beside the board in toss.js.
 // `app` holds what main.js shares with every game.
 const Draughts = app => {
-  const { $, el, wait, store, save, player, levelOf, ask, look, confetti, calm } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm } = app;
   const { DARK, LIGHT } = DraughtsRules;
   const data = store.draughts; // { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4);
@@ -10,6 +10,7 @@ const Draughts = app => {
 
   // ids: [dark player, light player]; near: the side nearest you; men: every piece, as { s: side, sq: square or -1 when
   // it's beside the board, up: 1 if it's on top of another, p, o: where it lies and how it's turned, seed }.
+  // own: people spot captures for themselves, settled by the first move.
   // quiet: moves since a piece was taken or a man moved; seen: positions since then, to spot repeats.
   let g = data.current, over = false, busy = false, active = false;
   let views = [];                 // what's drawn: the same list as g.men, on its way to the same places
@@ -26,6 +27,8 @@ const Draughts = app => {
   const taken = side => 12 - board().filter(v => v * side < 0).length; // a king counts as one
   const canPlay = () => active && g && !over && !busy && !isCpu(g.turn);
   const inPlay = () => !!(g && !over && g.n > 0);
+  // Spotting captures yourself: any of your pieces can be picked up, every jump is made one at a time, and nothing says there's one to take until you've missed it.
+  const alone = () => inPlay() ? !!g.own : !!store.settings.draughtsOwn;
 
   // ---- where things go ----
   const YAW = a => Q.axis(0, 1, 0, a), LEVEL = m => PIECE.h * (m.up ? 3 : 1);
@@ -40,7 +43,7 @@ const Draughts = app => {
   const stray = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.088; // nobody puts a piece down dead centre
   const spotOn = sq => { const [x, z] = centre(sq); return [x + stray(), z + stray()]; };
   const pileOf = side => side === g.near ? 1 : -1;      // each player puts the pieces they take on their own right
-  const soft = () => look.table === 'grass' || look.table === 'cloth';
+  const soft = () => look.table === 'grass';
   const same = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-3);
 
   function showMen() { // puts everything straight where it belongs
@@ -95,6 +98,7 @@ const Draughts = app => {
     const [x, z] = drop && done === m.path.length - 1 ? drop.at : spotOn(end);
     list.forEach((i, k) => { const v = views[i]; Object.assign(g.men[i], { sq: end, p: round([x + (k ? v.p[0] - views[list[0]].p[0] : 0), LEVEL(g.men[i]), z + (k ? v.p[2] - views[list[0]].p[2] : 0)]), o: k ? crownUp() : round(Q.mul(YAW(rand(-0.5, 0.5)), g.men[i].o)) }); });
     const cap = crown ? crownFor(side, end, x, z) : -1;
+    if (alone()) g.own = 1; else delete g.own;
     g.turn = -side; g.n++; if (before) g.undo = before; else if (human) delete g.undo;
     const result = outcome(); if (result) record(result); save();
 
@@ -161,7 +165,7 @@ const Draughts = app => {
     const mine = run, game = g, here = () => active && mine === run && g === game && !over && isCpu(g.turn);
     if (!g || over || !isCpu(g.turn)) return;
     const pause = async ms => { await wait(ms); while (here() && (busy || document.querySelector('dialog[open]'))) await wait(80); return here(); };
-    const thinking = DraughtsRules.ponder(board(), g.turn, player(idOf(g.turn)).cpu, g.seen.map(boardOf));
+    const thinking = DraughtsRules.ponder(board(), g.turn, levelOf(player(idOf(g.turn))), g.seen.map(boardOf));
     if (!await pause(g.undo && g.n ? 1100 : 750)) return;
     const got = await thinking; await settling;
     if (!await pause(0) || !got) return;
@@ -177,10 +181,18 @@ const Draughts = app => {
     const list = stackOn(picked.sq), v = views[list[0]], far = v ? Math.hypot(v.p[0] - g.men[list[0]].p[0], v.p[2] - g.men[list[0]].p[2]) : 0; picked = null;
     carry(list, list.map(i => [g.men[i].p, g.men[i].o]), 130 + far * 70, far > 0.5 ? 0.35 : 0).then(() => click(g.men[list[0]]?.s || DARK, 0.18, 0));
   }
+  const reaches = (m, sq) => alone() ? m.path[picked.done.length] === sq : m.path.indexOf(sq, picked.done.length) >= 0;
+  function whyNot(sq) { // what to say when the picked-up piece can't go to `sq`
+    const n = picked.done.length, must = picked.routes[0]?.took.length; if (!alone()) return n ? 'You have to keep taking with this piece.' : must ? 'You have to take a piece.' : 'It can’t go there.';
+    if (picked.routes.some(m => m.path.indexOf(sq, n) >= 0)) return 'Make one jump at a time.'; if (n) return 'You have to keep taking with this piece.';
+    const b = board(), v = b[picked.sq], up = DraughtsRules.rowOf(sq) - DraughtsRules.rowOf(picked.sq), across = DraughtsRules.colOf(sq) - DraughtsRules.colOf(picked.sq);
+    const step = !b[sq] && Math.abs(up) === 1 && Math.abs(across) === 1 && (Math.abs(v) === 2 || up === Math.sign(v)); // it could have gone there, but for something to take
+    return step ? 'Look again. You can take a piece, so you have to.' : 'It can’t go there.';
+  }
   // The picked-up piece goes to `sq`, or on through it if there's only one way. False if it can't.
   async function go(sq, drop) {
-    const n = picked.done.length, on = picked.routes.filter(m => m.path.indexOf(sq, n) >= 0); if (!on.length) return false;
-    const ends = on.filter(m => m.path.at(-1) === sq).sort((x, y) => y.took.length - x.took.length), m = ends[0] || on.length === 1 && on[0];
+    const n = picked.done.length, on = picked.routes.filter(m => reaches(m, sq)); if (!on.length) return false;
+    const ends = on.filter(m => m.path.at(-1) === sq).sort((x, y) => y.took.length - x.took.length), m = alone() ? on.find(m => m.path.length === n + 1) : ends[0] || on.length === 1 && on[0];
     if (m) { makeMove(m, !drop ? n : ends[0] ? m.path.length - 1 : m.path.indexOf(sq, n), drop); return true; }
     // The way on from here forks, so go this far and let the player choose.
     const upTo = on[0].path.indexOf(sq, n) + 1, list = stackOn(picked.sq), jumped = on[0];
@@ -188,7 +200,8 @@ const Draughts = app => {
     busy = true; refresh();
     for (let k = drop ? upTo - 1 : n; k < upTo; k++) await hop(list, centre(jumped.path[k]), drop ? 0 : stackOn(jumped.took[k]).length > 1 ? 0.72 : 0.46, false, drop ? 110 : 230);
     busy = false;
-    if (picked.routes.length === 1) makeMove(picked.routes[0], upTo);
+    if (alone()) refresh();
+    else if (picked.routes.length === 1) makeMove(picked.routes[0], upTo);
     else { note = 'There’s more to take. Choose which way to go.'; refresh(); }
     return true;
   }
@@ -197,15 +210,15 @@ const Draughts = app => {
     const b = board(), all = DraughtsRules.moves(b, g.turn), must = all[0].took.length > 0;
     note = '';
     if (picked) {
-      if (picked.routes.some(m => m.path.indexOf(sq, picked.done.length) >= 0)) return go(sq);
-      if (picked.done.length) { note = 'You have to keep taking with this piece.'; return refresh(); }
+      if (picked.routes.some(m => reaches(m, sq))) return go(sq);
+      if (picked.done.length) { if (!alone() || sq !== standing()) note = whyNot(sq); return refresh(); }
     }
     if (b[sq] * g.turn > 0) {
       if (picked?.sq === sq) { putDown(); return refresh(); }
       const routes = all.filter(m => m.from === sq); putDown();
-      if (!routes.length) note = must ? 'You have to take a piece, and that one can’t.' : 'That piece can’t move.';
+      if (!routes.length && !alone()) note = must ? 'You have to take a piece, and that one can’t.' : 'That piece can’t move.';
       else { picked = { sq, routes, done: [] }; const list = stackOn(sq); carry(list, raised(list), 130, 0); }
-    } else if (picked) note = must ? 'You have to take a piece.' : 'It can’t go there.';
+    } else if (picked) { note = whyNot(sq); if (/Look again/.test(note)) putDown(); }
     refresh();
   }
   // ---- dragging ----
@@ -252,12 +265,12 @@ const Draughts = app => {
     if (!cancelled) for (let s = 0; s < 32; s++) { const c = centre(s), l = Math.hypot(c[0] - x, c[1] - z); if (l < best) { best = l; sq = s; } }
     const here = standing(), n = picked.done.length, c = sq >= 0 && centre(sq), inside = (v, m) => m + Math.max(-0.11, Math.min(0.11, v - m)); // it lies where it was let go, give or take
     note = '';
-    if (sq >= 0 && sq !== here && picked.routes.some(m => m.path.indexOf(sq, n) >= 0)) return go(sq, { at: [inside(x, c[0]), inside(z, c[1])] });
+    if (sq >= 0 && sq !== here && picked.routes.some(m => reaches(m, sq))) return go(sq, { at: [inside(x, c[0]), inside(z, c[1])] });
     if (n) { // partway through taking: back to where it had got to
-      const [cx, cz] = centre(here); if (sq !== here) note = 'You have to keep taking with this piece.';
+      const [cx, cz] = centre(here); if (sq !== here) note = sq >= 0 ? whyNot(sq) : 'You have to keep taking with this piece.';
       carry(d.list, d.list.map((i, k) => [[cx, PIECE.h * (2 * k + 1), cz], g.men[i].o]), 200, 0.2);
     } else {
-      if (sq >= 0 && sq !== here) note = picked.routes[0].took.length ? 'You have to take a piece.' : 'It can’t go there.';
+      if (sq >= 0 && sq !== here) note = whyNot(sq);
       putDown();
     }
     refresh();
@@ -267,7 +280,7 @@ const Draughts = app => {
   const buttons = Array.from({ length: 32 }, (_, sq) => {
     const b = el('button', { type: 'button', onclick: () => { if (!dropped) choose(sq); } }), glow = v => { if (g) stackOn(sq).forEach(i => { if (views[i]) views[i].glow = v; }); Table3D.redraw(); };
     b.addEventListener('pointerdown', e => grab(e, sq));
-    b.addEventListener('pointerenter', () => { if (!drag && canPlay() && !picked?.done.length && movable().has(sq)) glow(0.8); }); b.addEventListener('pointerleave', () => { if (!drag?.live) { glow(0); showHints(); } });
+    b.addEventListener('pointerenter', () => { if (!drag && canPlay() && !picked?.done.length && (alone() ? board()[sq] * g.turn > 0 : movable().has(sq))) glow(0.8); }); b.addEventListener('pointerleave', () => { if (!drag?.live) { glow(0); showHints(); } });
     $('squares').append(b); return b;
   });
   const movable = () => new Set(DraughtsRules.moves(board(), g.turn).map(m => m.from));
@@ -283,7 +296,7 @@ const Draughts = app => {
     });
   }
   function showHints() {
-    const on = active && store.settings.moves && canPlay(), can = on && !picked ? movable() : new Set();
+    const on = active && store.settings.moves && canPlay() && !alone(), can = on && !picked ? movable() : new Set();
     views.forEach((v, i) => { v.glow = can.has(g.men[i].sq) ? 0.45 : 0; });
     Table3D.setHints(on && picked ? [...new Set(picked.routes.flatMap(m => m.path.slice(picked.done.length)))].map(centre) : []);
   }
@@ -312,14 +325,14 @@ const Draughts = app => {
     $('status').textContent = message(); showHints(); if (!app.fits()) placeButtons();
   }
   function message() {
-    if (!g) return store.players.length > 1 ? 'Choose who’s playing to start a game.' : 'Add two players to start a game.';
+    if (!g) return 'Choose who’s playing to start a game.';
     if (over) return 'Game over.';
     const said = note ? note + ' ' : '';
     if (isCpu(g.turn)) return said + (busy ? '' : `${nameOf(g.turn)} is thinking…`);
     if (busy) return note;
-    if (picked) return said || 'Choose where to move it.';
+    if (picked) return said || (alone() && picked.done.length ? `${nameOf(g.turn)}, it’s still your turn.` : 'Choose where to move it.');
     if (said && !/king/.test(said)) return said;
-    return said + (DraughtsRules.moves(board(), g.turn)[0].took.length ? `${nameOf(g.turn)}, you have to take a piece.` : `${nameOf(g.turn)}, it’s your turn.`);
+    return said + (!alone() && DraughtsRules.moves(board(), g.turn)[0].took.length ? `${nameOf(g.turn)}, you have to take a piece.` : `${nameOf(g.turn)}, it’s your turn.`);
   }
 
   $('undoMove').onclick = async () => {
@@ -347,7 +360,8 @@ const Draughts = app => {
     if (await ask('Agree a draw?', `Both of you need to agree. Nobody wins this game.`, 'Agree a draw') && canPlay() && g.turn === side) end({ winner: 0, how: 'You agreed a draw.' });
   };
   function end(r) { putDown(); picked = null; run++; record(r); save(); finish(r); }
-  $('again').onclick = () => { if (!g) app.openPlayers(); else if (over) start(store.settings.swap ? [g.ids[1], g.ids[0]] : g.ids); };
+  const again = () => { if (!g) app.openPlayers(); else if (over) start(store.settings.swap ? [g.ids[1], g.ids[0]] : g.ids); };
+  $('again').onclick = again;
   addEventListener('keydown', e => { if (active && e.key === 'Escape' && picked && !document.querySelector('dialog[open]')) { if (drag?.live) return letGo(null, true); putDown(); note = ''; refresh(); } });
 
   // ---- starting ----
@@ -385,7 +399,7 @@ const Draughts = app => {
   }
   function results(table, cell, name, day) {
     if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
-    const people = store.players.map(p => {
+    const people = everyone().map(p => {
       const list = played(p.id), won = list.filter(x => wonBy(x, p.id)).length, drawn = list.filter(x => !x.winner).length;
       return { p, n: list.length, won, drawn, lost: list.length - won - drawn, took: list.reduce((a, x) => a + x.taken[x.ids.indexOf(p.id)], 0) };
     }).filter(x => x.n).sort((a, b) => b.won / b.n - a.won / a.n || b.n - a.n);
@@ -399,6 +413,11 @@ const Draughts = app => {
   }
   const state = () => inPlay() ? `Carry on: ${nameOf(DARK)} and ${nameOf(LIGHT)}, move ${Math.floor(g.n / 2) + 1}` : '2 players, people or computers';
 
-  return { start, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
+  function extras() { // what else the New game window offers
+    const box = el('input', { type: 'checkbox', name: 'draughts-own', checked: !!store.settings.draughtsOwn, onchange: () => { store.settings.draughtsOwn = box.checked; save(); refresh(); } });
+    return [el('label', { className: 'setting' }, box, el('span', {}, el('b', { textContent: 'Spot captures yourself' }), 'More of a challenge. You’re not told when there’s a piece to take, and you make every jump. When off, you get some help.'))];
+  }
+
+  return { name: 'Draughts', extras, get own() { return alone(); }, noun: 'pieces', parts: ['dark', 'light'], rim: 'frame', rules: 'draughtsRules', data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
 };
