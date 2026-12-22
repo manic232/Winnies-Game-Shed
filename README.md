@@ -306,4 +306,6 @@ In Five Dice, the numbers are picked at random before each throw. The throw is t
 
 ## Licence
 
-[MIT](LICENSE)
+Copyright (c) 2026 Michael Winn. All rights reserved, except as allowed by the [PolyForm Strict License 1.0.0](LICENSE).
+
+You're welcome to download the game and play it for free. You can't sell it, share copies of it, or make changed versions of it. If a friend would like it, please send them the link to this page.
