@@ -1,21 +1,35 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="loading">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Winnie’s Game Shed</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<script>
+  // Starting in full screen, if that's been chosen: asked for here so it doesn't have to wait for the table to be made. main.js looks after it from then on.
+  try { if (JSON.parse(localStorage.getItem('fivedive.v1'))?.settings?.fullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch (e) {}
+  // If the screen the window was on last time has gone, it's brought back to one that's there.
+  { const s = screen, x = s.availLeft ?? 0, y = s.availTop ?? 0; if (outerWidth && (screenX > x + s.availWidth - 160 || screenX + outerWidth < x + 160 || screenY > y + s.availHeight - 80 || screenY < y - 40)) moveTo(x + Math.max(0, (s.availWidth - outerWidth) / 2), y + Math.max(0, (s.availHeight - outerHeight) / 2)); }
+  // Black, with a word to say so, until the shed's been drawn: main.js takes it away. If something goes wrong it goes anyway, so that nothing's hidden behind it.
+  const loaded = () => { const r = document.documentElement; if (!r.classList.contains('loading')) return; r.classList.remove('loading'); setTimeout(() => document.getElementById('loading')?.remove(), 800); };
+  addEventListener('error', e => { if (e.error) loaded(); }); setTimeout(loaded, 20000);
+</script>
 </head>
 <body>
+<p id="loading" role="status">Loading . . .</p>
+<div id="near"></div>
 <canvas id="table" aria-hidden="true"></canvas>
+<div id="cradle"></div>
 <div id="diceButtons"></div>
 <div id="squares"></div>
 
 <header id="bar">
   <h1 id="gameTitle">Five Dice</h1>
-  <button type="button" id="openHome">The Shed</button>
+  <button type="button" id="openHome">Leave table</button>
   <button type="button" id="pause" title="Pause (P)">Pause</button>
+  <button type="button" id="changeView" title="Changes how high up you’re looking from">Lower view</button>
+  <button type="button" id="changeZoom" title="Shows more of the table, or less">Zoom out</button>
   <nav>
     <button type="button" id="openPlayers">New game</button>
     <button type="button" id="openScores">High scores</button>
@@ -28,64 +42,8 @@
 </header>
 
 <section id="controls" aria-label="Game">
+  <p id="netNote" role="status" hidden><span id="netText"></span><button type="button" id="netAgain">Connect again</button></p>
   <p id="status" aria-live="polite"></p>
-  <div class="actions" data-for="fivedive">
-    <button type="button" id="roll"><span id="rollText">Roll</span><span id="rollsLeft" aria-hidden="true"><i></i><i></i><i></i></span></button>
-    <button type="button" id="write" hidden></button>
-    <button type="button" id="undo" hidden>Undo last score</button>
-    <button type="button" id="endGame" hidden>End game</button>
-    <button type="button" data-go="players" hidden>New game</button>
-    <button type="button" data-go="shed" hidden>Back to the shed</button>
-  </div>
-  <div class="actions" data-for="draughts">
-    <button type="button" id="again" hidden>Play again</button>
-    <button type="button" id="undoMove" hidden>Undo last move</button>
-    <button type="button" id="offerDraw" hidden>Offer a draw</button>
-    <button type="button" id="resign" hidden>Resign</button>
-    <button type="button" data-go="players" hidden>New game</button>
-    <button type="button" data-go="shed" hidden>Back to the shed</button>
-  </div>
-  <div class="actions" data-for="reversi">
-    <button type="button" id="revAgain" hidden>Play again</button>
-    <button type="button" id="revUndo" hidden>Undo last move</button>
-    <button type="button" id="revResign" hidden>Resign</button>
-    <button type="button" data-go="players" hidden>New game</button>
-    <button type="button" data-go="shed" hidden>Back to the shed</button>
-  </div>
-  <div class="actions" data-for="chess">
-    <button type="button" id="chessAgain" hidden>Play again</button>
-    <button type="button" id="chessUndo" hidden>Undo last move</button>
-    <button type="button" id="chessDraw" hidden>Offer a draw</button>
-    <button type="button" id="chessResign" hidden>Resign</button>
-    <button type="button" data-go="players" hidden>New game</button>
-    <button type="button" data-go="shed" hidden>Back to the shed</button>
-  </div>
-  <div class="actions" data-for="four">
-    <button type="button" id="fourAgain" hidden>Play again</button>
-    <button type="button" id="fourUndo" hidden>Undo last move</button>
-    <button type="button" id="fourResign" hidden>Resign</button>
-    <button type="button" data-go="players" hidden>New game</button>
-    <button type="button" data-go="shed" hidden>Back to the shed</button>
-  </div>
-  <div class="actions" data-for="peg">
-    <button type="button" id="pegAgain" hidden>Play again</button>
-    <button type="button" id="pegUndo" hidden>Undo last jump</button>
-    <button type="button" id="pegGiveUp" hidden>Give up</button>
-    <button type="button" data-go="players" hidden>New game</button>
-    <button type="button" data-go="shed" hidden>Back to the shed</button>
-  </div>
-  <div class="actions" data-for="dominoes">
-    <button type="button" id="domAgain" hidden>Play again</button>
-    <button type="button" id="domNext" hidden>Next round</button>
-    <button type="button" id="domShow" hidden>Show my dominoes</button>
-    <button type="button" id="domDraw" hidden>Pick up a domino</button>
-    <button type="button" id="domKnock" hidden>Knock</button>
-    <button type="button" id="domUndo" hidden>Undo</button>
-    <button type="button" id="domEnd" hidden>End game</button>
-    <button type="button" data-go="players" hidden>New game</button>
-    <button type="button" data-go="shed" hidden>Back to the shed</button>
-    <button type="button" id="domEffect" class="quiet" hidden>The Domino effect</button>
-  </div>
   <div class="actions" data-for="effect">
     <button type="button" id="fxTopple">Topple the first one</button>
     <button type="button" id="fxStand" hidden>Stand them up again</button>
@@ -96,7 +54,7 @@
 
 <main id="sheetArea"><div id="page"><canvas id="pageUnder" aria-hidden="true"></canvas><div id="sheet"></div><canvas id="pageOver" aria-hidden="true"></canvas><i id="pageEar" hidden></i></div></main>
 
-<dialog id="homeDialog" aria-labelledby="homeTitle">
+<dialog id="homeDialog" aria-labelledby="homeTitle" tabindex="-1" autofocus>
   <div class="room">
   <canvas id="shed" aria-hidden="true"></canvas>
   <canvas id="weather" aria-hidden="true" hidden></canvas>
@@ -106,85 +64,24 @@
       <h2 id="homeTitle"><small data-paint="yellow">Winnie’s</small> Game Shed</h2>
       <p class="edition" data-version data-paint="yellow"></p>
     </header>
-    <div class="shelf">
-      <div class="gameSlot" data-box="fivedive">
-        <div class="box">
-          <button type="button" class="gameCard" id="playFiveDive" aria-describedby="fivediveState" autofocus>
-            <canvas id="fivedivePicture" width="720" height="560" aria-hidden="true"></canvas>
-            <b>Five Dice</b>
-            <span class="facts"><span><strong>1–6</strong> players</span><span>Ages <strong>8+</strong></span><span><strong>30</strong> mins</span></span>
-          </button>
-        </div>
-        <div class="ticket"><span id="fivediveState"></span><button type="button" class="gameSettings" id="fivediveSettings" aria-label="Five Dice settings">Settings</button></div>
-      </div>
-      <div class="gameSlot" data-box="draughts">
-        <div class="box">
-          <button type="button" class="gameCard" id="playDraughts" aria-describedby="draughtsState">
-            <canvas id="draughtsPicture" width="720" height="560" aria-hidden="true"></canvas>
-            <b>Draughts</b>
-            <span class="facts"><span><strong>2</strong> players</span><span>Ages <strong>6+</strong></span><span><strong>20</strong> mins</span></span>
-          </button>
-        </div>
-        <div class="ticket"><span id="draughtsState"></span><button type="button" class="gameSettings" id="draughtsSettings" aria-label="Draughts settings">Settings</button></div>
-      </div>
-      <div class="gameSlot" data-box="reversi">
-        <div class="box">
-          <button type="button" class="gameCard" id="playReversi" aria-describedby="reversiState">
-            <canvas id="reversiPicture" width="720" height="560" aria-hidden="true"></canvas>
-            <b><i>Reversi</i></b>
-            <span class="facts"><span><strong>2</strong> players</span><span>Ages <strong>7+</strong></span><span><strong>20</strong> mins</span></span>
-          </button>
-        </div>
-        <div class="ticket"><span id="reversiState"></span><button type="button" class="gameSettings" id="reversiSettings" aria-label="Reversi settings">Settings</button></div>
-      </div>
-      <div class="gameSlot" data-box="chess">
-        <div class="box">
-          <button type="button" class="gameCard" id="playChess" aria-describedby="chessState">
-            <canvas id="chessPicture" width="720" height="560" aria-hidden="true"></canvas>
-            <b>Chess</b>
-            <span class="facts"><span><strong>2</strong> players</span><span>Ages <strong>8+</strong></span><span><strong>45</strong> mins</span></span>
-          </button>
-        </div>
-        <div class="ticket"><span id="chessState"></span><button type="button" class="gameSettings" id="chessSettings" aria-label="Chess settings">Settings</button></div>
-      </div>
-      <div class="gameSlot" data-box="four">
-        <div class="box">
-          <button type="button" class="gameCard" id="playFour" aria-describedby="fourState">
-            <canvas id="fourPicture" width="720" height="560" aria-hidden="true"></canvas>
-            <b>4 In Line</b>
-            <span class="facts"><span><strong>2</strong> players</span><span>Ages <strong>6+</strong></span><span><strong>10</strong> mins</span></span>
-          </button>
-        </div>
-        <div class="ticket"><span id="fourState"></span><button type="button" class="gameSettings" id="fourSettings" aria-label="4 In Line settings">Settings</button></div>
-      </div>
-      <div class="gameSlot" data-box="peg">
-        <div class="box">
-          <button type="button" class="gameCard" id="playPeg" aria-describedby="pegState">
-            <canvas id="pegPicture" width="720" height="560" aria-hidden="true"></canvas>
-            <b>Peg Solitaire</b>
-            <span class="facts"><span><strong>1</strong> player</span><span>Ages <strong>6+</strong></span><span><strong>10</strong> mins</span></span>
-          </button>
-        </div>
-        <div class="ticket"><span id="pegState"></span><button type="button" class="gameSettings" id="pegSettings" aria-label="Peg Solitaire settings">Settings</button></div>
-      </div>
-      <div class="gameSlot" data-box="dominoes">
-        <div class="box">
-          <button type="button" class="gameCard" id="playDominoes" aria-describedby="dominoesState">
-            <canvas id="dominoesPicture" width="720" height="560" aria-hidden="true"></canvas>
-            <b><i>Dominoes</i></b>
-            <span class="facts"><span><strong>2–4</strong> players</span><span>Ages <strong>6+</strong></span><span><strong>20</strong> mins</span></span>
-          </button>
-        </div>
-        <div class="ticket"><span id="dominoesState"></span><button type="button" class="gameSettings" id="dominoSettings" aria-label="Dominoes settings">Settings</button></div>
-      </div>
-      <p class="later"><span>More games to come</span></p>
-    </div>
     <nav>
+      <button type="button" id="homeOnline">Multiplayer</button>
       <button type="button" id="homeSettings">General settings</button>
       <button type="button" id="openAbout">About</button>
+      <button type="button" id="homeReset">Reset</button>
       <button type="button" id="homeExit">Exit</button>
     </nav>
+    <div class="shelf">
+      <p class="later" aria-hidden="true"></p>
+    </div>
   </div>
+  <button type="button" class="place" id="playDarts" aria-label="The dartboard"></button>
+  <button type="button" class="place" id="playPack" aria-label="A pack of cards"></button>
+  <button type="button" class="place" id="playPad" aria-label="Paper and a pencil"></button>
+  <button type="button" class="place" id="playKlondike" aria-label="The card table"></button>
+  <button type="button" class="place" id="playOut" tabindex="-1" aria-hidden="true"></button>
+  <canvas id="close" aria-hidden="true" hidden></canvas>
+  <canvas id="toys" aria-hidden="true" hidden></canvas>
   </div>
 </dialog>
 
@@ -200,18 +97,67 @@
       <input id="playerName" maxlength="14" spellcheck="false">
       <button type="submit" id="playerSave">Add player</button>
       <button type="button" id="playerCancel" class="plain" hidden>Cancel</button>
+      <button type="button" id="playerUsual" class="plain" hidden></button>
     </div>
-    <fieldset id="diceColour"><legend>Dice colour</legend><div id="colours"></div></fieldset>
     <p class="error" id="playerError" role="alert"></p>
   </form>
+  <h3 id="friendsTitle">Friends online</h3>
+  <ul id="friends" aria-labelledby="friendsTitle"></ul>
+  <button type="button" class="plain" id="openOnline">Play a friend online…</button>
   <h3 id="opponentsTitle">Computer opponents</h3>
   <ul id="opponents" aria-labelledby="opponentsTitle"></ul>
   <fieldset id="sides" hidden></fieldset>
+  <fieldset id="diceColour"><legend>Colour of the dice</legend><div id="colours"></div></fieldset>
   <footer>
     <button type="button" class="plain" data-cancel>Cancel</button>
     <button type="button" class="plain" id="swapSides" hidden>Swap sides</button>
     <button type="button" class="main" id="startGame">Start game</button>
   </footer>
+</dialog>
+
+<dialog id="onlineDialog" aria-labelledby="onlineTitle">
+  <h2 id="onlineTitle">Play a friend online</h2>
+  <p class="note">You both need the Game Shed open, each on your own computer. One of you gets a code and tells it to the other, who types it in.</p>
+  <p id="onlineSay" role="status"></p>
+  <div id="onlineNew">
+    <div class="row"><label for="onlineName">Your name</label><input id="onlineName" maxlength="14" spellcheck="false" autocomplete="off"></div>
+    <div class="twoWays">
+      <section>
+        <h3>Start a multiplayer game</h3>
+        <button type="button" class="main" id="onlineGet">Get a code</button>
+        <output id="onlineCode" hidden></output>
+        <p id="onlineRead" hidden>Tell your friend these numbers, and keep this window open until they’ve typed them in.</p>
+      </section>
+      <form id="onlineForm" autocomplete="off">
+        <h3>Join your friend</h3>
+        <label for="onlineTyped">Their code</label>
+        <input id="onlineTyped" inputmode="numeric" placeholder="0000 0000" maxlength="11" spellcheck="false">
+        <button type="submit" class="main" id="onlineJoin">Join</button>
+      </form>
+    </div>
+  </div>
+  <h3 id="onlineFriendsTitle">Friends you’ve played</h3>
+  <ul id="onlineFriends" aria-labelledby="onlineFriendsTitle"></ul>
+  <p class="note small">A free public service looks up the code and introduces your two computers. After that, the game goes straight between them. As with any direct connection, each computer can see the other’s internet address, so only play with people you know.</p>
+  <footer>
+    <button type="button" class="plain" id="onlineStop">Stop looking</button>
+    <button type="button" class="main" data-close>Done</button>
+  </footer>
+</dialog>
+
+<dialog id="friendDialog" aria-labelledby="friendTitle">
+  <h2 id="friendTitle"></h2>
+  <p id="friendText"></p>
+  <footer>
+    <button type="button" class="plain" id="friendNo"></button>
+    <button type="button" class="main" id="friendYes"></button>
+  </footer>
+</dialog>
+
+<dialog id="waitDialog" aria-labelledby="waitTitle">
+  <h2 id="waitTitle">Waiting for an answer…</h2>
+  <p id="waitText"></p>
+  <footer><button type="button" class="plain" data-close>Cancel</button></footer>
 </dialog>
 
 <dialog id="scoresDialog" aria-labelledby="scoresTitle">
@@ -233,428 +179,48 @@
 
 <dialog id="settingsDialog" aria-labelledby="settingsTitle">
   <h2 id="settingsTitle">Settings</h2>
-  <section data-for="fivedive">
-  <label class="setting"><input type="checkbox" id="setHints"><span><b>Show possible scores</b>Pencils in faintly what each open box would score. Leave this off to work it out yourself.</span></label>
-  <label class="setting"><input type="checkbox" id="setTotals"><span><b>Show running totals</b>Adds up the upper, lower and grand totals as you go. When off, they’re filled in at the end of the game.</span></label>
-  <label class="setting" id="undoRow"><input type="checkbox" id="setUndo"><span><b>Allow undo</b>Lets a player take back the box they just filled in, until the next roll. <em id="undoNote"></em></span></label>
-  </section>
-  <section data-for="draughts">
-  <label class="setting" id="ownMoveRow"><input type="checkbox" id="setDraughtsOwn"><span><b>Spot captures yourself</b>You’re not told when there’s a piece to take, and you make every jump one at a time. If you miss one, the move isn’t allowed. <em id="ownMoveNote"></em></span></label>
-  <label class="setting" id="hintMoveRow"><input type="checkbox" id="setMoves"><span><b>Show possible moves</b>Lights up the pieces you can move, and where the one you’ve picked up can go. <em id="hintMoveNote"></em></span></label>
-  <label class="setting"><input type="checkbox" id="setSwap"><span><b>Swap sides each game</b>Play again gives each player the other pieces, so you take turns going first.</span></label>
-  <label class="setting" id="undoMoveRow"><input type="checkbox" id="setUndoMove"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it. <em id="undoMoveNote"></em></span></label>
-  </section>
-  <section data-for="reversi">
-  <label class="setting"><input type="checkbox" id="setSquares"><span><b>Show possible moves</b>Lights up every square where you can put a disc. Leave this off to find them yourself.</span></label>
-  <label class="setting"><input type="checkbox" id="setCount"><span><b>Show the number of discs</b>Keeps count on the slip of paper as you play. When off, it’s filled in at the end of the game.</span></label>
-  <label class="setting"><input type="checkbox" id="setSwapDiscs"><span><b>Swap sides each game</b>Play again gives each player the other colour, so you take turns going first.</span></label>
-  <label class="setting" id="undoDiscRow"><input type="checkbox" id="setUndoDisc"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it. <em id="undoDiscNote"></em></span></label>
-  </section>
-  <section data-for="chess">
-  <label class="setting"><input type="checkbox" id="setChessMoves"><span><b>Show possible moves</b>Lights up the pieces you can move, where the one you’ve picked up can go, and what it can take.</span></label>
-  <label class="setting"><input type="checkbox" id="setLetters"><span><b>Letters and numbers</b>Shows a to h and 1 to 8 round the edge of the board, as chess books and puzzles use.</span></label>
-  <label class="setting"><input type="checkbox" id="setSwapChess"><span><b>Swap sides each game</b>Play again gives each player the other pieces, so you take turns going first.</span></label>
-  <label class="setting" id="undoChessRow"><input type="checkbox" id="setUndoChess"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it. <em id="undoChessNote"></em></span></label>
-  </section>
-  <section data-for="four">
-  <label class="setting"><input type="checkbox" id="setFourHint"><span><b>Show where it will land</b>Lights up the place your disc would drop into when you point at a column.</span></label>
-  <label class="setting"><input type="checkbox" id="setFourTurns"><span><b>Take turns going first</b>Play again lets the other player start. You each keep your own colour.</span></label>
-  <label class="setting" id="undoFourRow"><input type="checkbox" id="setUndoFour"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it. <em id="undoFourNote"></em></span></label>
-  </section>
-  <section data-for="peg">
-  <label class="setting"><input type="checkbox" id="setPegMoves"><span><b>Show possible jumps</b>Lights up the pegs that can jump, and where the one you’ve picked up can go.</span></label>
-  <label class="setting" id="undoPegRow"><input type="checkbox" id="setUndoPeg"><span><b>Allow undo</b>Lets you take back your jumps, one at a time, right to the start. <em id="undoPegNote"></em></span></label>
-  </section>
-  <section data-for="dominoes">
-  <label class="setting" id="ownDominoRow"><input type="checkbox" id="setDominoOwn"><span><b>Place them yourself</b>Pick up any domino and put it where you think it goes. It won’t stay there if it doesn’t fit. Nothing lights up, and you’re not told when you can’t go. <em id="ownDominoNote"></em></span></label>
-  <label class="setting" id="hintDominoRow"><input type="checkbox" id="setDominoHint"><span><b>Show what you can play</b>Lights up the dominoes that fit somewhere. <em id="hintDominoNote"></em></span></label>
-  <label class="setting"><input type="checkbox" id="setDominoHide"><span><b>Hide dominoes between turns</b>When more than one person is playing, yours stay turned away until you ask to see them.</span></label>
-  <label class="setting" id="undoDominoRow"><input type="checkbox" id="setUndoDomino"><span><b>Allow undo</b>Lets you take back what you did last, and anything the computer did after it. It puts back dominoes you’ve picked up, too. <em id="undoDominoNote"></em></span></label>
-  </section>
   <section data-for="shared">
   <h3>Table and sound</h3>
+  <details class="tableLooks"><summary><b>Table top</b> <small id="genTop"></small></summary><div class="looks" id="gen-table"></div></details>
+  <details class="tableLooks"><summary><b>Table edge</b> <small id="genEdge"></small></summary><div class="looks" id="gen-tablewood"></div></details>
   <label class="setting choice"><span><b>Viewing angle</b>Low is how you’d see it sitting at the table. Medium looks down from higher up.</span><select id="setView"><option value="low">Low</option><option value="medium">Medium</option></select></label>
-  <label class="setting choice"><span><b>Evening lighting</b>Warm lamplight, or a low sun when you’re playing on grass. <small id="eveningNote"></small></span><select id="setEvening"><option value="off">Off</option><option value="on">On</option><option value="auto">By time of day</option></select></label>
-  <label class="setting"><input type="checkbox" id="setWear"><span><b>Marks and wear</b>Coffee stains, cup rings, small tears in the felt, knocks on the trays, scuffs on the boards, nicks in the dice, pieces and discs, and well-used paper. The shed gets old and weathered, with leaves and mud on the floor. Grass stays clean.</span></label>
+  <label class="setting choice"><span><b>Starting view</b>How much of the table you see when you sit down to a game. The Zoom out and Zoom in button changes it while you play.</span><select id="setZoom"><option value="in">Zoomed in</option><option value="out">Zoomed out</option></select></label>
+  <label class="setting choice"><span><b>Evening lighting</b>Warm lamplight. <small id="eveningNote"></small></span><select id="setEvening"><option value="auto">By time of day</option><option value="off">Always daylight</option><option value="on">Always evening</option></select></label>
+  <label class="setting"><input type="checkbox" id="setWear"><span><b>Used appearance</b>Coffee stains, cup rings, small tears in the felt, knocks on the trays, scuffs on the boards, nicks in the dice, pieces and discs, and well-used paper. The shed gets old and weathered, with leaves and mud on the floor.</span></label>
   <label class="setting"><input type="checkbox" id="setArachnophobia"><span><b>Arachnophobia mode</b>Keeps the spider out of the shed. Only its cobweb is left.</span></label>
   <label class="setting slider"><span><b>Sound volume</b></span><input type="range" id="setVolume" min="0" max="1" step="0.05"></label>
-  <label class="setting"><input type="checkbox" id="setBack"><span><b>Background sound</b>Quietly repeats a recording while you play. Each table can have its own.</span></label>
+  <label class="setting"><input type="checkbox" id="setBack"><span><b>Background sound</b>Quietly plays a recording in the shed and during every game: one for spring and summer, and one for autumn and winter. When it rains outside, you hear that as well.</span></label>
   <div class="recording">
     <p id="backState" role="status"></p>
-    <p>Put recordings in the <b>sounds</b> folder, next to the file that starts the game. Name each one after its table, such as <b id="backExample"></b>. Tables without their own use <b>Any table.mp3</b>, if there is one.</p>
+    <p>Put recordings in the <b>sounds</b> folder, next to the file that starts the game. Name them <b>spring-summer.mp3</b>, <b>autumn-winter.mp3</b> and <b>rain.mp3</b>. You don’t need all three.</p>
     <p>You can find free recordings at <b>freesound.org</b>. There’s a shortcut to it in that folder, or copy the address into your browser. Downloading needs a free account.</p>
     <button type="button" class="plain" id="copyFreesound">Copy address</button>
   </div>
   <label class="setting slider" id="backVolumeRow"><span><b>Background volume</b>Remembered for each recording.</span><input type="range" id="setBackVolume" min="0.05" max="1" step="0.05"></label>
+  <label class="setting slider" id="rainVolumeRow"><span><b>Rain volume</b></span><input type="range" id="setRainVolume" min="0.05" max="1" step="0.05"></label>
   <h3>Window</h3>
   <label class="setting"><input type="checkbox" id="setExit"><span><b>Ask before exiting</b>Checks with you before the game closes.</span></label>
-  <label class="setting"><input type="checkbox" id="setFull"><span><b>Full screen</b>Fills the display at its full resolution. You can also press F11. When the game starts, it goes full screen on your first click.</span></label>
+  <label class="setting"><input type="checkbox" id="setFull"><span><b>Full screen</b>Fills the display at its full resolution. You can also press F11.</span></label>
+  <label class="setting"><input type="checkbox" id="setStartFull"><span><b>Start in full screen</b>Goes full screen every time you open the Game Shed. In some browsers it has to wait for your first click.</span></label>
   </section>
-  <p class="note" id="settingsNote">Sound, lighting, wear and full screen are the same for every game. You’ll find them in <b>The Shed</b>, under <b>General settings</b>.</p>
+  <p class="note" id="settingsNote">Sound, lighting, wear and full screen are the same for every game. You’ll find them in the shed, under <b>General settings</b>.</p>
   <footer><button type="button" class="plain" data-cancel>Cancel</button><button type="button" class="main" data-keep>Done</button></footer>
 </dialog>
 
 <dialog id="styleDialog" aria-labelledby="styleTitle">
   <h2 id="styleTitle">Table style</h2>
-  <fieldset><legend>Board</legend><div class="looks" id="look-board"></div></fieldset>
-  <fieldset><legend>Board frame</legend><div class="looks" id="look-frame"></div></fieldset>
-  <fieldset><legend>Dark pieces</legend><div class="looks" id="look-dark"></div></fieldset>
-  <fieldset><legend>Light pieces</legend><div class="looks" id="look-light"></div></fieldset>
-  <fieldset><legend>Board</legend><div class="looks" id="look-mat"></div></fieldset>
-  <fieldset><legend>Board frame</legend><div class="looks" id="look-edge"></div></fieldset>
-  <fieldset><legend>Dark side of the discs</legend><div class="looks" id="look-darkside"></div></fieldset>
-  <fieldset><legend>Light side of the discs</legend><div class="looks" id="look-lightside"></div></fieldset>
-  <fieldset><legend>Style of piece</legend><div class="looks" id="look-set"></div></fieldset>
-  <fieldset><legend>Board</legend><div class="looks" id="look-chequers"></div></fieldset>
-  <fieldset><legend>Board frame</legend><div class="looks" id="look-surround"></div></fieldset>
-  <fieldset><legend>Dark pieces</legend><div class="looks" id="look-darkmen"></div></fieldset>
-  <fieldset><legend>Light pieces</legend><div class="looks" id="look-lightmen"></div></fieldset>
-  <fieldset><legend>Grid</legend><div class="looks" id="look-grid"></div></fieldset>
-  <fieldset><legend>Stand</legend><div class="looks" id="look-stand"></div></fieldset>
-  <fieldset><legend>First player’s discs</legend><div class="looks" id="look-ones"></div></fieldset>
-  <fieldset><legend>Second player’s discs</legend><div class="looks" id="look-twos"></div></fieldset>
-  <fieldset><legend>Board</legend><div class="looks" id="look-pegboard"></div></fieldset>
-  <fieldset><legend>Pegs</legend><div class="looks" id="look-pegs"></div></fieldset>
-  <fieldset><legend>Dominoes</legend><div class="looks" id="look-bones"></div></fieldset>
-  <fieldset><legend>Spots</legend><div class="looks" id="look-spots"></div></fieldset>
-  <fieldset><legend>Felt</legend><div class="looks" id="look-felt"></div></fieldset>
-  <fieldset><legend>Table</legend><div class="looks" id="look-table"></div></fieldset>
+  <fieldset id="dotPencils" hidden><legend></legend><div></div></fieldset>
+  <fieldset id="sharedLooks"><legend>Table</legend><div class="looks" id="look-table"></div></fieldset>
+  <fieldset><legend>Table edge and legs</legend><div class="looks" id="look-tablewood"></div></fieldset>
   <fieldset><legend>Dice trays</legend><div class="looks" id="look-tray"></div></fieldset>
   <footer><button type="button" class="plain" data-cancel>Cancel</button><button type="button" class="main" data-keep>Done</button></footer>
-</dialog>
-
-<dialog id="rulesDialog" aria-labelledby="rulesTitle">
-  <h2 id="rulesTitle">How to play</h2>
-  <p>Fill in all 13 boxes on your score sheet, one each turn. The highest grand total wins. On your own, try to beat your best score.</p>
-
-  <h3>Your turn</h3>
-  <ul>
-    <li>Roll all five dice. You can stop there, or roll again up to two more times.</li>
-    <li>Before each extra roll, keep any dice you like and roll the rest. You can change your mind and roll dice you kept earlier.</li>
-    <li>When you’ve finished rolling, you must fill in one open box. If the dice don’t fit any box you have left, one of them has to take a zero.</li>
-    <li>Each box can be used only once, in any order.</li>
-  </ul>
-
-  <h3>Upper section</h3>
-  <p>Add up only the dice that match the box. These dice score 9 in Threes, 2 in Twos or 4 in Fours:</p>
-  <p data-dice="33324"></p>
-  <p>If the upper section adds up to <b>63 or more</b>, you get a <b>35-point bonus</b>. Three of each number gets you exactly 63, but any mix that reaches it counts.</p>
-
-  <h3>Lower section</h3>
-  <table class="rules">
-    <tbody>
-      <tr><th scope="row">3 of a kind</th><td>At least three dice the same. Add up <b>all five dice</b>, not just the three.</td><td data-dice="55521">18</td></tr>
-      <tr><th scope="row">4 of a kind</th><td>At least four dice the same. Add up <b>all five dice</b>.</td><td data-dice="22226">14</td></tr>
-      <tr><th scope="row">Full house</th><td>Three of one number and two of another.</td><td data-dice="33355">25</td></tr>
-      <tr><th scope="row">Small straight</th><td>Any four numbers in a row.</td><td data-dice="12346">30</td></tr>
-      <tr><th scope="row">Large straight</th><td>Five numbers in a row.</td><td data-dice="23456">40</td></tr>
-      <tr><th scope="row">Five Dice</th><td>All five dice the same.</td><td data-dice="11111">50</td></tr>
-      <tr><th scope="row">Chance</th><td>Anything. Add up all five dice.</td><td data-dice="14566">22</td></tr>
-    </tbody>
-  </table>
-
-  <h3>Rolling it again</h3>
-  <p>If you roll another five of a kind after scoring 50 in the Five Dice box, you get a <b>100-point bonus</b> every time. If you put a zero there, there’s no bonus.</p>
-  <p>Either way, you still fill in a box, in this order:</p>
-  <ol>
-    <li>Use the upper box for that number if it’s open.</li>
-    <li>If it isn’t, use any open lower box. Full house, small straight and large straight score their full 25, 30 and 40.</li>
-    <li>If the lower section is full too, put a zero in any open upper box.</li>
-  </ol>
-
-  <h3>In this game</h3>
-  <ul>
-    <li>To choose who goes first, the usual way is for everyone to roll all five dice, with the highest total starting. Then pick the players in that order.</li>
-    <li>Computer players roll the same fair dice as you, and see only their own card.</li>
-    <li>Now and then a die bounces out of the tray. It still counts, and you can keep it or roll it again as usual.</li>
-  </ul>
-  <p class="note">Five Dice is in the style of the traditional games Yacht and Generala.</p>
-  <footer><button type="button" class="main" data-close>Done</button></footer>
-</dialog>
-
-<dialog id="draughtsRules" aria-labelledby="draughtsRulesTitle">
-  <h2 id="draughtsRulesTitle">How to play draughts</h2>
-  <p>Take all of the other player’s pieces, or leave them with no move they can make.</p>
-
-  <h3>Moving</h3>
-  <ul>
-    <li>Drag a piece to the square you want, or click the piece and then the square. Click the piece again, or press Esc, to put it back down.</li>
-    <li>The dark pieces go first, and then you take turns. Everything happens on the dark squares.</li>
-    <li>A piece moves one square diagonally forwards, onto an empty square.</li>
-  </ul>
-
-  <h3>Taking pieces</h3>
-  <ul>
-    <li>If one of the other player’s pieces is diagonally in front of yours and the square beyond it is empty, you jump over it and take it.</li>
-    <li>If you land where you can jump again, you carry on with the same piece until it has no more to take. Go straight to the last square to make all the jumps at once.</li>
-    <li><b>If you can take a piece, you have to.</b> If there’s a choice, any of them will do, even if another would take more.</li>
-    <li>For more of a challenge, turn on <b>Spot captures yourself</b> under <b>New game</b>. You’re not told when there’s a piece to take, and you make every jump one at a time.</li>
-  </ul>
-
-  <h3>Kings</h3>
-  <ul>
-    <li>A piece that reaches the far side of the board becomes a king, and another piece is put on top of it, crown side up. Its turn ends there, even if it could jump again.</li>
-    <li>Kings move and jump backwards as well as forwards, still one square at a time.</li>
-    <li>Kings can be taken like any other piece.</li>
-  </ul>
-
-  <h3>Winning and drawing</h3>
-  <ul>
-    <li>You win when the other player has no pieces left, can’t move, or resigns.</li>
-    <li>It’s a draw if the same position comes up three times with the same player to move, or if each side makes 40 moves without a piece being taken or an uncrowned piece moving.</li>
-    <li>You can also offer a draw. A computer agrees if the game is well under way and it isn’t ahead.</li>
-  </ul>
-
-  <h3>In this game</h3>
-  <ul>
-    <li>The slip of paper shows whose turn it is and how many pieces each side has taken.</li>
-    <li>Pieces that are taken get tossed to the side of the board. Each player’s pile is on their own right. Every piece has a crown on its underside, so you’ll see some in the piles.</li>
-    <li>Choose who has which pieces under <b>New game</b>. <b>Play again</b> swaps the sides, so you take turns going first. You can turn that off in <b>Settings</b>.</li>
-  </ul>
-  <p class="note">These are the usual British rules, also called English draughts or American checkers.</p>
-  <footer><button type="button" class="main" data-close>Done</button></footer>
-</dialog>
-
-<dialog id="reversiRules" aria-labelledby="reversiRulesTitle">
-  <h2 id="reversiRulesTitle">How to play Reversi</h2>
-  <p>Have the most discs showing your colour when nobody can go any more. Every disc is dark on one side and light on the other.</p>
-
-  <h3>Your turn</h3>
-  <ul>
-    <li>Put one disc on an empty square, with your colour up. Click the square, or drag a disc there from your piles beside the board.</li>
-    <li>It has to <b>trap</b> at least one of the other player’s discs: a straight line of them, with no gaps, between the disc you’re putting down and another of yours. Lines can go across, up and down, or diagonally.</li>
-    <li>Every disc you trap turns over to your colour, in every direction at once.</li>
-    <li>Only the disc you’ve just put down traps others. The ones that turn over don’t set off any more.</li>
-  </ul>
-
-  <h3>When you can’t go</h3>
-  <ul>
-    <li>If there’s nowhere you can trap a disc, you miss that turn and the other player goes again.</li>
-    <li>If there’s somewhere you can go, you have to.</li>
-  </ul>
-
-  <h3>Winning</h3>
-  <ul>
-    <li>The game ends when neither player can go. That’s usually when the board is full.</li>
-    <li>Whoever has more discs wins. If it’s 32 each, it’s a draw.</li>
-  </ul>
-
-  <h3>In this game</h3>
-  <ul>
-    <li>The game starts with two discs of each colour in the middle, and dark goes first.</li>
-    <li>The slip of paper shows whose turn it is and how many discs each side has.</li>
-    <li>Having the most discs early on doesn’t mean much. A disc in a corner can never be turned over.</li>
-    <li>Choose who has which colour under <b>New game</b>. <b>Play again</b> swaps the sides, so you take turns going first. You can turn that off in <b>Settings</b>.</li>
-  </ul>
-  <footer><button type="button" class="main" data-close>Done</button></footer>
-</dialog>
-
-<dialog id="chessRules" aria-labelledby="chessRulesTitle">
-  <h2 id="chessRulesTitle">How to play chess</h2>
-  <p>Trap the other player’s king. Each player has a king, a queen, two rooks, two bishops, two knights and eight pawns. Light goes first, and you take turns to move one piece.</p>
-
-  <h3>How the pieces move</h3>
-  <table class="rules">
-    <tbody>
-      <tr><th scope="row">King</th><td>One square in any direction. It can never move onto a square where it could be taken.</td></tr>
-      <tr><th scope="row">Queen</th><td>Any distance in a straight line: along, up and down, or diagonally.</td></tr>
-      <tr><th scope="row">Rook</th><td>Any distance along, or up and down. It looks like a castle.</td></tr>
-      <tr><th scope="row">Bishop</th><td>Any distance diagonally, so it always stays on the same colour.</td></tr>
-      <tr><th scope="row">Knight</th><td>Two squares one way and one to the side, in an L shape. It’s the only piece that can jump over others.</td></tr>
-      <tr><th scope="row">Pawn</th><td>One square forward, or two on its first move if you like. It takes differently: one square diagonally forward.</td></tr>
-    </tbody>
-  </table>
-
-  <h3>Taking</h3>
-  <ul>
-    <li>Land on a square with one of the other player’s pieces and it comes off the board. Pawns take only diagonally, never straight ahead.</li>
-    <li>You never have to take anything, unless it’s the only way to save your king.</li>
-    <li><b>En passant:</b> when a pawn moves two squares and lands right beside one of yours, yours can take it as if it had moved only one. You have to do it on your very next turn.</li>
-  </ul>
-
-  <h3>Check and checkmate</h3>
-  <ul>
-    <li>A king that could be taken next turn is in <b>check</b>. You have to deal with it straight away: move the king, put something in the way, or take the piece that’s attacking.</li>
-    <li>You can’t make a move that leaves your own king in check.</li>
-    <li>If nothing gets the king out of check, it’s <b>checkmate</b> and the game is over. The king is never actually taken.</li>
-  </ul>
-
-  <h3>Castling</h3>
-  <ul>
-    <li>Once in a game, your king can move two squares towards a rook, and the rook hops over to its other side. Just move the king two squares, and the rook follows.</li>
-    <li>Neither of them can have moved before, and there can’t be anything between them.</li>
-    <li>The king can’t be in check, pass over a square where it would be in check, or end up in check.</li>
-  </ul>
-
-  <h3>Getting a pawn across</h3>
-  <p>A pawn that reaches the far side turns into a queen, a rook, a bishop or a knight, whichever you like. You can have more than one queen.</p>
-
-  <h3>Draws</h3>
-  <ul>
-    <li><b>Stalemate:</b> the player whose turn it is can’t move at all, but isn’t in check.</li>
-    <li>Neither side has enough pieces left for a checkmate.</li>
-    <li>The same position comes up three times, with the same player to go.</li>
-    <li>Each player makes 50 moves in a row with nothing taken and no pawn moved.</li>
-    <li>Both players agree to one. A computer opponent agrees only late in a game, when it isn’t winning.</li>
-  </ul>
-
-  <h3>In this game</h3>
-  <ul>
-    <li>Click a piece and then the square to move it to, or drag it there.</li>
-    <li>The pieces you take stand beside the board on your right, and the slip of paper counts them.</li>
-    <li>Choose who has which pieces under <b>New game</b>. <b>Play again</b> swaps the sides, so you take turns going first. You can turn that off in <b>Settings</b>.</li>
-    <li>To choose traditional or modern pieces, open <b>Table style</b>.</li>
-  </ul>
-  <p class="note">There’s no chess clock, so take as long as you like.</p>
-  <footer><button type="button" class="main" data-close>Done</button></footer>
-</dialog>
-
-<dialog id="fourRules" aria-labelledby="fourRulesTitle">
-  <h2 id="fourRulesTitle">How to play 4 In Line</h2>
-  <p>Be the first to get four of your discs in a row.</p>
-
-  <h3>Your turn</h3>
-  <ul>
-    <li>Drop one of your discs into any column that isn’t full. It falls as far as it can: to the bottom, or on top of the disc below.</li>
-    <li>Point at a column and your disc waits above it. Click to let go. You can also drag a disc over from your pile, or press <b>1</b> to <b>7</b> for the columns from left to right.</li>
-    <li>You can’t miss a turn, and once a disc has dropped it stays there.</li>
-  </ul>
-
-  <h3>Winning</h3>
-  <ul>
-    <li>Four discs of your colour in a row win straight away. The row can go across, straight up, or diagonally either way, with no gaps.</li>
-    <li>If all 42 discs are in and nobody has four in a row, it’s a draw.</li>
-  </ul>
-
-  <h3>In this game</h3>
-  <ul>
-    <li>You each have 21 discs. The slip of paper shows whose turn it is and how many each player has left.</li>
-    <li>Choose who goes first, and who has which colour, under <b>New game</b>. After that, <b>Play again</b> lets you take turns going first. You can turn that off in <b>Settings</b>.</li>
-    <li>The middle column is part of more rows than any other, so it’s usually a good place to start.</li>
-    <li>Before you drop a disc, look at what the place above it would give the other player.</li>
-  </ul>
-  <footer><button type="button" class="main" data-close>Done</button></footer>
-</dialog>
-
-<dialog id="pegRules" aria-labelledby="pegRulesTitle">
-  <h2 id="pegRulesTitle">How to play Peg Solitaire</h2>
-  <p>Jump pegs over each other until there’s only one left.</p>
-
-  <h3>Jumping</h3>
-  <ul>
-    <li>A peg jumps over the one next to it, into the empty hole straight after. The peg it jumped over comes off the board.</li>
-    <li>On Classic, Pyramid, Square, European, Cross, Asymmetric, German and Diamond, pegs jump up, down, left and right, but never diagonally.</li>
-    <li>On Star, Trapezoid, Rhombus, Triangle, Snowflake and Hexagonal, each row sits half a hole along from the next, so pegs can jump in six directions.</li>
-    <li>Click a peg to pick it up, then click the hole it should jump to. You can also drag it there. Click it again, or press Esc, to put it back.</li>
-  </ul>
-
-  <h3>Finishing</h3>
-  <ul>
-    <li>The game ends when nothing can jump. One peg left means you’ve solved it.</li>
-    <li>For a harder game, turn on <b>Finish in the circled hole</b> under <b>New game</b>. The last peg then has to end up in the hole with a circle round it.</li>
-    <li>On Star, European, Diamond and Hexagonal, the last peg can never be in the exact middle, whatever you do. The circle goes round the closest hole that’s possible. Some other boards have no hole in the exact middle, so it goes round one beside it.</li>
-    <li>Every board can be solved, with or without <b>Finish in the circled hole</b>.</li>
-  </ul>
-
-  <h3>Tips</h3>
-  <ul>
-    <li>Triangle is the smallest board, and Classic is a good one to learn on.</li>
-    <li>Clear the far corners and arms early. A peg left on its own out there is hard to reach later.</li>
-    <li>Try to keep the rest of your pegs together.</li>
-  </ul>
-  <footer><button type="button" class="main" data-close>Done</button></footer>
-</dialog>
-
-<dialog id="dominoRules" aria-labelledby="dominoRulesTitle">
-  <h2 id="dominoRulesTitle">How to play Dominoes</h2>
-  <p>Be the first to get rid of all your dominoes. There are six games to choose from, and the first is the traditional one.</p>
-
-  <h3>The basics</h3>
-  <ul>
-    <li>A set has 28 dominoes, from double blank to double six. They’re shuffled face down and everyone takes some. The rest are left beside the line.</li>
-    <li>Play goes round to the left. On your turn, add one domino to either end of the line, so that the numbers that touch are the same.</li>
-    <li>Doubles go across the line. They only have the one number, so it carries on from the other side.</li>
-    <li>If you have one that fits, you have to play it.</li>
-    <li>Click a domino to pick it up, then click one of the lit places. If there’s only one place it can go, it goes straight there. You can also drag it. Click it again, or press Esc, to put it back.</li>
-    <li>For more of a challenge, turn on <b>Place them yourself</b> under <b>New game</b>. You choose the end as well as the domino, and spot for yourself when you need to pick up or knock.</li>
-  </ul>
-
-  <h3>Draw</h3>
-  <ul>
-    <li>With two or three players you start with 7 each, and with four players 6 each.</li>
-    <li>Whoever has the highest double starts the first round with it. After that, the lead passes to the left.</li>
-    <li>If you can’t go, pick up spare dominoes until you can. The last two are never picked up, so when only those are left you knock and miss your turn.</li>
-    <li>The round ends when someone has played their last domino. They score a point for every spot the others have left.</li>
-    <li>If nobody can go, the round goes to whoever has the fewest spots left. They score what the others have, less their own. If it’s a tie, nobody scores.</li>
-    <li>The first to 100 wins, or to 61 when three or four play on their own.</li>
-  </ul>
-
-  <h3>Block</h3>
-  <ul>
-    <li>The same as Draw, but there’s no picking up. If you can’t go, you knock and miss your turn.</li>
-    <li>You start with 7 each if there are two of you or you’re playing in pairs, and otherwise 5 each.</li>
-  </ul>
-
-  <h3>Fives and Threes</h3>
-  <ul>
-    <li>This is the game played in British pubs. There’s no picking up.</li>
-    <li>After each domino, the two ends of the line are added up. A double at the end counts both its halves.</li>
-    <li>You score a point for every five that goes into the total, and one for every three, as long as it divides exactly. So 10 is worth 2 and 12 is worth 4. The best is 15, which is worth 8.</li>
-    <li>You also get a point for going out.</li>
-    <li>The first to exactly 61 wins. If a score would take you past it, it doesn’t count.</li>
-    <li>In pairs, the round carries on until both of you are out.</li>
-  </ul>
-
-  <h3>All Fives</h3>
-  <ul>
-    <li>If the ends add up to 5, 10, 15 or any other multiple of five, you score that many points.</li>
-    <li>The first double can be played on from all four sides: both its sides first, then its two ends.</li>
-    <li>If you can’t go, pick up until you can, or until there are none left.</li>
-    <li>Whoever goes out also scores what the others have left, to the nearest five, and starts the next round.</li>
-    <li>The first to 250 wins, or to 200 when three or four play on their own.</li>
-  </ul>
-
-  <h3>Cross</h3>
-  <ul>
-    <li>The same as Draw, but every round starts with the highest double.</li>
-    <li>The next four dominoes have to go on its four sides, to make a cross. After that you can play on any of the four ends.</li>
-    <li>You start with 7 each for two players, 5 each for three and 4 each for four, or 5 each in pairs. You can pick up every last one.</li>
-  </ul>
-
-  <h3>Matador</h3>
-  <ul>
-    <li>Numbers that touch have to add up to seven instead of matching, so a four goes next to a three.</li>
-    <li>The double blank, six-one, five-two and four-three are the matadors. They can go anywhere, either way round. Click one again to turn it round.</li>
-    <li>Nothing else can go next to a blank.</li>
-    <li>Doubles go in line like the others. If all you could play is a matador, you can pick one up instead.</li>
-  </ul>
-
-  <h3>Playing in pairs</h3>
-  <ul>
-    <li>Four players can play in pairs. Partners sit across the table from each other and share a score, but can’t see each other’s dominoes.</li>
-  </ul>
-
-  <h3>Tips</h3>
-  <ul>
-    <li>Play your doubles and heavy dominoes early. They’re the hardest to get rid of, and cost the most if you’re left with them.</li>
-    <li>Try to keep a mix of numbers, so that something always fits.</li>
-    <li>Watch what makes the others pick up or knock. They don’t have those numbers.</li>
-  </ul>
-  <footer><button type="button" class="main" data-close>Done</button></footer>
-</dialog>
-
-<dialog id="promoteDialog" aria-labelledby="promoteTitle">
-  <h2 id="promoteTitle">Your pawn made it across!</h2>
-  <p>What would you like it to become?</p>
-  <div id="promoteList"></div>
-  <footer><button type="button" class="plain" data-close>Cancel</button></footer>
 </dialog>
 
 <dialog id="pauseDialog" aria-labelledby="pauseTitle">
   <h2 id="pauseTitle">Paused</h2>
   <p>Everything is just as you left it.</p>
   <footer>
-    <button type="button" class="plain" id="pauseShed">Back to the shed</button>
+    <button type="button" class="plain" id="pauseShed">Leave table</button>
     <button type="button" class="main" id="resume" autofocus>Carry on</button>
   </footer>
 </dialog>
@@ -675,7 +241,7 @@
   <ol id="overList"></ol>
   <p class="looks"><button type="button" class="plain" data-close>Look at the table</button> <button type="button" class="plain" id="overScores">All results</button></p>
   <footer>
-    <button type="button" class="plain" data-go="shed">Back to the shed</button>
+    <button type="button" class="plain" data-go="shed">Leave table</button>
     <button type="button" class="plain" data-go="players">New game</button>
     <button type="button" class="main" id="overAgain">Play again</button>
   </footer>
@@ -690,7 +256,7 @@
   </footer>
 </dialog>
 
-<canvas id="confetti" aria-hidden="true"></canvas>
+<canvas id="confetti" popover="manual" aria-hidden="true"></canvas>
 
 <div id="pencil" aria-hidden="true">
   <svg width="300" height="300" viewBox="0 0 300 300">
@@ -707,7 +273,7 @@
     <g transform="translate(0 300) rotate(-24)"><path d="M4 0 L40 -5 H270 V7 H40Z" fill="#000" opacity=".3" filter="url(#pBlur)"/></g>
     <g transform="translate(0 300) rotate(-47)">
       <path d="M0 0 L44 -10 V10Z" fill="url(#pWood)"/>
-      <path d="M0 0 L13 -3 Q11 0 13 3Z" fill="#33343a"/>
+      <path id="pLead" d="M0 0 L13 -3 Q11 0 13 3Z" fill="#33343a"/>
       <path d="M44 -10 Q37 -7 43 -3.500 Q36 0 43 3.500 Q37 7 44 10 H262 V-10Z" fill="url(#pBody)"/>
       <rect x="262" y="-10.500" width="22" height="21" rx="1.500" fill="url(#pMetal)"/>
       <path d="M267 -10V10M272 -10V10M277 -10V10" stroke="#59646a" stroke-width="1" opacity=".6"/>
@@ -726,6 +292,24 @@
 
 <p id="noWebGL" hidden>The dice need WebGL 2, which this browser has turned off. Open the game in an up-to-date Edge, Chrome or Firefox with hardware acceleration switched on.</p>
 
+<!-- The list of games, and each one's page. A new game goes at the end of these, and its other files among the ones below. -->
+<script src="games.js"></script>
+<script src="dice-page.js"></script>
+<script src="draughts-page.js"></script>
+<script src="reversi-page.js"></script>
+<script src="chess-page.js"></script>
+<script src="four-page.js"></script>
+<script src="peg-page.js"></script>
+<script src="dominoes-page.js"></script>
+<script src="dots-page.js"></script>
+<script src="gammon-page.js"></script>
+<script src="snakes-page.js"></script>
+<script src="sea-page.js"></script>
+<script src="mahjong-page.js"></script>
+<script src="letters-page.js"></script>
+<script src="darts-page.js"></script>
+<script src="klondike-page.js"></script>
+
 <script src="rules.js"></script>
 <script src="thinking.js"></script>
 <script src="draughts-rules.js"></script>
@@ -734,6 +318,15 @@
 <script src="four-rules.js"></script>
 <script src="peg-rules.js"></script>
 <script src="domino-rules.js"></script>
+<script src="dots-rules.js"></script>
+<script src="gammon-rules.js"></script>
+<script src="snakes-rules.js"></script>
+<script src="sea-rules.js"></script>
+<script src="mahjong-rules.js"></script>
+<script src="words.js"></script>
+<script src="letters-rules.js"></script>
+<script src="darts-rules.js"></script>
+<script src="klondike-rules.js"></script>
 <script src="chessmen.js"></script>
 <script src="looks.js"></script>
 <script src="daylight.js"></script>
@@ -745,14 +338,28 @@
 <script src="rack.js"></script>
 <script src="pegboard.js"></script>
 <script src="pegtoss.js"></script>
+<script src="gammonboard.js"></script>
+<script src="solids.js"></script>
+<script src="snakesboard.js"></script>
+<script src="seaboard.js"></script>
+<script src="mahjongset.js"></script>
+<script src="lettersboard.js"></script>
+<script src="cards.js"></script>
+<script src="bits.js"></script>
+<script src="boxwear.js"></script>
+<script src="dartset.js"></script>
 <script src="bones.js"></script>
 <script src="table3d.js"></script>
 <script src="village.js"></script>
 <script src="furnishings.js"></script>
 <script src="litter.js"></script>
+<script src="pinups.js"></script>
 <script src="spider.js"></script>
+<script src="festive.js"></script>
 <script src="weather.js"></script>
 <script src="shed.js"></script>
+<script src="closeup.js"></script>
+<script src="cradle.js"></script>
 <script src="computer.js"></script>
 <script src="hand.js"></script>
 <script src="paper.js"></script>
@@ -764,6 +371,16 @@
 <script src="peg.js"></script>
 <script src="effect.js"></script>
 <script src="dominoes.js"></script>
+<script src="dots.js"></script>
+<script src="gammon.js"></script>
+<script src="snakes.js"></script>
+<script src="sea.js"></script>
+<script src="mahjong.js"></script>
+<script src="letters.js"></script>
+<script src="darts.js"></script>
+<script src="klondike.js"></script>
+<script src="rulepics.js"></script>
+<script src="online.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

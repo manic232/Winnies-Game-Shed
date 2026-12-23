@@ -17,7 +17,7 @@ const Stats = (() => {
     const known = everyone().filter(has);
     if (!known.some(p => p.id === chosen)) chosen = (known.find(p => store.lineup.includes(p.id) && !levelOf(p)) || known.find(p => !levelOf(p)) || known[0])?.id;
     $('statsWho').replaceChildren(...known.map(p => {
-      const b = el('button', { type: 'button', onclick: () => { chosen = p.id; open(app); $('statsWho').querySelector('[aria-pressed=true]').focus(); } }, app.chip(p.colour), p.name);
+      const b = el('button', { type: 'button', onclick: () => { chosen = p.id; open(app); $('statsWho').querySelector('[aria-pressed=true]').focus(); } }, p.name);
       b.setAttribute('aria-pressed', p.id === chosen); return b;
     }));
     $('statsWho').hidden = known.length < 2;

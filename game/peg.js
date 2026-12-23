@@ -9,6 +9,7 @@ const Pegs = app => {
   // ids: [who's playing]; board: its name; middle: whether the last peg has to end up in the circled hole; n: jumps made so far;
   // pegs: each as { at: its hole, or -1 once it's been taken out, slot: how many were taken before it, p, o: where it is and how it's turned, seed };
   // past: every jump so far as [from, over, to], if it's a game that allows undoing.
+  if (data.current && data.current.pegs.length !== BOARDS[data.current.board]?.count - 1) data.current = null; // the board's a different shape now, so there's nothing to go back to
   let g = data.current, over = false, busy = false, active = false;
   const piles = { 1: null, [-1]: null }; // a throw that's still going on each side of the board, 1 being the right
   let views = [], sel = -1, drag = null, note = '', run = 0; // views: what's drawn, in the same order as g.pegs; sel: the peg that's picked up
@@ -21,7 +22,7 @@ const Pegs = app => {
 
   // ---- where things go ----
   const seat = hole => { const [x, z] = plan().holes[hole]; return round([x, PEG.top, z]); }, upright = a => round(Q.axis(0, 1, 0, a));
-  const lying = side => g.pegs.map((_, i) => i).filter(i => g.pegs[i].at < 0 && Math.sign(g.pegs[i].p[0]) === side), soft = () => look.table === 'grass', spot = i => ({ p: g.pegs[i].p, q: g.pegs[i].o });
+  const lying = side => g.pegs.map((_, i) => i).filter(i => g.pegs[i].at < 0 && Math.sign(g.pegs[i].p[0]) === side), soft = () => LOOKS.table[look.table].sound === 'felt', spot = i => ({ p: g.pegs[i].p, q: g.pegs[i].o });
   const sound = part => LOOKS[part][look[part]].sound, click = (power, x, on = sound('pegboard')) => Sound.piece(sound('pegs'), on, power, x), onTable = (power, x) => click(power, x, LOOKS.table[look.table].sound);
 
   function showPegs() { // puts everything straight where it belongs
@@ -143,8 +144,8 @@ const Pegs = app => {
   });
   function light() { // the peg you're pointing at, and the ones that can jump if those are being shown
     if (!g || !active || over) return; const on = canPlay(), can = on && set.pegMoves ? new Set(moves().map(m => m[0])) : null, f = buttons.findIndex(b => b.matches(':focus-visible'));
-    g.pegs.forEach((p, i) => { if (views[i]) views[i].glow = !on || p.at < 0 ? 0 : p.at === sel ? 0.7 : p.at === hover || p.at === f ? 0.8 : can?.has(p.at) && sel < 0 ? 0.45 : 0; });
-    Table3D.setPegs({ marks: on && sel >= 0 && set.pegMoves ? moves().filter(m => m[0] === sel).map(m => m[2]) : on && f >= 0 && sel >= 0 && pegIn(f) < 0 ? [f] : [] });
+    g.pegs.forEach((p, i) => { if (views[i]) views[i].glow = !on || p.at < 0 ? 0 : p.at === sel ? 0.7 : p.at === hover || p.at === f ? 1 : can?.has(p.at) && sel < 0 ? 0.55 : 0; });
+    Table3D.setPegs({ marks: on && sel >= 0 && set.pegMoves ? moves().filter(m => m[0] === sel).map(m => m[2]) : on && f >= 0 && sel >= 0 && pegIn(f) < 0 ? [f] : can && sel < 0 ? [...can] : [] }); // the ones that can jump have a bright ring round them too, as a peg lit up on its own is easy to miss
   }
   function placeButtons() {
     const on = canPlay(), b = on && filled(), spots = on ? plan().holes : [];
@@ -260,7 +261,10 @@ const Pegs = app => {
   }
   const state = () => inPlay() ? `Carry on: ${player(g.ids[0]).name}, ${BOARDS[g.board].name}, ${pegsLeft(left())}` : '1 player, 14 boards';
 
-  return { name: 'Peg Solitaire', proper: true, solo: true, noun: 'pegs', parts: ['pegs'], rim: 'pegboard', rules: 'pegRules', get corner() { const { hx, hz } = plan(); return [hx, PEG.top, PEG.z - hz]; }, choices,
+  // What comes down when somebody wins: see bits.js.
+  const bits = () => [[Bits.turned([[0, 0], [0.10, 0], [0.11, 0.40], [0.20, 0.42], [0.20, 0.48], [0.11, 0.52], [0.22, 0.62], [0.29, 0.80], [0.24, 0.98], [0.12, 1.08], [0, 1.10]], LOOKS.pegs[look.pegs].hex)]];
+
+  return { bits, name: 'Peg Solitaire', proper: true, solo: true, noun: 'pegs', parts: ['pegs'], rim: 'pegboard', rules: 'pegRules', get corner() { const { hx, hz } = plan(); return [hx, PEG.top, PEG.z - hz]; }, choices,
     data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
 };

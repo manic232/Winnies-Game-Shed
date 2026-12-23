@@ -63,7 +63,7 @@ const Reversi = app => {
   async function makeMove(m, drop = null) { // `drop`: the disc was dragged there, and is let go at that place
     busy = true; const here = ++run, side = g.turn, human = !isCpu(side), i = nextFrom(side), b = board(); hover = -1;
     // Everything is settled and saved first, so closing the game partway through can't undo a move.
-    const before = human && set.undoDisc ? JSON.stringify({ discs: g.discs, turn: g.turn, n: g.n }) : null, at = centre(m.sq);
+    Online.did(g, idOf(side), ['move', m.sq]); const before = human && set.undoDisc && !g.net ? JSON.stringify({ discs: g.discs, turn: g.turn, n: g.n }) : null, at = centre(m.sq);
     const turning = m.turns.map(sq => g.discs.findIndex(d => d.sq === sq));
     Object.assign(g.discs[i], { sq: m.sq, up: side, p: drop ? round([drop[0], DISC.h, drop[1]]) : spotOn(m.sq), o: facing(side, rand(0, 6.28)) });
     for (const k of turning) {
@@ -107,6 +107,7 @@ const Reversi = app => {
     const mine = run, game = g, here = () => active && mine === run && g === game && !over && isCpu(g.turn);
     if (!g || over || !isCpu(g.turn)) return;
     const pause = async ms => { await wait(ms); while (here() && (busy || document.querySelector('dialog[open]'))) await wait(80); return here(); };
+    if (g.net) return Online.turn(g, () => pause(note ? 900 : 0), { move: sq => { const m = legal().find(m => m.sq === sq); return !!m && makeMove(m); }, resign: () => resign(g.turn) });
     const thinking = ReversiRules.ponder(board(), g.turn, levelOf(player(idOf(g.turn))));
     if (!await pause(note ? 2000 : 850)) return;
     const got = await thinking; if (await pause(0) && got) makeMove(got.move);
@@ -179,7 +180,7 @@ const Reversi = app => {
   }
   function showHints() {
     if (!active) return; const can = canPlay() ? legal().map(m => m.sq) : [];
-    Table3D.setHints((set.showSquares ? can : can.filter(sq => sq === hover)).map(centre));
+    Table3D.setHints((set.showSquares ? can : set.discSpot ? can.filter(sq => sq === hover) : []).map(centre));
   }
 
   // ---- the slip of paper, messages and buttons ----
@@ -220,10 +221,11 @@ const Reversi = app => {
     await Promise.all(g.discs.map((d, i) => i).filter(i => was[i].sq !== g.discs[i].sq || was[i].up !== g.discs[i].up || was[i].p.some((x, k) => x !== g.discs[i].p[k])).sort((a, b) => (g.discs[a].sq < 0) - (g.discs[b].sq < 0)).map((i, k) => wait(k * 55).then(() => carry(i, 460, g.discs[i].sq < 0 ? 1.1 : 0.75))));
     if (here !== run) return; heap(); click(g.turn, 0.35, 0); busy = false; refresh(); computerTurn();
   };
+  function resign(side) { Online.did(g, idOf(side), ['resign']); run++; const r = { winner: -side, count: ReversiRules.count(board()), how: `${nameOf(side)} resigned.`, resigned: true }; record(r); save(); finish(r); }
   $('revResign').onclick = async () => {
     if (!canPlay()) return; const side = g.turn;
     if (!await ask('Resign this game?', `${nameOf(-side)} wins.`, 'Resign') || !canPlay() || g.turn !== side) return;
-    run++; const r = { winner: -side, count: ReversiRules.count(board()), how: `${nameOf(side)} resigned.`, resigned: true }; record(r); save(); finish(r);
+    resign(side);
   };
   const again = () => { if (!g) app.openPlayers(); else if (over) start(set.swapDiscs ? [g.ids[1], g.ids[0]] : g.ids); };
   $('revAgain').onclick = again;
@@ -231,9 +233,10 @@ const Reversi = app => {
 
   // ---- starting ----
   async function start(ids) {
+    if (Online.far(ids) && !await Online.agree('reversi', ids)) return; 
     const here = ++run, old = views, cpu = ids.map(id => !!levelOf(player(id))); over = false; note = ''; hover = -1; busy = true;
     g = data.current = { ids: [...ids], near: cpu[0] && !cpu[1] ? LIGHT : DARK, turn: DARK, n: 0, discs: [], sheet: 1 + Math.floor(Math.random() * 1e6) }; // a person playing a computer sits nearest
-    const first = ReversiRules.start(), home = [...first.keys()].filter(sq => first[sq]);
+    Online.begun('reversi', g); const first = ReversiRules.start(), home = [...first.keys()].filter(sq => first[sq]);
     g.discs = Array.from({ length: 64 }, (_, i) => {
       if (i >= PILES * 2) { const sq = home[i - PILES * 2]; return { sq, up: first[sq], from: pileOf(first[sq]), slot: -1, p: spotOn(sq), o: facing(first[sq], rand(0, 6.28)), seed: i + 1 }; }
       const from = i % 2 ? -1 : 1, slot = i >> 1, up = from * g.near; return { sq: -1, up, from, slot, p: pileSpot(from, slot), o: facing(up, rand(0, 6.28)), seed: i + 1 };
@@ -248,8 +251,8 @@ const Reversi = app => {
   }
   function show() { active = true; run++; busy = false; drag = null; hover = -1; note = ''; showDiscs(); refresh(); computerTurn(); }
   function hide() { active = false; run++; drag = null; for (const b of [...buttons, pile]) b.hidden = true; Table3D.setHints([]); }
-  function forget(id) { // a player has been removed
-    data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+  function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
+    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) show(); else views = []; }
   }
 
@@ -272,6 +275,9 @@ const Reversi = app => {
   }
   const state = () => inPlay() ? `Carry on: ${nameOf(DARK)} and ${nameOf(LIGHT)}, move ${g.n + 1}` : '2 players, people or computers';
 
-  return { name: 'Reversi', proper: true, noun: 'discs', parts: ['darkside', 'lightside'], rim: 'edge', rules: 'reversiRules', data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
+  // What comes down when somebody wins: see bits.js.
+  const bits = () => { const [a, b] = ['darkside', 'lightside'].map(p => LOOKS[p][look[p]].hex); return [[Bits.disc({ r: 0.55, d: 0.18, front: a, back: b })]]; };
+
+  return { bits, name: 'Reversi', proper: true, noun: 'discs', parts: ['darkside', 'lightside'], rim: 'edge', rules: 'reversiRules', data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
 };

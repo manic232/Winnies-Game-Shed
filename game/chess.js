@@ -72,7 +72,7 @@ const Chess = app => {
   async function makeMove(m, drop = null) { // `drop`: the piece was dragged there, and is let go at that place
     busy = true; const here = ++run, side = g.turn, human = !isCpu(side), i = manOn(m.from), was = pos(), man = g.men[i];
     // Everything is settled and saved first, so closing the game partway through can't undo a move.
-    const { undo, ...rest } = g, before = human && set.undoChess ? JSON.stringify(rest) : null, hit = m.took ? manOn(m.at) : -1;
+    Online.did(g, idOf(side), ['move', m.from, m.to, m.becomes || 0]); const { undo, ...rest } = g, before = human && set.undoChess && !g.net ? JSON.stringify(rest) : null, hit = m.took ? manOn(m.at) : -1;
     const end = drop ? round([drop[0], 0, drop[1]]) : spotOn(m.to), from = views[i].p, high = drop ? 0 : clearance(i, from, end, hit), to = pileOf(side);
     picked = null; note = ''; if (m.took || m.kind === 1) g.seen = []; else g.seen.push(was);
     const next = ChessRules.play(was, m); Object.assign(g, { turn: next.side, castle: next.castle, ep: next.ep, half: next.half }); g.n++;
@@ -140,11 +140,12 @@ const Chess = app => {
     const mine = run, game = g, here = () => active && mine === run && g === game && !over && isCpu(g.turn);
     if (!g || over || !isCpu(g.turn)) return;
     const pause = async ms => { await wait(ms); while (here() && (busy || document.querySelector('dialog[open]'))) await wait(80); return here(); };
+    const move = async m => { const i = manOn(m.from); await carry(i, 200, 0, raised(i)); if (await pause(130)) makeMove(m); else if (active && g === game && mine === run) showMen(); };
+    if (g.net) return Online.turn(g, () => pause(0), { move: (from, to, becomes) => { const m = ChessRules.moves(pos()).find(m => m.from === from && m.to === to && (m.becomes || 0) === becomes); return !!m && move(m); }, resign: () => resign(g.turn), draw: () => agreed(g.turn) });
     const thinking = ChessRules.ponder(pos(), levelOf(player(idOf(g.turn))), g.seen);
     if (!await pause(g.undo && g.n ? 1100 : 750)) return;
     const got = await thinking; if (!await pause(0) || !got) return;
-    const i = manOn(got.move.from); await carry(i, 200, 0, raised(i));
-    if (await pause(130)) makeMove(got.move); else if (active && g === game && mine === run) showMen();
+    move(got.move);
   }
 
   // ---- clicking ----
@@ -290,12 +291,17 @@ const Chess = app => {
     if (here !== run) return; click(g.turn, 0.4, 0); busy = false; refresh(); computerTurn();
   };
   async function end(r) { putDown(); const here = ++run; record(r); save(); busy = true; refresh(); if (r.resigned) await topple(-r.winner); if (here === run) finish(r); }
+  function resign(side) { Online.did(g, idOf(side), ['resign']); end({ winner: -side, how: `${nameOf(side)} resigned.`, resigned: 1 }); }
+  function agreed(side) { Online.did(g, idOf(side), ['draw']); end({ winner: 0, how: 'You agreed a draw.' }); }
   $('chessResign').onclick = async () => {
     if (!canPlay()) return; const side = g.turn;
-    if (await ask('Resign this game?', `${nameOf(-side)} wins.`, 'Resign') && canPlay() && g.turn === side) end({ winner: -side, how: `${nameOf(side)} resigned.`, resigned: 1 });
+    if (await ask('Resign this game?', `${nameOf(-side)} wins.`, 'Resign') && canPlay() && g.turn === side) resign(side);
   };
   $('chessDraw').onclick = async () => {
     if (!canPlay()) return; const side = g.turn;
+    if (g.net) { // your friend's asked, at their end
+      putDown(); busy = true; note = `Waiting for ${nameOf(-side)}’s answer…`; refresh(); const here = run, yes = await Online.offer(g); if (here !== run) return; busy = false; if (yes) return agreed(side); note = `${nameOf(-side)} hasn’t agreed to a draw.`; return refresh();
+    }
     if (isCpu(-side)) { // it agrees when it isn't ahead and the game has had time to develop
       putDown(); busy = true; refresh(); const here = run, t = await ChessRules.ponder(pos(), 7, g.seen); if (here !== run) return; busy = false;
       if (g.n < 60 || !t || t.score < -20) { note = `${nameOf(-side)} would rather play on.`; return refresh(); }
@@ -309,9 +315,10 @@ const Chess = app => {
 
   // ---- starting ----
   async function start(ids) {
+    if (Online.far(ids) && !await Online.agree('chess', ids)) return; 
     const here = ++run, old = views, cpu = ids.map(id => !!levelOf(player(id))), first = ChessRules.start(); over = false; picked = null; note = ''; busy = true;
     g = data.current = { ids: [...ids], near: cpu[0] && !cpu[1] ? DARK : LIGHT, turn: LIGHT, castle: 15, ep: -1, half: 0, n: 0, seen: [], men: [], sheet: 1 + Math.floor(Math.random() * 1e6) }; // a person playing a computer sits nearest
-    first.b.forEach((v, sq) => { if (v) { const s = Math.sign(v), k = Math.abs(v); g.men.push({ s, k, sq, p: spotOn(sq), o: turned(s, k), seed: g.men.length + 1 }); } });
+    Online.begun('chess', g); first.b.forEach((v, sq) => { if (v) { const s = Math.sign(v), k = Math.abs(v); g.men.push({ s, k, sq, p: spotOn(sq), o: turned(s, k), seed: g.men.length + 1 }); } });
     data.lineup = [...ids]; save(); showMen(); refresh(); app.layout();
     // Set out by hand, from wherever the last game left them.
     if (!calm.matches) {
@@ -322,8 +329,8 @@ const Chess = app => {
   }
   function show() { active = true; run++; busy = false; picked = drag = null; note = ''; showMen(); refresh(); computerTurn(); }
   function hide() { active = false; run++; picked = drag = null; buttons.forEach(b => { b.hidden = true; }); Table3D.setHints([]); }
-  function forget(id) { // a player has been removed
-    data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+  function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
+    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) show(); else views = []; }
   }
 
@@ -346,6 +353,13 @@ const Chess = app => {
   }
   const state = () => inPlay() ? `Carry on: ${nameOf(LIGHT)} and ${nameOf(DARK)}, move ${Math.floor(g.n / 2) + 1}` : '2 players, people or computers';
 
-  return { name: 'Chess', noun: 'pieces', sides: ['Light', 'Dark'], parts: ['lightmen', 'darkmen'], rim: 'surround', rules: 'chessRules', data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
+  // What comes down when somebody wins: see bits.js.
+  const TURNED = { // how wide each piece is, from its foot up
+    pawn: [[0, 0], [0.30, 0], [0.30, 0.10], [0.18, 0.18], [0.11, 0.42], [0.19, 0.50], [0.10, 0.54], [0.19, 0.68], [0.17, 0.80], [0.08, 0.88], [0, 0.89]], rook: [[0, 0], [0.33, 0], [0.33, 0.12], [0.21, 0.22], [0.18, 0.62], [0.27, 0.70], [0.27, 0.92], [0.16, 0.92], [0.15, 0.84], [0, 0.84]],
+    bishop: [[0, 0], [0.32, 0], [0.32, 0.12], [0.18, 0.22], [0.11, 0.66], [0.21, 0.74], [0.11, 0.78], [0.19, 0.94], [0.12, 1.12], [0.05, 1.18], [0.06, 1.24], [0, 1.27]], queen: [[0, 0], [0.36, 0], [0.36, 0.13], [0.20, 0.25], [0.12, 0.84], [0.23, 0.93], [0.13, 0.98], [0.26, 1.24], [0.16, 1.25], [0.08, 1.34], [0, 1.37]], king: [[0, 0], [0.37, 0], [0.37, 0.13], [0.21, 0.25], [0.13, 0.90], [0.24, 0.99], [0.14, 1.04], [0.25, 1.30], [0.13, 1.36], [0.05, 1.40], [0.05, 1.56], [0, 1.57]],
+  };
+  const bits = () => ['darkmen', 'lightmen'].flatMap(p => ['pawn', 'pawn', 'pawn', 'rook', 'bishop', 'queen', 'king'].map(k => [Bits.turned(TURNED[k], LOOKS[p][look[p]].hex)]));
+
+  return { bits, name: 'Chess', noun: 'pieces', sides: ['Light', 'Dark'], parts: ['lightmen', 'darkmen'], rim: 'surround', rules: 'chessRules', data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
 };

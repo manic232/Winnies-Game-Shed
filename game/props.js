@@ -1,8 +1,8 @@
-// Shapes for the things lying around the table: a Newton's cradle, a pair of glasses and,
-// on grass, some daisies. Each returns { v, idx } in table3d.js's scenery layout:
+// Shapes for the Newton's cradle that's always on the table.
+// Each returns { v, idx } in table3d.js's scenery layout:
 // position, normal, then the material number and two spare values.
 const Props = (() => {
-  const CHROME = 3, BLACK = 4, CORD = 5, SHELL = 6, LENS = 7, PETAL = 8, POLLEN = 9;
+  const CHROME = 3, BLACK = 4, CORD = 5, MUG = 6, COFFEE = 7;
   const V = {
     add: (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
     norm: a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
@@ -57,7 +57,7 @@ const Props = (() => {
   }
 
   // ---- Newton's cradle: balls hang from `PIVOT` high, between two rails ----
-  const CRADLE = { pivot: 2.85, drop: 1.85, rail: 0.95, ball: 0.36 };
+  const CRADLE = { pivot: 2.85, drop: 1.85, rail: 0.95, ball: 0.36, size: 0.80 }; // before it's made its proper size
   function cradleFrame() {
     const s = shape(), W = 1.85, r = 0.4;
     slab(s, [0, 0.13, 0], [2.1, 0.13, 1.2], 0.06, BLACK);
@@ -78,46 +78,6 @@ const Props = (() => {
     return s;
   }
 
-  // ---- glasses, folded, lying on their arms ----
-  const outline = (side, k = 1) => Array.from({ length: 40 }, (_, i) => {
-    const a = i / 40 * Math.PI * 2, c = Math.cos(a), d = Math.sin(a), sq = x => Math.sign(x) * Math.abs(x) ** 0.82;
-    const x = sq(c) * 1.0 * k, z = sq(d) * 0.80 * k * (1 - 0.07 * side * Math.sign(c) * Math.abs(c));
-    return [side * 1.24 + x, 0.42 - z * 0.14, z];
-  });
-  function glasses() {
-    const s = shape(), L = shape();
-    for (const e of [-1, 1]) {
-      tube(s, outline(e), 0.085, SHELL, true);
-      const start = L.v.length / 9, rim = outline(e, 0.97);
-      point(L, [e * 1.24, 0.50, 0], [0, 1, 0], LENS);
-      for (const p of rim) point(L, p, V.norm([(p[0] - e * 1.24) * 0.22, 1, p[2] * 0.22 + 0.14]), LENS);
-      rim.forEach((_, i) => L.idx.push(start, start + 1 + i, start + 1 + (i + 1) % rim.length));
-      // The arm folds across behind the lenses and hooks down at the end.
-      const y = e > 0 ? 0.20 : 0.09, arm = [[e * 2.24, 0.44, -0.30], [e * 2.36, 0.40, -0.36], [e * 2.30, y + 0.10, -0.42]];
-      for (let i = 0; i <= 8; i++) arm.push([e * (2.1 - i * 0.40), y, -0.44 + i * 0.045 * (e > 0 ? 1 : 1.6)]);
-      for (let i = 1; i <= 6; i++) { const a = i / 6; arm.push([e * (-1.1 - a * 0.95), y, -0.44 + 0.36 * (e > 0 ? 1 : 1.6) + a * a * 0.62]); }
-      tube(s, arm, 0.07, SHELL);
-    }
-    tube(s, Array.from({ length: 9 }, (_, i) => { const a = i / 8 * 2 - 1; return [a * 0.27, 0.49 + 0.07 * (1 - a * a), -0.22 - 0.06 * (1 - a * a)]; }), 0.08, SHELL);
-    return { frame: s, lens: L };
-  }
-
-  // ---- daisies at these spots, [x, z] ----
-  function daisies(spots, ground) {
-    const s = shape();
-    spots.forEach(([x, z], k) => {
-      const c = [x, ground + 0.78 + (k % 3) * 0.07, z], tilt = [Math.sin(k * 2.4) * 0.25, Math.cos(k * 1.7) * 0.25], n = 15;
-      for (let i = 0; i < n; i++) {
-        const a = (i + (k % 5) * 0.2) / n * Math.PI * 2, out = [Math.cos(a), 0, Math.sin(a)], across = [-out[2], 0, out[0]], start = s.v.length / 9, len = 0.30 + 0.04 * Math.sin(i * 5 + k);
-        const at = (r, w) => { const p = V.add(V.add(c, out, r), across, w); p[1] += (p[0] - x) * tilt[0] + (p[2] - z) * tilt[1] + r * 0.14 + (i % 2) * 0.012; return p; };
-        const up = V.norm([-tilt[0] + out[0] * 0.1, 1, -tilt[1] + out[2] * 0.1]);
-        for (const [r, w] of [[0.06, -0.02], [0.06, 0.02], [len * 0.65, -0.046], [len * 0.65, 0.046], [len, -0.024], [len, 0.024]]) point(s, at(r, w), up, PETAL);
-        grid(s, start, 3, 2);
-      }
-      ball(s, [c[0], c[1] + 0.03, c[2]], 0.095, POLLEN, 0.55, 14);
-    });
-    return s;
-  }
-
-  return { CRADLE, cradleFrame, cradleBall, glasses, daisies };
+  const small = make => () => { const s = make(); for (let i = 0; i < s.v.length; i += 9) for (const k of [0, 1, 2]) s.v[i + k] *= CRADLE.size; return s; };
+  return { CRADLE, cradleFrame: small(cradleFrame), cradleBall: small(cradleBall) };
 })();

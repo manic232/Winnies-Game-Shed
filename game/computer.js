@@ -6,7 +6,7 @@
 // ahead that looks, and in how often a player misjudges it.
 const Computer = (() => {
   const OPPONENTS = [['Horace', 'orange'], ['Willy', 'blue'], ['Monty', 'purple'], ['Wally', 'red'], ['Dizzy', 'ivory'], ['Ted', 'teal'], ['Dan', 'pink'], ['Maroc', 'orange'], ['Luxor', 'purple'], ['Sentinel', 'black']]
-    .map(([name, colour], i) => ({ id: 'cpu' + (i + 1), name, colour, level: i + 1 }));
+    .map(([name, colour], i) => ({ id: 'cpu' + (i + 1), name, usual: name, colour, level: i + 1 }));
   // ahead: values the boxes a choice leaves open. slip: size of the misjudgements, in points. The last one plays
   // as well as anyone can, from a table of what every possible card is worth.
   const LEVELS = {

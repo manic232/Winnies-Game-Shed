@@ -3,7 +3,7 @@
 const Village = (() => {
   const W = 1200, H = 760;
   // The season here, by the month. It's the other way round south of the equator.
-  function season(now = new Date()) {
+  function season(now = Daylight.now()) {
     const south = Daylight.place(now)[0] < 0; return ['winter', 'spring', 'summer', 'autumn'][Math.floor((now.getMonth() + 1) % 12 / 3 + (south ? 2 : 0)) % 4];
   }
   const LOOK = {
@@ -13,13 +13,15 @@ const Village = (() => {
     winter: { sky: ['#8ba2b8', '#bccad4', '#efe9e2'], cloud: 1.2, far: ['#c2ccd4', '#cbd3d8'], fields: ['#e3e8ec', '#d7dfe5', '#eceff1', '#dce2e6', '#e6eaed'], hedge: '#6f6f68', grass: ['#d3dce4', '#e6ebf0', '#f6f7f8'], leaf: ['#5b4a3c', '#776353', '#e8edf1'], lane: '#cfd0cf', cover: 0 },
   };
 
-  function paint(when = season()) {
+  let hides = null; // everything in front of the sky, for whatever's going on in it
+  function front() { const when = season(); return (hides?.when === when ? hides : hides = { when, canvas: scene(when, true, '', true) }).canvas; }
+  function paint(when = season(), special = Daylight.special()) {
     const c = document.createElement('canvas'); c.width = W; c.height = H * 2; const out = c.getContext('2d');
-    for (const dusk of [false, true]) { out.drawImage(scene(when, dusk), 0, dusk ? H : 0); }
+    for (const dusk of [false, true]) { out.drawImage(scene(when, dusk, special), 0, dusk ? H : 0); }
     return c;
   }
 
-  function scene(when, dusk) {
+  function scene(when, dusk, special = '', cut = false) {
     let s = 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; // the same every time, so dusk falls on the same village
     const r = (a, b) => a + rnd() * (b - a), pick = v => v[Math.floor(rnd() * v.length)], L = LOOK[when], snow = when === 'winter';
     const sheet = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c.getContext('2d'); };
@@ -55,6 +57,15 @@ const Village = (() => {
       if (blossom) for (let i = 0; i < tall * 2.6; i++) { const [a, b, q] = pick(clumps), t = r(0, 6.283), d = Math.sqrt(rnd()) * q; blob(a + Math.cos(t) * d, b + Math.sin(t) * d * 0.84, r(1.1, 2.4), r(1, 2), pick(blossom), 0.95); }
     }
 
+    // The Christmas tree on the green, with its lights. It has its own run of numbers, so that it doesn't move anything else.
+    const lights = [];
+    function fir(cx, foot, tall) {
+      const was = s; s = 99; blob(cx + 10, foot, tall * 0.34, 6, '#1d2a30', 0.22); x.fillStyle = '#4a3828'; x.fillRect(cx - 3, foot - 16, 6, 16);
+      for (let k = 0; k < 15; k++) { const y = foot - 12 - (tall - 22) * k / 14, w = tall * 0.30 * (1 - k / 14.6) + 3; for (let i = 0; i < w * 3.4; i++) { const u = r(-1, 1), a = cx + u * w, b = y - tall * 0.045 * (1 - Math.abs(u)) + r(-2, 5); x.strokeStyle = pick(['#1c3a28', '#274a31', '#2f5a3a', '#3c6844']); x.lineWidth = r(1, 2); x.beginPath(); x.moveTo(a, b - 4); x.lineTo(a + u * 5, b + r(2, 5)); x.stroke(); } if (snow) for (let i = 0; i < w * 0.55; i++) { const u = r(-1, 1); blob(cx + u * w * 0.95, y - tall * 0.04 * (1 - Math.abs(u)) - 2, r(1.5, 4), r(0.8, 1.6), '#f2f6f9', 0.9); } }
+      for (let i = 0; i < 46; i++) { const t = (i + 0.5) / 46, a = t * 34, w = tall * 0.29 * t + 2; if (Math.sin(a) > -0.15) lights.push([cx + Math.cos(a) * w, foot - tall + 14 + t * (tall - 32) + Math.sin(a) * 4, pick(['#ffcf6b', '#ff6a4a', '#ffe2a0', '#6fd07c', '#78b0ff'])]); }
+      lights.push([cx, foot - tall + 4, '#fff0b8', 3.4]); s = was;
+    }
+
     // ---- buildings ----
     function stone(pts, colour, size = 7) { // coursed stone, with the odd darker or paler block
       poly(pts, colour);
@@ -75,11 +86,14 @@ const Village = (() => {
       });
       if (snow) { x.strokeStyle = '#fbfcfd'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(...pts[1]); x.lineTo(...pts[2]); x.stroke(); }
     }
+    // In December there's a string of little lights round most of the windows.
+    const BULB = ['#ffcf6b', '#ff6a4a', '#6fd07c', '#78b0ff', '#ffe2a0']; let strung = 0;
+    const string = (pts, gap) => { if (special !== 'christmas') return; let left = 0; for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [c, d] = pts[i], l = Math.hypot(c - a, d - b); for (; left <= l; left += gap) lights.push([a + (c - a) * left / l, b + (d - b) * left / l, BULB[strung++ % 5], 1.25]); left -= l; } };
     function pane(cx, cy, w, h, strength = 1, cols = 2) { // a small leaded window in a pale frame
       x.fillStyle = '#e9e3d2'; x.fillRect(cx - w / 2 - 1.6, cy - h / 2 - 1.6, w + 3.2, h + 3.2); x.fillStyle = down(cy - h / 2, cy + h / 2, '#5d7484', '#26313a'); x.fillRect(cx - w / 2, cy - h / 2, w, h);
       x.fillStyle = '#e9e3d2'; for (let i = 1; i < cols; i++) x.fillRect(cx - w / 2 + w * i / cols - 0.7, cy - h / 2, 1.4, h); x.fillRect(cx - w / 2, cy - 0.6, w, 1.2);
       if (snow) { x.fillStyle = '#f7f9fb'; x.fillRect(cx - w / 2 - 2.5, cy + h / 2 + 0.6, w + 5, 2.2); }
-      if (strength) lamps.push([cx, cy, w, h, strength, cols]);
+      if (strength) { lamps.push([cx, cy, w, h, strength, cols]); if (strength > 0.55) string([[cx - w / 2 - 1.5, cy + h / 2], [cx - w / 2 - 1.5, cy - h / 2 - 1.5], [cx + w / 2 + 1.5, cy - h / 2 - 1.5], [cx + w / 2 + 1.5, cy + h / 2]], 5.4); }
     }
     function chimney(cx, foot, w, h, smoke) {
       stone([[cx - w / 2, foot], [cx - w / 2, foot - h], [cx + w / 2, foot - h], [cx + w / 2, foot]], '#a5673f', 4.5); x.fillStyle = '#6f5a48'; x.fillRect(cx - w / 2 - 1.5, foot - h - 2.5, w + 3, 3.5);
@@ -107,7 +121,7 @@ const Village = (() => {
       stone([[l + w, foot], [l + w, foot - 58 * k], [l + w + 138 * k, foot - 58 * k], [l + w + 138 * k, foot]], shade(st, -0.04), 7 * k); roof([[l + w - 2, foot - 55 * k], [l + w - 2, foot - 100 * k], [l + w + 128 * k, foot - 100 * k], [l + w + 142 * k, foot - 55 * k]], '#7d7a78');
       for (let i = 0; i < 4; i++) { // pointed windows, and buttresses between them
         const a = l + w + (21 + i * 32) * k; const arch = (q, fill) => { x.fillStyle = fill; x.beginPath(); x.moveTo(a - q, foot - 12 * k); x.lineTo(a - q, foot - 34 * k); x.quadraticCurveTo(a - q, foot - 42 * k - q * 0.6, a, foot - 47 * k - q * 0.3); x.quadraticCurveTo(a + q, foot - 42 * k - q * 0.6, a + q, foot - 34 * k); x.lineTo(a + q, foot - 12 * k); x.fill(); };
-        arch(8 * k, '#d9d0bb'); arch(5.6 * k, '#34434f'); x.fillStyle = '#d9d0bb'; x.fillRect(a - 0.6, foot - 46 * k, 1.2, 34 * k); lamps.push([a, foot - 27 * k, 10 * k, 30 * k, 0.75, 2]);
+        arch(8 * k, '#d9d0bb'); arch(5.6 * k, '#34434f'); x.fillStyle = '#d9d0bb'; x.fillRect(a - 0.6, foot - 46 * k, 1.2, 34 * k); lamps.push([a, foot - 27 * k, 10 * k, 30 * k, 0.75, 2]); string([[a - 7 * k, foot - 13 * k], [a - 7 * k, foot - 35 * k], [a - 4 * k, foot - 44 * k], [a, foot - 48 * k], [a + 4 * k, foot - 44 * k], [a + 7 * k, foot - 35 * k], [a + 7 * k, foot - 13 * k]], 6.4 * k);
         stone([[a + 14 * k, foot], [a + 14.6 * k, foot - 44 * k], [a + 18 * k, foot - 44 * k], [a + 20 * k, foot]], shade(st, -0.12), 5 * k);
       }
       stone([[l, foot], [l, foot - h], [l + w, foot - h], [l + w, foot]], st, 7 * k); const g = x.createLinearGradient(l, 0, l + w, 0); g.addColorStop(0, '#fff4d830'); g.addColorStop(0.6, '#0000'); g.addColorStop(1, '#00000038'); x.fillStyle = g; x.fillRect(l, foot - h, w, h);
@@ -116,6 +130,10 @@ const Village = (() => {
       for (const d of [-9, 9]) { x.fillStyle = '#3c3a36'; x.beginPath(); x.moveTo(cx + (d - 6) * k, foot - h * 0.68); x.lineTo(cx + (d - 6) * k, foot - h * 0.82); x.quadraticCurveTo(cx + d * k, foot - h * 0.93, cx + (d + 6) * k, foot - h * 0.82); x.lineTo(cx + (d + 6) * k, foot - h * 0.68); x.fill(); x.fillStyle = '#8d8471'; for (let i = 0; i < 5; i++) x.fillRect(cx + (d - 6) * k, foot - h * (0.69 + i * 0.033), 12 * k, 1.5 * k); }
       blob(cx, foot - h * 0.50, 12 * k, 12 * k, '#c7a74c'); blob(cx, foot - h * 0.50, 10.4 * k, 10.4 * k, '#1f2a44'); x.strokeStyle = '#f0d98c'; x.lineWidth = 1.5 * k; x.beginPath(); x.moveTo(cx + 4.5 * k, foot - h * 0.50 - 3 * k); x.lineTo(cx, foot - h * 0.50); x.lineTo(cx - 1.5 * k, foot - h * 0.50 - 8 * k); x.stroke(); // ten past... whenever you like
       x.strokeStyle = '#e7e2d4'; x.lineWidth = 1.8 * k; x.beginPath(); x.moveTo(cx, foot - h - 4); x.lineTo(cx, foot - h - 46 * k); x.stroke(); blob(cx, foot - h - 47 * k, 2 * k, 2 * k, '#d9b24c');
+      if (special === 'george') { // the flag's up on the tower, with a bit of a breeze in it
+        const L_ = 52 * k, T_ = 31 * k, a = cx + 1, b = foot - h - 45 * k, lift = t => Math.sin(t * 5.4) * 2.6 * k * t + 2 * k * t, strip = (u, w_, p, q, fill) => { x.fillStyle = fill; x.beginPath(); for (let i = 0; i <= 12; i++) { const t = u + (w_ - u) * i / 12; x.lineTo(a + t * L_, b + lift(t) + T_ * p); } for (let i = 12; i >= 0; i--) { const t = u + (w_ - u) * i / 12; x.lineTo(a + t * L_, b + lift(t) + T_ * q); } x.fill(); };
+        strip(0, 1, 0, 1, '#f6f4ee'); strip(0, 1, 0.41, 0.59, '#cf1626'); strip(0.445, 0.555, 0, 1, '#cf1626'); for (let i = 0; i < 12; i++) { const t = i / 12; strip(t, t + 1 / 12 + 0.004, 0, 1, Math.cos(t * 5.4) > 0 ? '#00000014' : '#ffffff20'); }
+      }
     }
 
     // ---- sky ----
@@ -169,6 +187,7 @@ const Village = (() => {
       for (let i = 0; i < 420; i++) { const a = r(0, 6.283), d = r(0.97, 1.07); blob(px + Math.cos(a) * 112 * d, py + Math.sin(a) * 23.5 * d, r(1.5, 4), r(0.8, 1.8), pick(L.grass), 0.9); }
       for (let i = 0; i < 90; i++) { const a = r(2.6, 4.2), q = px + Math.cos(a) * 113, y = py + Math.sin(a) * 23; x.strokeStyle = snow ? '#a59a82' : pick(L.leaf); x.lineWidth = 1.3; x.beginPath(); x.moveTo(q, y + 3); x.lineTo(q + r(-4, 4), y - r(8, 22)); x.stroke(); } }
 
+    if (special === 'christmas') fir(655, 566, 158);
     // A telephone box and a bench, outside the second cottage.
     { const a = 826, f = 512; blob(a + 9, f, 15, 3, '#10160e', 0.3); x.fillStyle = '#b3191d'; x.fillRect(a - 9, f - 46, 18, 46); x.fillStyle = '#8e1216'; x.fillRect(a + 5, f - 46, 4, 46); x.fillStyle = '#c92a2b'; x.beginPath(); x.moveTo(a - 10, f - 46); x.quadraticCurveTo(a, f - 55, a + 10, f - 46); x.fill(); x.fillStyle = '#f2ecd9'; x.fillRect(a - 7, f - 45, 13, 3.4); x.fillStyle = '#b9cdd2'; for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) x.fillRect(a - 6.5 + k * 4, f - 39 + i * 5.4, 3.2, 4.3); lamps.push([a - 1, f - 23, 12, 32, 0.6, 3]); if (snow) { x.fillStyle = '#f7f9fb'; x.beginPath(); x.ellipse(a, f - 49, 10, 4, 0, 3.14, 6.29); x.fill(); } }
     { const a = 742, f = 556; blob(a, f + 1, 32, 4, '#10160e', 0.28); x.fillStyle = '#6b4b2f'; for (const d of [-25, 22]) x.fillRect(a + d, f - 20, 3.4, 21); for (const [d, k] of [[-21, 3], [-16, 3], [-9, 4]]) { x.fillStyle = shade('#7a5737', r(-0.1, 0.15)); x.fillRect(a - 28, f + d, 56, k); } if (snow) { x.fillStyle = '#f7f9fb'; x.fillRect(a - 28, f - 23, 56, 3); x.fillRect(a - 28, f - 11, 56, 3); } }
@@ -189,7 +208,6 @@ const Village = (() => {
       if (rnd() < 0.55) { const q = pick(tips); if (when === 'summer') for (let k = 0; k < 7; k++) blob(a + lean * (1 - k * 0.06) + r(-2, 2), foot - tall + k * 5.4, 2.4 + k * 0.5, 3, q, 0.95); else { for (let k = 0; k < 6; k++) { const t = k * 1.047; blob(a + lean + Math.cos(t) * 4, foot - tall + Math.sin(t) * 3.6, 3.4, 2.4, q, 0.95, t); } blob(a + lean, foot - tall, 2.6, 2.4, shade(q, -0.25)); } }
     }
     { const near = x; x = main; x.save(); x.filter = 'blur(1.7px)'; x.drawImage(near.canvas, 0, 0); x.restore(); }
-    if (snow) for (let i = 0; i < 170; i++) blob(r(0, W), r(0, H), r(0.8, 2.6), r(0.8, 2.6), '#ffffff', r(0.35, 0.9)); // a few flakes coming down
 
     // ---- the light ----
     if (dusk) { // everything sinks into blue, then the lamps come on
@@ -202,9 +220,11 @@ const Village = (() => {
     } else { // a warm wash from the left, stronger in autumn
       x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 200, W, H); g.addColorStop(0, when === 'autumn' ? '#ffd9902e' : snow ? '#fff1dd1c' : '#fff4c824'); g.addColorStop(1, snow ? '#5d7fa81f' : '#2a4a5a1f'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over';
     }
+    for (const [a, b, c, size = 1.7] of lights) { const far = size * (dusk ? size < 1.5 ? 3.2 : 6 : 2.6), g = x.createRadialGradient(a, b, 0, a, b, far); g.addColorStop(0, c + (dusk ? 'a0' : '80')); g.addColorStop(1, c + '00'); x.fillStyle = g; x.fillRect(a - far, b - far, far * 2, far * 2); blob(a, b, size, size, dusk ? shade(c, size < 1.5 ? 0.12 : 0.45) : c); }
+    if (cut) return x.canvas;
     sky.drawImage(x.canvas, 0, 0);
     const done = sheet(); done.filter = dusk ? 'blur(.6px)' : 'blur(.6px) saturate(.80) contrast(1.04)'; done.drawImage(sky.canvas, 0, 0);
     return done.canvas;
   }
-  return { paint, season, W, H };
+  return { paint, front, season, W, H };
 })();

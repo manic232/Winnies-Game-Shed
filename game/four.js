@@ -56,8 +56,8 @@ const Four = app => {
   }
 
   // ---- the disc you're about to play waits above the column you point at ----
-  function hold(c) {
-    if (!canPlay() || drag?.live) return; const i = nextOf(g.turn); if (i < 0) return;
+  function hold(c, lift) { // lift: it's being picked up from its pile
+    if (!canPlay() || drag?.live || set.fourPick && held < 0 && !lift) return; const i = nextOf(g.turn); if (i < 0) return; // there may be nothing in your hand yet
     if (held === i && hover === c) return;
     const from = held === i ? 130 : 360; hover = c; held = i; note = ''; carry(i, above(c), standing(g.discs[i].seed), from); showHints();
   }
@@ -70,7 +70,7 @@ const Four = app => {
   async function makeMove(c) {
     busy = true; const here = ++run, side = g.turn, human = !isCpu(side), i = nextOf(side), b = board(), sq = FourRules.landing(b, c); if (held >= 0 && held !== i) putDown(true); hover = -1;
     // Everything is settled and saved first, so closing the game partway through can't undo a move.
-    const before = human && set.undoFour ? JSON.stringify({ discs: g.discs, turn: g.turn, n: g.n }) : null;
+    Online.did(g, idOf(side), ['move', c]); const before = human && set.undoFour && !g.net ? JSON.stringify({ discs: g.discs, turn: g.turn, n: g.n }) : null;
     const turned = standing(g.discs[i].seed); Object.assign(g.discs[i], { sq, p: spot(sq), o: turned });
     const after = FourRules.play(b, c, side), line = FourRules.four(after); g.turn = -side; g.n++; if (before) g.undo = before; else if (human) delete g.undo;
     const result = line ? { winner: side, how: describe(line) } : g.n === 42 ? { winner: 0, how: 'The grid is full, and nobody has four in a row.' } : null;
@@ -112,6 +112,7 @@ const Four = app => {
     const mine = run, game = g, here = () => active && mine === run && g === game && !over && isCpu(g.turn);
     if (!g || over || !isCpu(g.turn)) return;
     const pause = async ms => { await wait(ms); while (here() && (busy || document.querySelector('dialog[open]'))) await wait(80); return here(); };
+    if (g.net) return Online.turn(g, () => pause(0), { move: c => FourRules.moves(board()).includes(c) && makeMove(c), resign: () => resign(g.turn) });
     const thinking = FourRules.ponder(board(), g.turn, levelOf(player(idOf(g.turn))));
     if (!await pause(800)) return;
     const got = await thinking; if (await pause(0) && got) makeMove(got.move);
@@ -119,7 +120,7 @@ const Four = app => {
 
   // ---- clicking and dragging ----
   function choose(c) {
-    if (!canPlay()) return;
+    if (!canPlay()) return; if (set.fourPick && held < 0) { note = 'Pick up a disc from your pile first.'; return refresh(); }
     if (FourRules.moves(board()).includes(c)) return makeMove(c);
     note = 'That column is full.'; refresh();
   }
@@ -155,11 +156,11 @@ const Four = app => {
 
   const buttons = [0, 1, 2, 3, 4, 5, 6].map(c => {
     const b = el('button', { type: 'button', hidden: true, onclick: () => choose(c), onfocus: () => { if (b.matches(':focus-visible')) hold(c); } });
-    const leave = async () => { await wait(70); if (held >= 0 && !buttons.some(x => x.matches(':hover, :focus-visible')) && canPlay() && !drag) putDown(); };
+    const leave = async () => { await wait(70); if (held >= 0 && !set.fourPick && !buttons.some(x => x.matches(':hover, :focus-visible')) && canPlay() && !drag) putDown(); };
     b.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') hold(c); }); b.addEventListener('pointerleave', leave); b.addEventListener('blur', leave);
     $('squares').append(b); return b;
   });
-  const pile = el('button', { type: 'button', hidden: true, tabIndex: -1, onclick: () => { if (canPlay()) { note = 'Drag it over a column, or just click the column.'; refresh(); } } }); pile.setAttribute('aria-hidden', 'true');
+  const pile = el('button', { type: 'button', hidden: true, tabIndex: -1, onclick: () => { if (!canPlay() || drag) return; if (!set.fourPick) note = 'Drag it over a column, or just click the column.'; else { note = ''; if (held >= 0) putDown(); else hold(g.turn === 1 ? 0 : 6, true); } refresh(); } });
   const glow = v => { const i = g && canPlay() ? nextOf(g.turn) : -1; if (views[i]) { views[i].glow = v; Table3D.redraw(); } };
   pile.addEventListener('pointerdown', grab); pile.addEventListener('pointerenter', () => { if (!drag) glow(0.8); }); pile.addEventListener('pointerleave', () => { if (!drag) glow(0); });
   $('squares').append(pile);
@@ -175,7 +176,7 @@ const Four = app => {
       over_(n, [[l, FOUR.under], [r, FOUR.under], [r, OVER + 0.5], [l, OVER + 0.5]].map(([a, y]) => Table3D.toScreen([a, y, 0.2])), 100);
       const full = [0, 1, 2, 3, 4, 5].filter(k => b[k * 7 + c]).length; n.setAttribute('aria-label', `Column ${c + 1}, ${full === 6 ? 'full' : full ? `${full} disc${full > 1 ? 's' : ''} in it` : 'empty'}`);
     });
-    const i = on ? nextOf(g.turn) : -1; pile.hidden = i < 0; if (i < 0) return;
+    const i = on ? nextOf(g.turn) : -1; pile.hidden = i < 0; if (i < 0) return; pile.tabIndex = set.fourPick ? 0 : -1; if (set.fourPick) { pile.removeAttribute('aria-hidden'); pile.setAttribute('aria-label', held >= 0 ? 'Put the disc back on your pile' : 'Pick up a disc'); } else pile.setAttribute('aria-hidden', 'true');
     const p = g.discs[i].p, r = FOUR.r + 0.06; over_(pile, Array.from({ length: 12 }, (_, k) => k * Math.PI / 6).map(a => Table3D.toScreen([p[0] + Math.cos(a) * r, p[1] + (Math.sin(a) > 0 ? -FOUR.h : FOUR.h), p[2] + Math.sin(a) * r])), 101);
   }
   function showHints() { // the place it would land in
@@ -210,7 +211,7 @@ const Four = app => {
     if (over) return busy ? '' : 'Game over.';
     if (busy) return note;
     if (isCpu(g.turn)) return `${nameOf(g.turn)} is thinking…`;
-    return note || (drag?.live ? 'Let go over a column.' : `${nameOf(g.turn)}, it’s your turn.`);
+    return note || (drag?.live ? 'Let go over a column.' : set.fourPick && held >= 0 ? 'Click the column you want it to go down.' : set.fourPick ? `${nameOf(g.turn)}, it’s your turn. Pick up a disc from your pile.` : `${nameOf(g.turn)}, it’s your turn.`);
   }
 
   $('fourUndo').onclick = async () => {
@@ -221,10 +222,11 @@ const Four = app => {
     await Promise.all(back.map((i, k) => wait(k * 170).then(async () => { const d = g?.discs[i]; if (here !== run || !d) return; const up = [views[i].p[0], OVER, 0]; await carry(i, up, views[i].q, 160 + (OVER - views[i].p[1]) * 60); if (here === run) await carry(i, d.p, d.o, 460); if (here === run) click(d.s, 0.25, d.p[0], made(d.s).sound); })));
     if (here !== run) return; heap(); busy = false; refresh(); computerTurn();
   };
+  function resign(side) { Online.did(g, idOf(side), ['resign']); run++; putDown(true); const r = { winner: -side, how: `${nameOf(side)} resigned.`, resigned: true }; record(r); save(); finish(r); }
   $('fourResign').onclick = async () => {
     if (!canPlay()) return; const side = g.turn;
     if (!await ask('Resign this game?', `${nameOf(-side)} wins.`, 'Resign') || !canPlay() || g.turn !== side) return;
-    run++; putDown(true); const r = { winner: -side, how: `${nameOf(side)} resigned.`, resigned: true }; record(r); save(); finish(r);
+    resign(side);
   };
   const again = () => { if (!g) app.openPlayers(); else if (over && !busy) start(g.ids, set.fourTurns ? -g.first : g.first); };
   $('fourAgain').onclick = again;
@@ -236,8 +238,10 @@ const Four = app => {
 
   // ---- starting ----
   async function start(ids, first = 1) {
+    if (Online.far(ids) && !await Online.agree('four', ids)) return; 
     const here = ++run, old = views, last = g; over = false; note = ''; held = hover = -1; busy = true;
     g = data.current = { ids: [...ids], first, turn: first, n: 0, discs: [], sheet: 1 + Math.floor(Math.random() * 1e6) };
+    Online.begun('four', g, { first: v => v === 1 || v === -1, turn: v => v === g.first });
     g.discs = Array.from({ length: EACH * 2 }, (_, i) => {
       const s = i < EACH ? 1 : -1, slot = i % EACH, was = last?.discs[i]; if (was && was.sq < 0 && was.slot === slot) return { ...was }; // still where it was
       return { s, sq: -1, slot, p: pileSpot(s, slot), o: lying(rand(0, 6.28)), seed: i + 1 };
@@ -268,8 +272,8 @@ const Four = app => {
   }
   function show() { active = true; run++; busy = false; drag = null; note = ''; showDiscs(); refresh(); computerTurn(); }
   function hide() { active = false; run++; drag = null; held = hover = -1; for (const b of [...buttons, pile]) b.hidden = true; Table3D.setHints([]); }
-  function forget(id) { // a player has been removed
-    data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+  function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
+    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) show(); else views = []; }
   }
 
@@ -292,7 +296,10 @@ const Four = app => {
   }
   const state = () => inPlay() ? `Carry on: ${nameOf(1)} and ${nameOf(-1)}, move ${g.n + 1}` : '2 players, people or computers';
 
-  return { name: '4 In Line', proper: true, noun: 'discs', parts: ['ones', 'twos'], places: ['First', 'Second'], get sides() { return [made(1).name, made(-1).name]; }, beside: true, rim: 'stand', rules: 'fourRules', corner: [FOUR.hx + FOUR.post, FOUR.top, 0],
+  // What comes down when somebody wins: see bits.js.
+  const bits = () => ['ones', 'twos'].map(p => [Bits.disc({ r: 0.55, d: 0.18, front: LOOKS[p][look[p]].hex, rings: [0.78], dish: 0.78 })]);
+
+  return { bits, name: '4 In Line', proper: true, noun: 'discs', parts: ['ones', 'twos'], places: ['First', 'Second'], get sides() { return [made(1).name, made(-1).name]; }, beside: true, rim: 'stand', rules: 'fourRules', corner: [FOUR.hx + FOUR.post, FOUR.top, 0],
     data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
 };

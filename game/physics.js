@@ -142,15 +142,14 @@ const Physics = (() => {
   }
 
   // `strays` maps a die's index to the start that sends it over the rim.
-  function attempt(n, strays = {}) {
-    const tray = TRAY;
+  function attempt(n, strays = {}, tray = TRAY) {
     const first = Object.values(strays)[0], side = first ? -first.s : Math.random() < 0.5 ? -1 : 1, aim = -side * (1 + Math.random() * 5);
-    const bodies = [];
+    const bodies = [], soft = tray.soft || 1; // thrown more gently where there's less room
     for (let i = 0; i < n; i++) {
       const col = i % 3, row = Math.floor(i / 3);
       bodies.push({
-        p: [side * 1.6 + (col - 1) * 1.45 + Math.random() * 0.2, 3.1 + row * 1.5 + Math.random() * 0.3, tray.z + tray.hz + 2.6 + row * 0.6 + Math.random() * 0.4],
-        q: Q.random(), v: [aim + (Math.random() - 0.5) * 3, 0.5 + Math.random() * 2, -14 - Math.random() * 5],
+        p: [tray.x + side * 1.6 * Math.min(1, tray.hx / 4.7) + (col - (Math.min(n, 3) - 1) / 2) * 1.45 + Math.random() * 0.2, 3.1 + row * 1.5 + Math.random() * 0.3, tray.z + tray.hz + 2.6 + row * 0.6 + Math.random() * 0.4],
+        q: Q.random(), v: [(aim + (Math.random() - 0.5) * 3) * soft, 0.5 + Math.random() * 2, (-14 - Math.random() * 5) * soft],
         w: [0, 0, 0].map(() => (Math.random() - 0.5) * 34), c: [], inside: false, quiet: 0,
       });
       if (strays[i]) { const s = strays[i]; Object.assign(bodies[i], { p: [...s.p], q: s.q, v: [...s.v], w: [...s.w], stray: true }); }
@@ -170,6 +169,7 @@ const Physics = (() => {
           return roam(b, i, cs);
         }
         if (!b.inside && wall(tray, b.p[0], b.p[2]).d < -0.9) b.inside = true;
+        if (!b.inside && b.c.some(c => c[1] < R)) b.lost = true; // it came down on the edge
         for (const c of b.c) {
           if (c[1] < R) cs.push({ a: i, b: -1, n: [0, 1, 0], pen: R - c[1], p: [c[0], c[1] - R, c[2]], kind: 'felt' });
           if (b.inside) {
@@ -242,7 +242,7 @@ const Physics = (() => {
       for (let v = 1; v <= 6; v++) { const y = Q.rot(b.q, FACE[v])[1]; if (y > best) { best = y; up = v; } }
       const rest = b.stray ? TABLE_Y + 0.5 : 0.5;
       if (calm <= 24 || best < 0.995 || Math.abs(b.p[1] - rest) > 0.03) return null;
-      if (b.stray ? !goodSpot(b.p) : wall(tray, b.p[0], b.p[2]).d > -0.45) return null;
+      if (b.stray ? !goodSpot(b.p) : CORNERS.some(k => { const r = Q.rot(b.q, k); return wall(tray, b.p[0] + r[0], b.p[2] + r[2]).d > 0.02 - R; })) return null; // no part of it may be in the edge
       const u = Q.rot(b.q, FACE[up]), ax = cross(u, [0, 1, 0]), l = Math.hypot(...ax);
       const flat = l > 1e-6 ? Q.mul(Q.axis(ax[0] / l, ax[1] / l, ax[2] / l, Math.asin(Math.min(1, l))), b.q) : b.q;
       ends.push({ up, p: [b.p[0], rest, b.p[2]], q: Q.norm(flat) });
@@ -254,8 +254,8 @@ const Physics = (() => {
 
   // Throws one die per entry in `values`. Returns frames at 120 per second, already
   // turned so that each die finishes with its value on top. `strayCount` dice are
-  // sent over the rim if a convincing way to do it turns up quickly enough.
-  function throwDice(values, strayCount = 0) {
+  // sent over the rim if a convincing way to do it turns up quickly enough. `tray` is where they're thrown, if it isn't Five Dice's.
+  function throwDice(values, strayCount = 0, tray = TRAY) {
     let sim = null;
     const n = values.length, t0 = performance.now(), strays = {};
     const spent = () => performance.now() - t0;
@@ -270,7 +270,7 @@ const Physics = (() => {
       if (Object.keys(strays).length === strayCount) for (let i = 0; i < 8 && !sim && spent() < 260; i++) sim = attempt(n, strays);
     }
     const out = sim ? Object.keys(strays).map(Number) : [];
-    for (let i = 0; i < 60 && !sim; i++) sim = attempt(n);
+    for (let i = 0; i < 60 && !sim; i++) sim = attempt(n, {}, tray);
     if (!sim) return null;
     const turns = values.map((v, i) => {
       const f = FACE[sim.ends[i].up];

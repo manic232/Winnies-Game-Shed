@@ -1,8 +1,9 @@
 * text=auto eol=lf
-*.vbs text eol=crlf
 *.url text eol=crlf
 sounds/*.txt text eol=crlf
 *.jpg binary
+*.exe binary
+*.ico binary
 
 # Left out of the download zip
 .gitignore export-ignore

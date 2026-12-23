@@ -18,15 +18,22 @@ const Topple = (() => {
   // Everything that happens once the first is pushed over, `way` being 1 for forwards or -1. `knock(power, x)` is called whenever one hits something.
   function run(list, way, knock) {
     const pairs = []; list.forEach((a, i) => list.forEach((b, j) => { if (i !== j && Math.hypot(a.x - b.x, a.z - b.z) < 2 * L + H) pairs.push([a, b]); }));
-    let still = 0, time = 0; const met = new Set(), shape = new Map();
-    function touching(a, b, out) { // the top edges of `a` that have got into `b`
-      const A = shape.get(a), B = shape.get(b);
-      for (const d of [-H / 2, H / 2]) for (let k = -2; k < 3; k++) {
-        const p = A.mid.map((v, i) => v + A.up[i] * L / 2 + A.out[i] * d + A.side[i] * k * W / 4), r = p.map((v, i) => v - B.mid[i]), x = dot(r, B.out), y = dot(r, B.up), z = dot(r, B.side), ex = H / 2 - Math.abs(x), ey = L / 2 - Math.abs(y), ez = W / 2 - Math.abs(z);
-        if (ex < 0 || ey < 0 || ez < 0) continue;
-        const deep = Math.min(ex, ez), n = (deep === ex ? B.out : B.side).map(v => v * Math.sign(deep === ex ? x : z)); // never by way of its top end: in a tight row they touch right at the top, and would hold each other up
-        const turns = S => { const q = p.map((v, i) => v - S.edge[i]), u = dot(q, S.up), o = dot(q, S.out); return dot(S.out, n) * u - dot(S.up, n) * o; }, ja = turns(A), jb = -turns(B), k2 = (ja * ja + jb * jb) / INERTIA; if (k2 > 1e-5) out.push({ a, b, ja, jb, k2, deep, sum: 0 });
+    let still = 0, time = 0, last = 0; // last: when one last hit another
+    const met = new Set(), shape = new Map();
+    // Where the edges of `a` have got into `b`: along its top and down its two long sides, on both faces.
+    const EDGES = []; for (const d of [-H / 2, H / 2]) { for (let k = -2; k < 3; k++) EDGES.push([k * W / 4, L / 2, d]); for (const s of [-W / 2, W / 2]) for (let k = 0; k < 6; k++) EDGES.push([s, L * (k / 6 - 0.42), d]); }
+    const apart = (r, A, B) => Math.abs(dot(r, B.out)) > H / 2 + H / 2 * Math.abs(dot(A.out, B.out)) + L / 2 * Math.abs(dot(A.up, B.out)) + W / 2 * Math.abs(dot(A.side, B.out)) || Math.abs(dot(r, B.side)) > W / 2 + H / 2 * Math.abs(dot(A.out, B.side)) + L / 2 * Math.abs(dot(A.up, B.side)) + W / 2 * Math.abs(dot(A.side, B.side)) || Math.abs(dot(r, B.up)) > L / 2 + H / 2 * Math.abs(dot(A.out, B.up)) + L / 2 * Math.abs(dot(A.up, B.up)) + W / 2 * Math.abs(dot(A.side, B.up));
+    function touching(a, b, out) {
+      const A = shape.get(a), B = shape.get(b), gap = [A.mid[0] - B.mid[0], A.mid[1] - B.mid[1], A.mid[2] - B.mid[2]]; if (apart(gap, A, B) || apart(gap, B, A)) return; const mine = [];
+      for (const [s, u, d] of EDGES) {
+        const r = [0, 1, 2].map(i => gap[i] + A.side[i] * s + A.up[i] * u + A.out[i] * d), x = dot(r, B.out), y = dot(r, B.up), z = dot(r, B.side), ex = H / 2 - Math.abs(x), ey = L / 2 - Math.abs(y), ez = W / 2 - Math.abs(z);
+        if (ex < 0 || ey < 0 || ez < 0) continue; const p = r.map((v, i) => v + B.mid[i]);
+        const push = (axis, way, deep) => { // how hard it is for them to get out of each other's way like this, as they can only tip
+          const n = axis.map(v => v * way), turns = S => { const q = p.map((v, i) => v - S.edge[i]), up = dot(q, S.up), o = dot(q, S.out); return dot(S.out, n) * up - dot(S.up, n) * o; }, ja = turns(A), jb = -turns(B); return { a, b, ja, jb, k2: (ja * ja + jb * jb) / INERTIA, deep, sum: 0 };
+        };
+        let c = ez < ex ? push(B.side, Math.sign(z), ez) : null; if (!c || c.k2 < 0.08) c = push(B.out, Math.sign(x) || 1, ex); if (c.k2 > 1e-5) mine.push(c); // never by way of its ends: in a tight row they touch right at the top, and would hold each other up
       }
+      if (mine.length > 5) mine.sort((c, d) => d.deep - c.deep).length = 5; out.push(...mine);
     }
     function step() {
       const first = list[0], finger = () => { if (time < 1.5 && first.lean * way < 0.45) first.spin = way * Math.max(PUSH, first.spin * way); }; finger(); // it stays on the first one until that's well on its way, however close together they are
@@ -34,16 +41,18 @@ const Topple = (() => {
         if (b.lean || b.spin) { const side = (b.lean || b.spin) < 0 ? -1 : 1, s = Math.abs(b.lean); b.spin += side * G * (L / 2 * Math.sin(s) - H / 2 * Math.cos(s)) / INERTIA * DT; b.spin *= 1 - 0.5 * DT; }
         shape.set(b, solid(b));
       }
-      const all = []; for (const [a, b] of pairs) if (a.spin || b.spin || a.lean || b.lean) touching(a, b, all);
-      for (const c of all) { const v = -(c.ja * c.a.spin + c.jb * c.b.spin), key = c.a.id * 1000 + c.b.id; if (v > 1.2 && !met.has(key)) { met.add(key); knock(Math.min(1, v / 26), c.b.x); } }
-      for (let i = 0; i < 8; i++) for (const c of all) { const want = Math.min(6, Math.max(0, c.deep - 0.004) * 60), was = c.sum; c.sum = Math.max(0, was + (want - c.ja * c.a.spin - c.jb * c.b.spin) / c.k2); const by = (c.sum - was) / INERTIA; c.a.spin += c.ja * by; c.b.spin += c.jb * by; }
+      const all = [], held = new Set(); for (const [a, b] of pairs) if (a.spin || b.spin || a.lean || b.lean) touching(a, b, all);
+      for (const c of all) { const v = -(c.ja * c.a.spin + c.jb * c.b.spin), key = c.a.id * 1000 + c.b.id; if (v > 1.2 && !met.has(key)) { met.add(key); last = time; knock(Math.min(1, v / 26), c.b.x); } }
+      for (const c of all) { held.add(c.a); held.add(c.b); }
+      for (let i = 0; i < 12; i++) for (const c of all) { const want = Math.min(6, Math.max(0, c.deep - 0.004) * 60), was = c.sum; c.sum = Math.max(0, was + (want - c.ja * c.a.spin - c.jb * c.b.spin) / c.k2); const by = (c.sum - was) / INERTIA; c.a.spin += c.ja * by; c.b.spin += c.jb * by; }
       finger(); let quick = 0;
       for (const b of list) {
+        if (held.has(b) && time > last + (Math.abs(b.spin) < 1.5 ? 0.15 : 0.6)) b.spin *= 0.9; // leaning on each other, they soon come to rest
         const was = b.lean; b.lean += b.spin * DT; if (was * b.lean < 0 || !was && Math.abs(b.spin) < 0.25) { b.lean = 0; b.spin = Math.abs(b.spin) < 0.6 ? 0 : b.spin * -0.2; } // rocked back onto its foot
         if (Math.abs(b.lean) > FLOOR) { b.lean = Math.sign(b.lean) * FLOOR; if (Math.abs(b.spin) > 3) knock(Math.min(1, Math.abs(b.spin) / 30) * 0.8, b.x, true); b.spin *= Math.abs(b.spin) > 3 ? -0.12 : 0; }
         quick = Math.max(quick, Math.abs(b.spin));
       }
-      time += DT; still = quick < 0.35 ? still + DT : 0; return still > 0.12 || time > 30;
+      time += DT; still = quick < 0.35 ? still + DT : 0; return still > 0.12 || time > last + 2.5 && quick < 4 || time > 30;
     }
     return { step, DT };
   }
@@ -121,10 +130,11 @@ const DominoEffect = app => {
   addEventListener('keydown', e => { if (on && e.key === 'Escape' && !document.querySelector('dialog[open]')) leave(); });
 
   function enter(then) {
-    on = true; back = then; root.dataset.effect = 'on'; $('gameTitle').textContent = 'The Domino effect'; if (Table3D.peeking) Table3D.peek(() => {}); loop++; hand = null; if (state !== 'build') { state = 'build'; for (const b of list) b.lean = b.spin = 0; }
+    on = true; back = then; root.dataset.effect = 'on'; $('gameTitle').textContent = 'The Domino effect'; wide = Table3D.wide; Table3D.setWide(false); loop++; hand = null; if (state !== 'build') { state = 'build'; for (const b of list) b.lean = b.spin = 0; }
     Table3D.setBones({ wide: 8.65, slots: [] }); spoke = ''; tell(); app.layout(); draw();
   }
-  function off() { if (!on) return; on = false; loop++; hand = null; table.style.cursor = ''; delete root.dataset.effect; } // whatever comes next puts its own things out
+  let wide = false; // whether the game was being seen from further back
+  function off() { if (!on) return; on = false; Table3D.setWide(wide); loop++; hand = null; table.style.cursor = ''; delete root.dataset.effect; } // whatever comes next puts its own things out
   function leave() { const then = back; off(); $('gameTitle').textContent = 'Dominoes'; then(); app.layout(); }
   return { enter, off, get on() { return on; }, get list() { return list; }, get state() { return state; } };
 };

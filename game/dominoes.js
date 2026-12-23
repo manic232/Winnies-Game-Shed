@@ -30,8 +30,8 @@ const Dominoes = app => {
   const LOWER = 0.65; // how far towards us things at the sides are with three or four players, to clear the slip of paper
   function inHand(p, i, n) { // the `i`th of this player's dominoes, of `n`: standing up facing them, or lying face up once the round's over
     const seat = seatOf(p), long = seat % 2 === 0, per = long ? 21 : 11, row = Math.floor(i / per), across = (i % per - (Math.min(n - row * per, per) - 1) / 2) * GAP, lying = !!s().end || over, t = s().hands[p][i];
-    const away = (lying ? long ? 4.25 : 8.02 : long ? seat ? 4.5 : 4.72 : 8.0) + row * 0.42, way = YAW[seat] + (seat === 0 && !lying && !open() ? Math.PI : 0), sx = Math.sin(YAW[seat]), cz = Math.cos(YAW[seat]);
-    return { p: [sx * away + cz * across, lying ? FLAT : TALL, cz * away - sx * across + (long ? 0 : LOWER)], q: lying ? yaw(YAW[seat] + jog(t, 4) * 0.03) : Q.mul(yaw(way + jog(t, 4) * 0.02), STAND) };
+    const away = (lying ? long ? 4.25 : 8.02 : long ? seat ? 4.5 : 4.72 : 8.0) + row * 0.42 + jog(t, 8) * (lying ? 0.05 : 0.075), slip = jog(t, 9) * 0.022, way = YAW[seat] + (seat === 0 && !lying && !open() ? Math.PI : 0), sx = Math.sin(YAW[seat]), cz = Math.cos(YAW[seat]);
+    return { p: [sx * away + cz * (across + slip), lying ? FLAT : TALL, cz * away - sx * (across + slip) + (long ? 0 : LOWER)], q: lying ? yaw(YAW[seat] + jog(t, 4) * 0.032) : Q.mul(yaw(way + jog(t, 4) * 0.075), STAND) }; // nobody stands them in a perfect line
   }
   const yardTop = () => -(Math.ceil(spares() / 3) - 1) / 2 * 1.40 - 0.05 + (g.ids.length > 2 ? LOWER : 0), inYard = t => { const i = g.slots[t] ?? 0; return { p: [5.35 + (i % 3) * 0.80 + jog(t, 5) * 0.05, FLAT, yardTop() + Math.floor(i / 3) * 1.40 + jog(t, 6) * 0.04], q: Q.mul(yaw(jog(t, 7) * 0.10), OVER) }; };
   function poses() { // where every domino should be, by its number
@@ -57,10 +57,16 @@ const Dominoes = app => {
 
   // ---- a round ----
   const snap = () => JSON.stringify({ s: s(), slots: g.slots, near: g.near });
-  function remember() { if (set.undoDomino) { (g.past ??= []).push(snap()); if (g.past.length > 40) g.past.shift(); } else delete g.past; }
-  async function newRound(winner) {
+  function remember() { if (set.undoDomino && !g.net) { (g.past ??= []).push(snap()); if (g.past.length > 40) g.past.shift(); } else delete g.past; }
+  // With a friend at another computer, whoever asked for the game deals every round, and sends how they've come out.
+  const host = () => g.ids.find(id => Online.isFriend(id) !== !!g.host), fair = x => x && Object.hasOwn(GAMES, x.game) && x.n === 2 && !x.pairs && typeof x.one === 'boolean' && x.hands.length === 2 && x.line.length === 0 && (x.turn === 0 || x.turn === 1) && x.lead === x.turn && !x.end && [...x.hands.flat(), ...x.yard].sort((a, b) => a - b).join() === TILES.map((_, i) => i).join();
+  function awaitDeal() {
+    if (!g?.net || g.host || over || !s().end) return; const mine = run, game = g, here = () => active && mine === run && g === game && !over && !!s().end;
+    return Online.turn(g, async () => { while (here() && (busy || document.querySelector('dialog[open]'))) await wait(60); return here(); }, { deal: x => fair(x) && x.game === s().game && x.to === s().to && x.round === s().round + 1 && x.scores.join() === s().scores.join() && newRound(0, x) });
+  }
+  async function newRound(winner, dealt) { // dealt: it's been done already
     const here = ++run; busy = true; sel = -1; note = said = ''; seen = false; delete g.past; delete s().end; const old = views.length ? views : null;
-    D.deal(s(), winner); g.slots = {}; s().yard.forEach((t, i) => { g.slots[t] = i; }); const who = people(); if (!who.includes(g.near)) g.near = who[0] ?? 0; if (!isCpu(s().turn)) g.near = s().turn;
+    if (!dealt) D.deal(s(), winner); else if (dealt !== true) g.s = dealt; if (dealt !== true) Online.did(g, g.net && host(), ['deal', JSON.parse(JSON.stringify(s()))]); g.slots = {}; s().yard.forEach((t, i) => { g.slots[t] = i; }); const who = people(); if (!who.includes(g.near)) g.near = who[0] ?? 0; if (!isCpu(s().turn)) g.near = s().turn;
     save(); const at = poses(), cx = middle(); views = old || TILES.map((_, t) => ({ ...at[t], side: 'bones', tile: t, seed: t % 23 + 1, glow: 0 })); frame(); Table3D.setPieces(views); refresh(); app.layout();
     if (!calm.matches) { // face down, stirred round with both hands, then everyone takes theirs
       const order = TILES.map((_, t) => t).sort((a, b) => jog(a, 8) - jog(b, 8)), RINGS = [[4, 0.92], [9, 2.25], [15, 3.58]], spin = order.map((t, i) => { let k = i, ring = 0; while (k >= RINGS[ring][0]) k -= RINGS[ring++][0]; return { t, r: RINGS[ring][1], a: k / RINGS[ring][0] * 2 * Math.PI, way: ring % 2 ? -1 : 1, quick: 1.5 - ring * 0.33 }; });
@@ -81,7 +87,7 @@ const Dominoes = app => {
   }
   const ends = r => r.over ? ` That would take ${sideName(sideOf(r.p))} past ${s().to}, so it doesn’t count.` : !rules().count ? '' : ` The ends add up to ${r.ends}${r.made ? `: ${many(r.made, 'point')}` : ''}.`;
   async function makeMove(m) {
-    const p = s().turn, human = !isCpu(p), dropped = !!drag?.live, count = picked; busy = true; const here = ++run; sel = -1; note = ''; picked = 0; if (human) remember();
+    const p = s().turn, human = !isCpu(p), dropped = !!drag?.live, count = picked; Online.did(g, g.ids[p], ['play', m.t, m.arm, m.f ? 1 : 0]); busy = true; const here = ++run; sel = -1; note = ''; picked = 0; if (human) remember();
     // Everything is settled and saved first, so closing the game partway through can't undo a move.
     const shown = s().line.length, r = D.play(s(), m); seen = seen && s().turn === p; if (r.won !== -1) record(r.won); save();
     said = `${nameOf(p)} ${count ? `picked up ${count} and ` : ''}${shown ? 'played' : 'started with'} the ${called(m.t)}.${ends(r)}`; refresh(); Table3D.setBones({ slots: [] });
@@ -93,12 +99,12 @@ const Dominoes = app => {
   function lastEnds() { const out = []; for (const arm of [0, 1, 2, 3]) { const i = s().line.findLast(m => m.arm === arm); if (i) out.push(i.t); else if (arm < 2 && s().line.length) out.push((s().spin ? s().line[spinAt(s().line)] : s().line[0]).t); } return [...new Set(out)]; }
   let picked = 0; // how many this player has picked up since their last turn
   async function pickUp(t) {
-    const p = s().turn, human = !isCpu(p); busy = true; const here = ++run; sel = -1; note = said = ''; if (human) remember(); t = D.draw(s(), t); delete g.slots[t]; picked++; save(); refresh();
+    const p = s().turn, human = !isCpu(p); busy = true; const here = ++run; sel = -1; note = said = ''; if (human) remember(); t = D.draw(s(), t); Online.did(g, g.ids[p], ['draw', t]); delete g.slots[t]; picked++; save(); refresh();
     const to = poses()[t], rest = settle(300, [t]); await Promise.all([carry(t, to, human ? 440 : 360, 1.1), rest]); if (here !== run) return false; click(0.25, to.p[0]); busy = false;
     if (human) { said = `You picked up the ${called(t)}.`; if (!alone() && !D.moves(s()).length && !D.canDraw(s())) said += ' Still nothing that fits.'; refresh(); } return true;
   }
   async function noGo() {
-    const p = s().turn, human = !isCpu(p); busy = true; const here = ++run; note = ''; if (human) remember(); const r = D.pass(s()); if (r.won !== -1) record(r.won); seen = false; save();
+    const p = s().turn, human = !isCpu(p); busy = true; const here = ++run; note = ''; if (human) remember(); Online.did(g, g.ids[p], ['pass']); const r = D.pass(s()); if (r.won !== -1) record(r.won); seen = false; save();
     said = `${nameOf(p)} ${picked ? `picked up ${picked}, but still can’t go` : 'can’t go'}, and knocks.`; picked = 0; refresh(); knock(seatOf(p) === 1 ? -5 : seatOf(p) === 3 ? 5 : 0); await wait(human ? 350 : 750); if (here !== run) return;
     if (r.done) return finish(r, -1); busy = false; onwards();
   }
@@ -114,7 +120,7 @@ const Dominoes = app => {
   }
   async function finish(r, p) {
     const here = run; const last = said; if (r.won !== -1) over = true; picked = 0; said = r.out === false && p >= 0 ? last : `${r.made ? `The ends add up to ${r.ends}: ${many(r.made, 'point')}. ` : ''}${howItWent(r.out ? p : -1)}` || last; busy = true; seen = true; g.left = s().hands.map(h => h.reduce((a, t) => a + D.PIPS[t], 0)); if (!over) save(); refresh();
-    await wait(450); if (here !== run) return; await settle(460); if (here !== run) return; click(0.35); await wait(r.won === -1 ? 0 : 900); if (here !== run) return; busy = false; refresh(); if (r.won === -1) return;
+    await wait(450); if (here !== run) return; await settle(460); if (here !== run) return; click(0.35); await wait(r.won === -1 ? 0 : 900); if (here !== run) return; busy = false; refresh(); if (r.won === -1) return awaitDeal();
     const won = r.won, best = won === -2 ? [] : s().pairs ? [won, won + 2] : [won]; $('overTitle').textContent = won === -2 ? 'It’s a draw' : `${sideName(won)} ${s().pairs ? 'win' : 'wins'}`; $('overNote').textContent = s().end ? `${howItWent(r.out ? p : -1)}${s().one && rules().count ? ' The most points wins.' : ''}` : `That makes ${s().scores[won]}.`;
     const order = sides().sort((a, b) => (b === won) - (a === won) || s().scores[b] - s().scores[a]), plain = s().one && !rules().count, spots = k => g.left.reduce((a, x, i) => a + (sideOf(i) === k ? x : 0), 0);
     $('overList').replaceChildren(...order.map(k => el('li', {}, counter(), el('span', { className: 'name', textContent: sideName(k) }), el('span', { className: 'flag plainFlag', textContent: plain ? `${many(spots(k), 'spot')} left` : many(s().scores[k], 'point') }))));
@@ -125,7 +131,8 @@ const Dominoes = app => {
   async function computerTurn() {
     const game = g, here = () => active && g === game && inRound() && isCpu(s().turn); let mine = run;
     const pause = async ms => { await wait(ms); while (mine === run && here() && (busy || document.querySelector('dialog[open]'))) await wait(80); return mine === run && here(); };
-    if (!here() || !await pause(picked ? 150 : 620)) return;
+    if (!here()) return; if (g.net) return Online.turn(g, () => pause(0), { play: (t, arm, f) => { const m = D.moves(s()).find(m => m.t === t && m.arm === arm && !!m.f === !!f); return !!m && makeMove(m); }, draw: t => D.canDraw(s()) && s().yard.includes(t) && pickUp(t).then(ok => { if (ok) computerTurn(); }), pass: () => !D.moves(s()).length && !D.canDraw(s()) && noGo() });
+    if (!await pause(picked ? 150 : 620)) return;
     const list = D.moves(s()); if (!list.length) { if (!D.canDraw(s(), list)) return noGo(); if (await pickUp()) computerTurn(); return; }
     const p = s().turn, thinking = D.ponder(D.view(s(), p), levelOf(player(g.ids[p])), 1200); if (!await pause(260)) return; const got = await thinking; if (await pause(0) && got) makeMove(got.move);
   }
@@ -244,13 +251,13 @@ const Dominoes = app => {
     }
     app.usePaper(); const done = !!g && over && !busy, me = canPlay(), list = me ? D.moves(s()) : [], pick = me && (alone() ? spareLeft() : D.canDraw(s(), list)), stuck = me && (alone() ? !!s().arms : !list.length), cover_ = active && inRound() && !busy && !isCpu(s().turn) && !open();
     $('domAgain').hidden = !!g && !done; $('domAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('dominoes', done);
-    $('domNext').hidden = !g || over || !s().end || busy; $('domShow').hidden = !cover_; if (cover_) $('domShow').textContent = `${nameOf(s().turn)}, show my dominoes`; $('domDraw').hidden = !pick; $('domKnock').hidden = !stuck || pick; $('domDraw').textContent = alone() ? 'Take a spare one' : 'Pick up a domino'; for (const b of ['domDraw', 'domKnock']) $(b).classList.toggle('quiet', alone());
+    $('domNext').hidden = !g || over || !s().end || busy || !!g.net && !g.host; $('domShow').hidden = !cover_; if (cover_) $('domShow').textContent = `${nameOf(s().turn)}, show my dominoes`; $('domDraw').hidden = !pick; $('domKnock').hidden = !stuck || pick; $('domDraw').textContent = alone() ? 'Take a spare one' : 'Pick up a domino'; for (const b of ['domDraw', 'domKnock']) $(b).classList.toggle('quiet', alone());
     $('domUndo').hidden = !g || over || !g.past?.length; $('domUndo').disabled = busy || !!g && !s().end && isCpu(s().turn); $('domEnd').hidden = !g || over; $('domEnd').disabled = busy;
-    $('domEffect').hidden = !Table3D.peeking || busy; $('status').textContent = message(list, pick); light(); if (!app.fits()) placeButtons();
+    $('domEffect').hidden = !Table3D.wide || busy; $('status').textContent = message(list, pick); light(); if (!app.fits()) placeButtons();
   }
   function message(list, pick) {
     if (!g) return 'Choose who’s playing to start a game.'; const p = s().turn, add = x => [said, x].filter(Boolean).join(' ');
-    if (over) return busy ? said : 'Game over.'; if (s().end) return said || howItWent(s().end.out);
+    if (over) return busy ? said : 'Game over.'; if (s().end) return (said || howItWent(s().end.out)) + (g.net && !g.host && !busy ? ` ${player(host()).name} deals the next round.` : '');
     if (busy) return said; if (isCpu(p)) return add(`${nameOf(p)} is thinking…`);
     if (!open()) return add(`${nameOf(p)}’s turn.`); if (note) return note;
     if (alone() && (drag?.live || sel >= 0)) return !s().line.length ? 'Put it in the middle of the table.' : bothWays(sel) && !drag?.live ? 'Put it at one of the ends, or click it again to turn it round.' : 'Put it at one of the ends.';
@@ -271,15 +278,16 @@ const Dominoes = app => {
   $('domAgain').onclick = again;
 
   // ---- starting ----
-  function start(ids) {
+  async function start(ids) {
+    if (Online.far(ids) && !await Online.agree('dominoes', ids)) return; 
     ids = [...ids].slice(0, 4); over = false; picked = 0; const game = kind(), pairs = paired(ids);
-    g = data.current = { ids, near: 0, slots: {}, sheet: 1 + Math.floor(Math.random() * 1e6), s: D.fresh(game, ids.length, pairs, !!set.dominoOne), ...(set.dominoOwn ? { own: 1 } : {}) }; data.lineup = [...ids]; newRound(-1);
+    g = data.current = { ids, near: 0, slots: {}, sheet: 1 + Math.floor(Math.random() * 1e6), s: D.fresh(game, ids.length, pairs, !!set.dominoOne), ...(set.dominoOwn ? { own: 1 } : {}) }; if (g.ids.some(Online.isFriend)) { D.deal(s(), -1); Online.begun('dominoes', g, { s: x => fair(x) && x.round === 1 && x.scores.join() === '0,0' }); } data.lineup = [...ids]; newRound(-1, !!g.net);
   }
-  function show() { active = true; run++; busy = false; drag = null; note = ''; hover = -1; seen = false; put(); refresh(); if (inRound()) onwards(); }
+  function show() { active = true; run++; busy = false; drag = null; note = ''; hover = -1; seen = false; put(); refresh(); if (inRound()) onwards(); else awaitDeal(); }
   const effect = DominoEffect(app); $('domEffect').onclick = () => { if (!active || busy) return; hide(); effect.enter(show); };
   function hide() { effect.off(); active = false; run++; drag = null; sel = -1; picked = 0; for (const b of [...tiles, ...holes, ...cards]) b.hidden = true; }
-  function forget(id) { // a player has been removed
-    data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+  function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
+    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else views = []; }
   }
 
@@ -299,7 +307,10 @@ const Dominoes = app => {
   }
   const state = () => inPlay() ? `Carry on: ${GAMES[s().game].name}, ${g.ids.length === 2 ? `${nameOf(0)} and ${nameOf(1)}` : many(g.ids.length, 'player')}, round ${s().round}` : '2 to 4 players, 6 games';
 
-  return { name: 'Dominoes', proper: true, seats: 4, noun: 'dominoes', parts: ['bones', 'spots'], rim: 'bones', rules: 'dominoRules', get corner() { return !g ? [2.9, FLAT, -4.7] : g.ids.length > 2 && spares() < 10 ? [8.2, 1, -s().hands.reduce((a, h, p) => seatOf(p) === 3 ? Math.min(11, h.length) : a, 0) * GAP / 2 + LOWER] : spares() ? [7.35, FLAT, yardTop() - 0.7] : [5.9, FLAT, -3.6]; }, choices, about: ask_,
+  // What comes down when somebody wins: see bits.js.
+  const bits = () => { const c = LOOKS.bones[look.bones].hex, ink = LOOKS.spots[look.spots].hex; return Array.from({ length: 14 }, () => { const [a, b] = TILES[Math.floor(Math.random() * TILES.length)]; return [Bits.block({ w: 0.72, h: 1.44, d: 0.24, colour: c, front: (x, w, h) => { Bits.spots(x, a, w / 2, h * 0.25, 0.19, 0.066, ink); Bits.spots(x, b, w / 2, h * 0.75, 0.19, 0.066, ink); x.fillRect(w * 0.12, h / 2 - 0.018, w * 0.76, 0.036); }, back: null })]; }); };
+
+  return { bits, name: 'Dominoes', proper: true, seats: 4, noun: 'dominoes', parts: ['bones', 'spots'], rim: 'bones', rules: 'dominoRules', get corner() { return !g ? [2.9, FLAT, -4.7] : g.ids.length > 2 && spares() < 10 ? [8.2, 1, -s().hands.reduce((a, h, p) => seatOf(p) === 3 ? Math.min(11, h.length) : a, 0) * GAP / 2 + LOWER] : spares() ? [7.35, FLAT, yardTop() - 0.7] : [5.9, FLAT, -3.6]; }, choices, about: ask_,
     data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get own() { return inPlay() ? alone() : !!set.dominoOwn; }, get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
 };

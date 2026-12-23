@@ -37,10 +37,10 @@ Pacific/Auckland -39 175|Pacific/Fiji -18 178|Pacific/Guam 13 145`;
   // 0 in daylight, 1 once it's dark, and in between while the sun goes down: a bit over an hour in Britain.
   const DAY = 4, DARK = -5;
   const darkness = (when, at) => { const t = Math.min(1, Math.max(0, (DAY - height(when, at)) / (DAY - DARK))); return t * t * (3 - 2 * t); };
-  const evening = (now = new Date()) => darkness(+now, place(now));
+  const evening = (now = api.now()) => darkness(+now, place(now));
 
   // When it gets dark today, looking from midday to midnight and a little past: { from, to }, or 'day' or 'night' if it doesn't change.
-  function tonight(now = new Date()) {
+  function tonight(now = api.now()) {
     const at = place(now), noon = +new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
     let from = null;
     for (let m = 0; m <= 15 * 60; m++) {
@@ -50,5 +50,9 @@ Pacific/Auckland -39 175|Pacific/Fiji -18 178|Pacific/Guam 13 145`;
     }
     return from ? { from, to: null } : 'day';
   }
-  return { evening, tonight, height, place };
+  // A few days of the year are different in the shed: see shed.js.
+  function special(now = api.now()) { const m = now.getMonth() + 1, d = now.getDate(); return m === 12 ? 'christmas' : m === 11 && d === 5 ? 'bonfire' : m === 10 && d === 31 ? 'halloween' : m === 4 && d === 23 ? 'george' : m === 2 && d === 14 ? 'valentine' : ''; }
+  // Everything that depends on the date or the time asks now(), and light() says how dark to make it for the Evening lighting setting.
+  const api = { now: () => new Date(), light: how => how === 'auto' ? evening() : how === 'on' ? 1 : 0, evening, tonight, height, place, special };
+  return api;
 })();

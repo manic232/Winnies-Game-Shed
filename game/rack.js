@@ -89,5 +89,5 @@ const Rack = (() => {
     for (let j = 0; j < sides; j++) for (let i = 0; i < k - 1; i++) { const a = j * k + i; m.idx.push(a, a + k, a + 1, a + 1, a + k, a + k + 1); }
     return m;
   }
-  return { grid, stand, bar, chip };
+  return { grid, stand, bar, chip, block };
 })();

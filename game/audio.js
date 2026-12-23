@@ -79,7 +79,10 @@ const Sound = (() => {
   }
 
   // A steel ball of the Newton's cradle, some way off.
-  function clack(v) { if (ctx && v > 0.05) { const t = ctx.currentTime; tone(t, out, 3150, 0.030 * v, 0.06); tone(t, out, 5200, 0.018 * v, 0.04); burst(t, out, { freq: 4200, q: 2, gain: 0.03 * v, decay: 0.012 }); } }
+  function clack(v) { // steel balls: a click, and a short ring that dies away as the swing does
+    if (v < 0.006 || !start()) return; const t = ctx.currentTime, k = v ** 1.25, // the gentler the knock, the quieter, down to nothing
+      j = 0.985 + Math.random() * 0.03; tone(t, out, 3150 * j, 0.16 * k, 0.10); tone(t, out, 5230 * j, 0.10 * k, 0.07); tone(t, out, 7900 * j, 0.04 * k, 0.04); burst(t, out, { freq: 4200, q: 1.6, gain: 0.30 * k, decay: 0.014 });
+  }
 
   // Graphite on paper: a soft hiss, broken up by the grain of the paper. `speed` is how
   // fast the tip moves (0..1); a slow tip is nearly silent.
@@ -131,7 +134,13 @@ const Sound = (() => {
   const fivedive = () => chime([523, 659, 784, 1047, 1319, 1568]);
   const win = () => chime([392, 523, 659, 784, 659, 784, 1047], 0.13);
 
+  // A dart going into the board, or into the wall beside it; a card sliding or being put down; and chalk on slate.
+  function dart(wall, x = 0) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = 0.92 + Math.random() * 0.16; pan.pan.value = x; pan.connect(out); burst(t, pan, { type: 'lowpass', freq: (wall ? 1500 : 820) * j, gain: 0.85, decay: 0.06 }); tone(t, pan, (wall ? 205 : 128) * j, 0.55, 0.10); burst(t, pan, { freq: 2600 * j, q: 1.2, gain: wall ? 0.30 : 0.16, decay: 0.018 }); }
+  function swish(x = 0) { if (!start()) return; const pan = ctx.createStereoPanner(); pan.pan.value = x; pan.connect(out); burst(ctx.currentTime, pan, { freq: 1500, q: 0.7, gain: 0.06, decay: 0.13 }); }
+  function card(power = 0.5, x = 0) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = 0.85 + Math.random() * 0.35; pan.pan.value = Math.max(-0.7, Math.min(0.7, x)); pan.connect(out); burst(t, pan, { freq: 2900 * j, q: 0.8, gain: 0.26 * power, decay: 0.035 }); burst(t + 0.012, pan, { type: 'lowpass', freq: 900 * j, gain: 0.42 * power, decay: 0.040 }); }
+  function chalk(fast) { if (!start()) return; const t = ctx.currentTime, j = 0.9 + Math.random() * 0.2; burst(t, out, { freq: 2300 * j, q: 1.1, gain: 0.035 + 0.05 * fast, decay: 0.05 }); if (Math.random() < 0.3) burst(t, out, { freq: 900, q: 2, gain: 0.09, decay: 0.012 }); }
+
   function setSurfaces(rim, table) { surface.wood = rim; surface.table = table; }
 
-  return { hold, setVolume, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win };
+  return { dart, swish, card, chalk, hold, setVolume, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win };
 })();
