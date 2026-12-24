@@ -11,7 +11,7 @@ Games.add('klondike', {
     { id: 'setKlonShow', key: 'klonShow', then: 'refresh' },
     { id: 'setKlonStuck', key: 'klonStuck', then: 'refresh' },
     { id: 'setKlonDouble', key: 'klonDouble' },
-    { id: 'setUndoKlon', key: 'undoKlon', then: 'refresh', lock: ['undoKlonRow', 'undoKlonNote'] },
+    { id: 'setUndoKlon', key: 'undoKlon', then: 'refresh' },
   ],
   toolbar: `
     <button type="button" id="klonAgain" class="go" hidden>Play again</button>
@@ -23,7 +23,7 @@ Games.add('klondike', {
   <label class="setting"><input type="checkbox" id="setKlonShow"><span><b>Show where a card can go</b>Lights up the places for the card you’ve picked up.</span></label>
   <label class="setting"><input type="checkbox" id="setKlonStuck"><span><b>Tell me when I’m stuck</b>Says so when nothing you can do from here will win the game. Some games are too complicated to be certain about, and it keeps quiet about those.</span></label>
   <label class="setting choice"><span><b>Double-click to move a card</b>Sends the card you double-click straight to where it fits, with any cards on it. If it fits in two columns, it goes to the nearest.</span><select id="setKlonDouble"><option value="off">Off</option><option value="column">To a column</option><option value="home">To a home pile</option><option value="either">Home if it can, or a column</option></select></label>
-  <label class="setting" id="undoKlonRow"><input type="checkbox" id="setUndoKlon"><span><b>Allow undo</b>Lets you take moves back, one at a time, right to the start. <em id="undoKlonNote"></em></span></label>
+  <label class="setting"><input type="checkbox" id="setUndoKlon"><span><b>Allow undo</b>Lets you take moves back, one at a time, right to the start.</span></label>
   <p class="note">Turning one card or three at a time is under <b>New game</b>.</p>
   `,
   rules: `

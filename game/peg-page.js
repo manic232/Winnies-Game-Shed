@@ -8,7 +8,7 @@ Games.add('peg', {
   defaults: { pegMoves: false, undoPeg: false, pegBoard: 'classic', pegMiddle: false },
   options: [
     { id: 'setPegMoves', key: 'pegMoves', then: 'refresh' },
-    { id: 'setUndoPeg', key: 'undoPeg', lock: ['undoPegRow', 'undoPegNote'] },
+    { id: 'setUndoPeg', key: 'undoPeg', then: 'undo' },
   ],
   css: `
 [data-box=peg] { --side: #7b2f4f; }
@@ -21,7 +21,7 @@ Games.add('peg', {
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setPegMoves"><span><b>Show possible jumps</b>Lights up the pegs that can jump, and where the one you’ve picked up can go.</span></label>
-  <label class="setting" id="undoPegRow"><input type="checkbox" id="setUndoPeg"><span><b>Allow undo</b>Lets you take back your jumps, one at a time, right to the start. <em id="undoPegNote"></em></span></label>
+  <label class="setting"><input type="checkbox" id="setUndoPeg"><span><b>Allow undo</b>Lets you take back your jumps, one at a time, right to the start.</span></label>
   `,
   rules: `
 <dialog id="pegRules" aria-labelledby="pegRulesTitle">

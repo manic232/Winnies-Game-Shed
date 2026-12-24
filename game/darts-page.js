@@ -7,7 +7,7 @@ Games.add('darts', {
   parts: ['dartbarrels', 'dartframe'], styles: { dartbarrels: 'Dart barrels', dartframe: 'Blackboard frame' },
   defaults: { dartFrom: 501, dartLegs: 1, dartIn: false, dartOut: true, dartHand: 'natural', dartWays: false, dartFlights: {} },
   options: [
-    { id: 'setDartHand', key: 'dartHand', lock: ['dartHandRow', 'dartHandNote'] },
+    { id: 'setDartHand', key: 'dartHand' },
     { id: 'setDartWays', key: 'dartWays', then: 'refresh' },
   ],
   toolbar: `
@@ -15,7 +15,7 @@ Games.add('darts', {
     <button type="button" id="dartEnd" class="dim" hidden>End game</button>
   `,
   settings: `
-  <label class="setting choice" id="dartHandRow"><span><b>Your hand</b>How much the dart moves about while you aim, and how much it matters when your flick isn’t quite straight. <em id="dartHandNote"></em></span><select id="setDartHand"><option value="steady">Steady</option><option value="natural">Natural</option><option value="shaky">Shaky</option></select></label>
+  <label class="setting choice"><span><b>Your hand</b>How much the dart moves about while you aim, and how much it matters when your flick isn’t quite straight.</span><select id="setDartHand"><option value="steady">Steady</option><option value="natural">Natural</option><option value="shaky">Shaky</option></select></label>
   <label class="setting"><input type="checkbox" id="setDartWays"><span><b>Show ways to finish</b>When you can win the leg this turn, says one way to do it. You’re left to work it out otherwise.</span></label>
   <p class="note">The score you start from, the number of legs and whether you need doubles are under <b>New game</b>.</p>
   `,
@@ -33,7 +33,7 @@ Games.add('darts', {
       <li>The thin outer ring counts <b>double</b>. <b>C</b> is double 11, which is 22.</li>
       <li><b>D</b>, the green ring round the middle, scores 25.</li>
       <li><b>E</b>, the red middle, is the <b>bull</b>. It scores 50 and counts as a double.</li>
-      <li>Darts outside the double ring, on the wall or on the floor score nothing.</li>
+      <li>Darts outside the double ring, on the wall or on the floor score nothing. Once in a while a dart hits one of the wires and bounces out, just as it can on a real board.</li>
     </ul>
   </div>
 

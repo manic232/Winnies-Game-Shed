@@ -14,7 +14,7 @@ const Snakes = app => {
   const target = () => R.land(g.at[g.turn], g.roll, g.finish), sound = part => LOOKS[part][look[part]].sound;
 
   // ---- everyone's counter ---- It's the piece nearest to their own colour, unless they've picked another. No two are the same.
-  const PIECES = LOOKS.serpents, NEAR = { red: 'red', blue: 'blue', orange: 'yellow', teal: 'green', purple: 'mahogany', pink: 'white', ivory: 'ivory', black: 'black' }, wish = id => PIECES[set.snakeMen[id]] ? set.snakeMen[id] : NEAR[player(id).colour] || 'red';
+  const PIECES = LOOKS.ladders, NEAR = { red: 'red', blue: 'blue', orange: 'yellow', teal: 'green', purple: 'mahogany', pink: 'white', ivory: 'ivory', black: 'black' }, wish = id => PIECES[set.snakeMen[id]] ? set.snakeMen[id] : NEAR[player(id).colour] || 'red';
   function held(ids) { const out = [], taken = []; for (const first of [true, false]) ids.forEach((id, t) => { if (!!set.snakeMen[id] !== first) return; const k = wish(id); taken.push(out[t] = !taken.includes(k) ? k : Object.keys(PIECES).find(x => !taken.includes(x) && !ids.some(i => wish(i) === x))); }); return out; }
   function swap(ids, t, k) { const now = held(ids), o = now.indexOf(k), to = { ...set.snakeMen, [ids[t]]: k }; if (o >= 0 && o !== t) to[ids[o]] = now[t]; set.snakeMen = to; save(); if (active) { lay(); refresh(); } } // if someone else has that one, they get yours
   function pencils(ids, prefix, then) { // a row to pick from for each player
@@ -25,12 +25,14 @@ const Snakes = app => {
 
   // ---- where things go ----
   const key = () => g ? g.sheet : 0, big = () => g && g.ids.length > 4 ? 0.82 : 1;
-  function build() { if (built?.key === key()) return; const layout = g ? g.layout : []; built = { key: key(), items: layout.map(B.pieceFor), stand: B.standing(B.MAN.r * big()), ends: new Map(layout.map((x, i) => [x.from, i])) }; }
-  const spot = t => { const n = g.at[t]; return n ? built.stand(n)[g.slot[t]] : B.waiting(t); }, freeSlot = (t, n) => { const taken = g.at.map((m, i) => i !== t && m === n ? g.slot[i] : -1); let s = 0; while (taken.includes(s)) s++; return s; };
+  let first_ = null; // until there's a game to play, it's set out ready for one, with a couple of counters beside it
+  const layout_ = () => g ? g.layout : first_ ??= R.make(), counters = () => { if (g) return held(g.ids); const l = held((data.lineup || []).filter(id => player(id).name !== '?').slice(0, 6)); for (const k of ['red', 'blue']) if (l.length < 2 && !l.includes(k)) l.push(k); return l; };
+  function build() { if (built?.key === key()) return; const layout = layout_(); built = { key: key(), items: layout.map(B.pieceFor), stand: B.standing(B.MAN.r * big()), ends: new Map(layout.map((x, i) => [x.from, i])) }; }
+  const spot = t => { const n = g ? g.at[t] : 0; return n ? built.stand(n)[g.slot[t]] : B.waiting(t); }, freeSlot = (t, n) => { const taken = g.at.map((m, i) => i !== t && m === n ? g.slot[i] : -1); let s = 0; while (taken.includes(s)) s++; return s; };
   const tints = () => { const c = diceTint('snakes'); return [c.hex, c.pip, c.clear]; }, dyeDice = () => { if (!active || !die) return; die.tints = tints(); Table3D.setGammon({ dice: [die] }); Table3D.redraw(); }, HOME = () => ({ p: [B.tray.x + 0.5, B.inner.floor + B.DIE / 2, B.tray.z + 0.6], q: B.turnUp(5, 0.3) });
-  let high = 0; const drawn = () => [...B.board(g ? g.layout : [], high), ...views], show_ = () => { Table3D.setPieces(drawn()); Table3D.setGammon({ dice: die ? [die] : [], lit: [], cube: null }); };
+  let high = 0; const drawn = () => [...B.board(layout_(), high), ...views], show_ = () => { Table3D.setPieces(drawn()); Table3D.setGammon({ dice: die ? [die] : [], lit: [], cube: null }); };
   function lay() { // puts everything straight where it belongs
-    build(); const men = g ? held(g.ids) : []; views = men.map((k, t) => B.counterAt(spot(t), k, t * 5 + 2, big())); die = g ? { ...(g.rest || HOME()), size: B.DIE, tints: tints(), glow: 0 } : null; show_();
+    build(); const men = counters(); views = men.map((k, t) => B.counterAt(spot(t), k, t * 5 + 2, big())); die = { ...(g?.rest || HOME()), size: B.DIE, tints: tints(), glow: 0 }; show_();
   }
   function carry(v, p, ms, lift = 0.45) { const a = v.p, job = v.job = {}; return Table3D.animate(calm.matches ? 1 : ms, t => { if (v.job !== job) return; const e = smooth(t), y = Math.max(a[1], p[1]) + lift; v.p = [a[0] + (p[0] - a[0]) * e, t < 0.5 ? a[1] + (y - a[1]) * Math.sin(t * Math.PI) : p[1] + (y - p[1]) * Math.sin(t * Math.PI), a[2] + (p[2] - a[2]) * e]; }); }
   const made = t => PIECES[held(g.ids)[t]].sound, click = (t, power, x, on = sound('snakeboard')) => Sound.piece(made(t), on, power, x);
@@ -139,8 +141,8 @@ const Snakes = app => {
   // ---- starting ----
   async function start(ids) { // the old board's cleared, and a new one's put on the table
     if (Online.far(ids) && !await Online.agree('snakes', ids)) return; 
-    const here = ++run; ids = [...ids].slice(0, 6); over = false; moving = null; busy = true; note = said = ''; const n = ids.length, none = () => ids.map(() => 0); g = data.current = { ids, layout: R.make(), at: none(), slot: none(), turn: 0, phase: 'roll', roll: 0, rest: null, finish: rule(), sixes: set.snakeSix ? 1 : 0, throws: none(), climbs: none(), slides: none(), sheet: 1 + Math.floor(Math.random() * 1e6) }; Online.begun('snakes', g, { layout: laid, finish: v => ['exact', 'bounce', 'any'].includes(v), sixes: v => v === 0 || v === 1 }); data.lineup = [...ids]; save(); lay(); refresh(); app.layout();
-    if (!calm.matches) {
+    const here = ++run; ids = [...ids].slice(0, 6); over = false; moving = null; busy = true; note = said = ''; const n = ids.length, none = () => ids.map(() => 0), kept = g ? null : first_; first_ = null; g = data.current = { ids, layout: kept || R.make(), at: none(), slot: none(), turn: 0, phase: 'roll', roll: 0, rest: null, finish: rule(), sixes: set.snakeSix ? 1 : 0, throws: none(), climbs: none(), slides: none(), sheet: 1 + Math.floor(Math.random() * 1e6) }; Online.begun('snakes', g, { layout: laid, finish: v => ['exact', 'bounce', 'any'].includes(v), sixes: v => v === 0 || v === 1 }); data.lineup = [...ids]; save(); lay(); refresh(); app.layout();
+    if (!calm.matches && g.layout !== kept) {
       high = 1; show_(); await Table3D.animate(520, t => { if (here !== run) return; high = 1 - smooth(t); show_(); }); if (here !== run) return; Sound.piece(sound('snakeframe'), LOOKS.table[look.table].sound, 0.55, 0);
     }
     busy = false; refresh(); computerTurn();

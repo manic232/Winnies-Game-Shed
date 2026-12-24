@@ -10,7 +10,7 @@ Games.add('dots', {
     { id: 'setDotColours', key: 'dotColours', then: 'refresh' },
     { id: 'setDotPencil', key: 'dotPencil' },
     { id: 'setDotHint', key: 'dotHint', then: 'refresh' },
-    { id: 'setUndoDots', key: 'undoDots', lock: ['undoDotRow', 'undoDotNote'] },
+    { id: 'setUndoDots', key: 'undoDots', then: 'undo' },
   ],
   toolbar: `
     <button type="button" id="dotAgain" class="go" hidden>Play again</button>
@@ -21,7 +21,7 @@ Games.add('dots', {
   <label class="setting"><input type="checkbox" id="setDotColours"><span><b>Coloured pencils</b>Everyone draws in their own colour, which you can pick under New game or Table style. When off, you all share an ordinary pencil and tell the boxes apart by their letters.</span></label>
   <label class="setting"><input type="checkbox" id="setDotPencil"><span><b>Show the pencil</b>You see the pencil draw every line and letter. When off, they just appear.</span></label>
   <label class="setting"><input type="checkbox" id="setDotHint"><span><b>Point out boxes you can finish</b>Marks the ones that only need one more line.</span></label>
-  <label class="setting" id="undoDotRow"><input type="checkbox" id="setUndoDots"><span><b>Allow undo</b>Lets you take back your last line, and anything the computer drew after it. <em id="undoDotNote"></em></span></label>
+  <label class="setting"><input type="checkbox" id="setUndoDots"><span><b>Allow undo</b>Lets you take back your last line, and anything the computer drew after it.</span></label>
   `,
   rules: `
 <dialog id="dotRules" aria-labelledby="dotRulesTitle">

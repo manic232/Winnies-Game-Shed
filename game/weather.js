@@ -6,32 +6,37 @@ const Weather = (() => {
   let canvas, x, tell, glass = null, evening = 0, kind = '', level = 0, want = 0, hard = 1, wind = 0, timer = null, going = false, then = 0;
   let beads = [], runs = [], fresh = 0; // drops on the glass, and the ones running down it
   const FLAKES = 700, DROPS = 620, FLAT = 430, EYE = 5400, NEAR = 3.2, FAR = 170, WALL = 21; let flakes = []; // the most at once; then how to turn places outside into places in village.js's picture: the height of the horizon, and how much the ground drops below it a metre away, from the nearest to the furthest that anything falls, and where the garden wall is
-  const LENS = 900, deep = u => NEAR * Math.pow(FAR / NEAR, u), ground = d => Math.min(780, FLAT + EYE / Math.max(d, WALL * 0.72)); // deep: how far away the one that's `u` of the way back is, in metres; ground: where it lands
+  let foot = 780; const LENS = 900, deep = u => NEAR * Math.pow(FAR / NEAR, u), ground = d => d < WALL * 0.72 ? foot : Math.min(780, FLAT + EYE / d); // deep: how far away the one that's `u` of the way back is, in metres; ground: where it lands, which for anything this side of the garden wall is below the bottom of the glass
   const flake = (() => { const c = document.createElement('canvas'), x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); c.width = c.height = 64; g.addColorStop(0, '#ffffffff'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c; })(); // a soft white dot, stamped out at every size
 
-  function init(c, changed) { canvas = c; x = c.getContext('2d'); tell = changed; if (Math.random() < 0.16) start(any(1, 6)); else timer = setTimeout(start, any(6, 35) * MINUTE); }
+  function init(c, changed) { canvas = c; x = c.getContext('2d'); tell = changed; Life.init(wake); if (Math.random() < 0.16) start(any(1, 6)); else timer = setTimeout(start, any(6, 35) * MINUTE); }
   function start(minutes = any(2, 9)) {
     clearTimeout(timer); timer = setTimeout(stop, minutes * MINUTE);
     const snow = Village.season() === 'winter' ? 'snow' : 'rain'; if (snow !== kind) beads = [], runs = [], flakes = [];
-    kind = snow; hard = any(0.3, 1); wind = any(-0.22, 0.22); want = 1; tell(kind === 'snow' ? -1 : 1); wake(); dispatchEvent(new Event('weatherchange'));
+    kind = snow; hard = any(0.3, 1); wind = any(-0.30, 0.04); want = 1; tell(kind === 'snow' ? -1 : 1); wake(); dispatchEvent(new Event('weatherchange'));
   }
   function stop(minutes = any(12, 45)) { clearTimeout(timer); timer = setTimeout(start, minutes * MINUTE); want = 0; tell(0); wake(); dispatchEvent(new Event('weatherchange')); }
 
   // `panes` are two outlines, [x, y] in page pixels: the glass, and the frame we're seeing it through.
-  function place(panes, holes = [], outlook) { // holes: where something's in front of the glass, and outlook: where the village is behind it
-    if (!panes) { glass = null; canvas.hidden = true; return; }
-    const [xs, ys] = [0, 1].map(i => panes[0].map(p => p[i])), l = Math.floor(Math.min(...xs)), t = Math.floor(Math.min(...ys)), w = Math.ceil(Math.max(...xs)) - l, h = Math.ceil(Math.max(...ys)) - t, k = devicePixelRatio;
-    glass = { w, h, outlook: outlook && { ...outlook, x: outlook.x - l, y: outlook.y - t }, ...Object.fromEntries(Object.entries({ panes, holes }).map(([k, list]) => [k, list.map(p => p.map(([a, b]) => [a - l, b - t]))])) }; canvas.hidden = false;
-    if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
-    Object.assign(canvas.style, { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px' }); wake();
+  function place(panes, holes = [], outlook, sight) { // holes: where something's in front of the glass, outlook: where the village is behind it, and sight: the part of the page that's in the picture
+    if (!panes) { hide(); return; }
+    const [xs, ys] = [0, 1].map(i => panes[0].map(p => p[i])), l = Math.floor(Math.min(...xs)), t = Math.floor(Math.min(...ys)), w = Math.ceil(Math.max(...xs)) - l, h = Math.ceil(Math.max(...ys)) - t, k = devicePixelRatio * Shed.zoom, was = glass || last;
+    const L = Math.max(l, Math.floor(sight[0])), T = Math.max(t, Math.floor(sight[1])), W = Math.min(l + w, Math.ceil(sight[2])) - L, H = Math.min(t + h, Math.ceil(sight[3])) - T; if (W < 2 || H < 2) { hide(); return; } // only as much of it as we can see
+    if (was && was.h !== h) for (const d of [...beads, ...runs]) { const a = w / was.w, b = h / was.h; d.x *= a; d.y *= b; d.r *= b; if (d.from !== undefined) d.from *= b; } // the drops stay where they are on the glass
+    glass = { w, h, at: [L - l, T - t], outlook: outlook && { ...outlook, x: outlook.x - l, y: outlook.y - t }, ...Object.fromEntries(Object.entries({ panes, holes }).map(([k, list]) => [k, list.map(p => p.map(([a, b]) => [a - l, b - t]))])) }; canvas.hidden = false; foot = outlook ? Math.max(780, (h - glass.outlook.y) / outlook.k + 12) : 780; // from the table we look down through it, and see more of the garden
+    if (canvas.width !== Math.round(W * k) || canvas.height !== Math.round(H * k)) { canvas.width = Math.round(W * k); canvas.height = Math.round(H * k); }
+    Object.assign(canvas.style, { left: L + 'px', top: T + 'px', width: W + 'px', height: H + 'px' }); if (going) draw(performance.now() / 1000, 0); wake(); // it moves with the window as we walk about
   }
+  let last = null; function hide() { last = glass || last; glass = null; canvas.hidden = true; }
   const seen = () => glass && !document.hidden && canvas.offsetWidth > 0;
   function wake() { if (going || !seen()) return; going = true; then = performance.now(); requestAnimationFrame(step); }
+  let quick = false; // smoke and leaves drift along, and don't need drawing as often as rain does
   function step(now) {
+    if (!quick && now - then < 30 && seen()) { requestAnimationFrame(step); return; }
     const dt = Math.min(0.1, (now - then) / 1000); then = now; if (!seen()) { going = false; return; }
     level += Math.max(-dt / 9, Math.min(dt / 9, want - level)); // it comes on, and eases off, over several seconds
     if (calm.matches) level = want; if (kind === 'snow') white(calm.matches ? 0 : dt); else if (!calm.matches) wet(dt);
-    const show = lit(); draw(now / 1000, dt); going = !calm.matches && (show || level > 0 || beads.length > 0 || flakes.some(f => f.on)); if (going) requestAnimationFrame(step);
+    const show = lit(); draw(now / 1000, dt); quick = show || level > 0 || beads.length > 0 || flakes.some(f => f.on); going = !calm.matches && (Life.moving && !!glass.outlook || show || level > 0 || beads.length > 0 || flakes.some(f => f.on)); if (going) requestAnimationFrame(step);
   }
 
   // Drops land on the glass and sit there, until one gets too heavy and runs down, taking others with it.
@@ -50,7 +55,7 @@ const Weather = (() => {
   function white(dt) {
     const o = glass.outlook, many = Math.round(FLAKES * level * (0.45 + 0.55 * hard)); if (!o) return; const top = -o.y / o.k; while (flakes.length < FLAKES) flakes.push({ on: false, d: deep(Math.pow((flakes.length * 0.618) % 1, 0.8)) });
     flakes.forEach((f, i) => {
-      const s = LENS / f.d; if (f.on) { f.y += 0.95 * f.quick * s * dt; f.x += wind * 1.6 * s * dt; f.phase += dt * 1.3; if (f.y > ground(f.d) || !dt && i >= many) f.on = false; }
+      const s = LENS / f.d; if (f.on && f.y < top - 60) f.y = any(top, Math.max(top, ground(f.d))); if (f.on) { f.y += 0.95 * f.quick * s * dt; f.x += wind * 1.6 * s * dt; f.phase += dt * 1.3; if (f.y > ground(f.d) || !dt && i >= many) f.on = false; }
       if (!f.on && i < many) { const from = f.been && dt ? top - 8 : any(top, ground(f.d)); Object.assign(f, { on: true, been: true, quick: any(0.75, 1.3), size: any(0.030, 0.041), x: any(-40, glass.w / o.k + 40) - o.x / o.k, y: f.been || !dt ? from : from - (ground(f.d) - top), phase: any(0, 6.283) }); }
     });
   }
@@ -58,11 +63,12 @@ const Weather = (() => {
   const lit = () => !calm.matches && glass.outlook && evening > 0.6 && Daylight.special() === 'bonfire'; // when there are fireworks
   const part = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }; // the same for each drop every time
   function draw(t, dt) {
-    const { w, h, panes, holes } = glass, k = devicePixelRatio, size = h / 330, dim = 1 - 0.45 * evening;
-    x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w, h); const show = lit(); if (!show && !level && !beads.length && !flakes.some(f => f.on)) return; x.save();
+    const { w, h, panes, holes } = glass, k = devicePixelRatio * Shed.zoom, size = h / 330, dim = 1 - 0.45 * evening;
+    x.setTransform(k, 0, 0, k, -glass.at[0] * k, -glass.at[1] * k); x.clearRect(0, 0, w, h); const show = lit(), alive = Life.moving && !!glass.outlook; if (!show && !alive && !level && !beads.length && !flakes.some(f => f.on)) return; x.save();
     for (const p of panes) { x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.clip(); }
     for (const p of holes) { x.beginPath(); x.rect(-9, -9, w + 18, h + 18); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.clip('evenodd'); }
     if (show) Festive.fireworks(x, w, h, glass.outlook, Village.front(), dt);
+    if (alive) Life.draw(x, glass.outlook, evening, t, dt, kind === 'rain' && level > 0.15, calm.matches);
     const o = glass.outlook, X = v => o.x + v * o.k, Y = v => o.y + v * o.k, night = evening > 0.5, top = o ? -o.y / o.k : 0;
     if (o && level > 0) { // it hangs like a mist in front of the hills, and thins out towards us
       const g = x.createLinearGradient(0, Y(top), 0, Y(690)), c = night ? (kind === 'snow' ? '120, 134, 160' : '58, 68, 88') : kind === 'snow' ? '232, 237, 243' : '186, 196, 206', a = level * (0.35 + 0.65 * hard) * (kind === 'snow' ? 0.62 : 0.60) * (night ? 0.45 : 1); for (const [t, k] of [[0, 0.45], [0.52, 1], [0.66, 0.70], [1, 0.10]]) g.addColorStop(t, `rgba(${c}, ${a * k})`); x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -70,7 +76,7 @@ const Weather = (() => {
     if (kind === 'rain' && o) {
       x.lineCap = 'round'; const many = DROPS * level * (0.35 + 0.65 * hard), wide = w / o.k + 160, left = -o.x / o.k - 80;
       for (let b = 0; b < 6; b++) { // from the hills forward, each lot of drops nearer than the last
-        const at_ = 1 - (b + 0.5) / 6, near_ = 1 - at_, d0 = deep(at_), a = (0.20 + 0.16 * near_) * (night ? 0.75 * dim : 1.25); x.strokeStyle = night ? `rgba(176, 190, 214, ${a})` : `rgba(230, 238, 246, ${a})`; x.lineWidth = Math.max(0.55, Math.min(1.7, 9 / d0)) * Math.max(1, size); x.beginPath();
+        const at_ = 1 - (b + 0.5) / 6, near_ = 1 - at_, d0 = deep(at_), a = (0.20 + 0.16 * near_) * (night ? 0.75 * dim : 1.25); x.strokeStyle = night ? `rgba(176, 190, 214, ${a})` : `rgba(230, 238, 246, ${a})`; x.lineWidth = Math.max(0.55, Math.min(1.7, 9 / d0)) * Math.max(1, 2.2 * o.k); x.beginPath();
         for (let i = b; i < many; i += 6) {
           const d = deep(Math.min(1, at_ + (part(i, 1) - 0.5) / 6)), s = LENS / d, land = ground(d), long = Math.min(70, 0.42 * s * (0.7 + 0.6 * part(i, 2))), trip = land - top + long, run = part(i, 3) + t * 7.5 * s * (0.9 + 0.2 * part(i, 4)) / trip, y = top - long + (run % 1) * trip, across = left + part(i + Math.floor(run) * 7, 5) * wide + wind * (y - top); x.moveTo(X(across), Y(y)); x.lineTo(X(across + wind * long), Y(Math.min(land, y + long)));
         }

@@ -30,9 +30,11 @@ const Four = app => {
   const made = side => LOOKS[PART[side]][look[PART[side]]], click = (side, power, x, on = LOOKS.grid[look.grid].sound) => Sound.piece(made(side).sound, on, power, x);
   const onTable = (side, power, x) => click(side, power, x, LOOKS.table[look.table].sound);
 
-  function heap() { g?.discs.forEach((d, i) => { if (views[i]) views[i].over = d.sq >= 0 || d.slot % HIGH > 0; }); }
+  const waiting_ = i => { const s = i < EACH ? 1 : -1, slot = i % EACH; return { s, sq: -1, slot, p: pileSpot(s, slot), o: lying(rand(0, 6.28)), seed: i + 1 }; };
+  let laid = null; // until there's a game to play, it's set out ready for one
+  function heap() { (g ? g.discs : laid)?.forEach((d, i) => { if (views[i]) views[i].over = d.sq >= 0 || d.slot % HIGH > 0; }); }
   function showDiscs() { // puts everything straight where it belongs
-    views = g ? g.discs.map(d => ({ p: [...d.p], q: d.o, side: PART[d.s], seed: d.seed, glow: 0 })) : []; held = -1; heap(); Table3D.setSlide(0); Table3D.setPieces(views);
+    views = (g ? g.discs : laid ??= Array.from({ length: EACH * 2 }, (_, i) => waiting_(i))).map(d => ({ p: [...d.p], q: d.o, side: PART[d.s], seed: d.seed, glow: 0 })); held = -1; heap(); Table3D.setSlide(0); Table3D.setPieces(views);
   }
   const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   // Moves disc `i` somewhere, going up before it goes along, or along before it goes down. A later job for the same disc takes over.
@@ -239,12 +241,12 @@ const Four = app => {
   // ---- starting ----
   async function start(ids, first = 1) {
     if (Online.far(ids) && !await Online.agree('four', ids)) return; 
-    const here = ++run, old = views, last = g; over = false; note = ''; held = hover = -1; busy = true;
+    const here = ++run, old = views, last = g || laid && { discs: laid }; laid = null; over = false; note = ''; held = hover = -1; busy = true;
     g = data.current = { ids: [...ids], first, turn: first, n: 0, discs: [], sheet: 1 + Math.floor(Math.random() * 1e6) };
     Online.begun('four', g, { first: v => v === 1 || v === -1, turn: v => v === g.first });
     g.discs = Array.from({ length: EACH * 2 }, (_, i) => {
       const s = i < EACH ? 1 : -1, slot = i % EACH, was = last?.discs[i]; if (was && was.sq < 0 && was.slot === slot) return { ...was }; // still where it was
-      return { s, sq: -1, slot, p: pileSpot(s, slot), o: lying(rand(0, 6.28)), seed: i + 1 };
+      return waiting_(i);
     });
     data.lineup = [...ids]; save(); showDiscs(); refresh(); app.layout();
     if (!calm.matches) {

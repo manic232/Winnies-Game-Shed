@@ -8,6 +8,10 @@ const DartsRules = (() => {
       const r = Math.hypot(x, y); if (r > DOUBLE[1]) return { n: 0, m: 1 }; if (r <= BULL) return { n: 25, m: 2 }; if (r <= RING) return { n: 25, m: 1 };
       const n = ORDER[Math.round(Math.atan2(x, y) / (Math.PI / 10) + 20) % 20]; return { n, m: r >= DOUBLE[0] ? 2 : r >= TREBLE[0] && r <= TREBLE[1] ? 3 : 1 };
     }
+    // How far it is to the nearest wire. A dart that lands right on one doesn't always go in: about one in twenty-five of them bounce out, or one in two hundred or so of all the darts thrown. That's worked out from where
+    // it was going, and not by chance, so that it's the same on both computers when a friend's playing online.
+    function wire([x, y]) { const r = Math.hypot(x, y); if (r > DOUBLE[1] + 0.02) return 9; const a = Math.atan2(x, y) / (Math.PI / 10) + 0.5, d = Math.min(...[BULL, RING, ...TREBLE, ...DOUBLE].map(w => Math.abs(r - w))); return r > RING ? Math.min(d, Math.abs(a - Math.round(a)) * Math.PI / 10 * r) : d; }
+    const bounces = (p, to) => wire(p) < 0.0034 && Math.floor(Math.abs(to[0]) * 1e8) % 25 === 0;
     function spot(n, m) { // the middle of a number's bed
       if (n === 25) return m === 2 ? [0, 0] : [0, 0.048]; const a = ORDER.indexOf(n) * Math.PI / 10, r = m === 3 ? 0.435 : m === 2 ? 0.70 : 0.57; return [Math.sin(a) * r, Math.cos(a) * r];
     }
@@ -34,7 +38,7 @@ const DartsRules = (() => {
       const t = table(spread, out); if (!open) { let i = 0, b = -1; t.odds.forEach((l, k) => { const v = l.reduce((a, [s, d, p]) => a + (d ? p * (20 + s) : 0), 0); if (v > b) { b = v; i = k; } }); return AIMS[i]; }
       if (left > REACH) return AIMS[t.most]; const s = Math.min(REACH, from); return AIMS[t.best(s, left, darts, t.V[s], new Map())[1]];
     }
-    return { ORDER, EDGE, RING, BULL, hit, spot, think };
+    return { ORDER, EDGE, RING, BULL, hit, spot, wire, bounces, think };
   }
   const E = Thinking(engine), { hit, spot } = E, value = h => h.n * h.m;
 
@@ -55,5 +59,5 @@ const DartsRules = (() => {
     for (let n = 1; n <= darts; n++) { let best = null, low = 1e9; (function go(to, k, cost, list) { if (cost >= low) return; if (k === 1) { for (const h of all) if (value(h) === to && (h.m === 2 || !out)) { const c = cost + worth(h, true); if (c < low) { low = c; best = [...list, h]; } } return; } for (const h of all) if (value(h) < to && (k !== 2 || to - value(h) <= (out ? 50 : 60))) go(to - value(h), k - 1, cost + worth(h, false) + (list.length && value(list.at(-1)) < value(h) ? 0.5 : 0), [...list, h]); })(left, n, 0, []); if (best) return best; }
     return null;
   }
-  return { ORDER: E.ORDER, EDGE: E.EDGE, hit, spot, value, take, SPREAD, around, bell, named, short, way, think: E.think, ponder: E.ponder };
+  return { ORDER: E.ORDER, EDGE: E.EDGE, hit, spot, wire: E.wire, bounces: E.bounces, value, take, SPREAD, around, bell, named, short, way, think: E.think, ponder: E.ponder };
 })();

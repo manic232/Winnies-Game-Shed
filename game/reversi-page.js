@@ -5,13 +5,13 @@ Games.add('reversi', {
   table: [2, 'mat', 'edge'],
   facts: ['2', '7+', '20'], lid: '<i>Reversi</i>', cover: c => Table3D.discPortrait(c),
   parts: ['mat', 'edge', 'darkside', 'lightside', 'table', 'tablewood'], styles: { mat: 'Board', edge: 'Board frame', darkside: 'Dark side of the discs', lightside: 'Light side of the discs' },
-  defaults: { showSquares: false, discSpot: false, countDiscs: false, swapDiscs: true, undoDisc: false },
+  defaults: { showSquares: false, discSpot: false, countDiscs: true, swapDiscs: true, undoDisc: false },
   options: [
     { id: 'setSquares', key: 'showSquares', then: 'refresh' },
     { id: 'setDiscSpot', key: 'discSpot', then: 'refresh' },
     { id: 'setCount', key: 'countDiscs', then: 'refresh' },
     { id: 'setSwapDiscs', key: 'swapDiscs' },
-    { id: 'setUndoDisc', key: 'undoDisc', lock: ['undoDiscRow', 'undoDiscNote'] },
+    { id: 'setUndoDisc', key: 'undoDisc', then: 'undo' },
   ],
   css: `
 [data-box=reversi] { --side: #1c5a3f; }
@@ -28,7 +28,7 @@ Games.add('reversi', {
   <label class="setting"><input type="checkbox" id="setDiscSpot"><span><b>Show if a square is allowed</b>Puts a ring in the square you’re pointing at, if a disc can go there.</span></label>
   <label class="setting"><input type="checkbox" id="setCount"><span><b>Show the number of discs</b>Keeps count on the slip of paper as you play. When off, it’s filled in at the end of the game.</span></label>
   <label class="setting"><input type="checkbox" id="setSwapDiscs"><span><b>Swap sides each game</b>Play again gives each player the other colour, so you take turns going first.</span></label>
-  <label class="setting" id="undoDiscRow"><input type="checkbox" id="setUndoDisc"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it. <em id="undoDiscNote"></em></span></label>
+  <label class="setting"><input type="checkbox" id="setUndoDisc"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it.</span></label>
   `,
   rules: `
 <dialog id="reversiRules" aria-labelledby="reversiRulesTitle">

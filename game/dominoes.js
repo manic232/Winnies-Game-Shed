@@ -19,7 +19,7 @@ const Dominoes = app => {
   const called = t => { const [a, b] = TILES[t], W = ['blank', 'one', 'two', 'three', 'four', 'five', 'six']; return a === b ? `double ${W[a]}` : `${W[b]}-${W[a]}`; }, many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 
   // Placing them yourself: any of yours can be picked up, every end is offered whether it fits or not, and nothing on the table says what can go or that nothing can.
-  const alone = () => !!g?.own, spareLeft = () => !!rules().draw && !!s().arms && s().yard.length > rules().leave;
+  const byHand = () => { if (inPlay()) { if (set.dominoOwn) g.own = 1; else delete g.own; putBack(); save(); } refresh(); }, alone = () => !!g?.own, spareLeft = () => !!rules().draw && !!s().arms && s().yard.length > rules().leave;
 
   // ---- where things go ----
   const seats = () => ({ 2: [0, 2], 3: [0, 1, 3], 4: [0, 1, 2, 3] })[g.ids.length], seatOf = p => seats()[(p - g.near + g.ids.length) % g.ids.length]; // 0 nearest us, 1 on the left, 2 across the table and 3 on the right, so it goes round to the left
@@ -262,7 +262,7 @@ const Dominoes = app => {
     if (!open()) return add(`${nameOf(p)}’s turn.`); if (note) return note;
     if (alone() && (drag?.live || sel >= 0)) return !s().line.length ? 'Put it in the middle of the table.' : bothWays(sel) && !drag?.live ? 'Put it at one of the ends, or click it again to turn it round.' : 'Put it at one of the ends.';
     if (drag?.live) return 'Let go over one of the lit places.'; if (sel >= 0) return bothWays(sel) ? 'Click where it should go, or click it again to turn it round.' : 'Now click where it should go.';
-    if (!alone() || !s().line.length) if (!list.length) return add(pick ? `${nameOf(p)}, you can’t go. Pick one up.` : `${nameOf(p)}, you can’t go.`); if (pick && !alone()) return add(`${nameOf(p)}, play a matador or pick one up.`);
+    if (!alone() || !s().line.length || set.dominoStuck) if (!list.length) return add(pick ? `${nameOf(p)}, you can’t go. Pick one up.` : `${nameOf(p)}, you can’t go.`); if (pick && !alone()) return add(`${nameOf(p)}, play a matador or pick one up.`);
     return add(`${nameOf(p)}, ${s().line.length ? 'your turn.' : s().first >= 0 ? `start with the ${called(s().first)}.` : 'you go first. Pick any domino.'}`);
   }
 
@@ -312,5 +312,5 @@ const Dominoes = app => {
 
   return { bits, name: 'Dominoes', proper: true, seats: 4, noun: 'dominoes', parts: ['bones', 'spots'], rim: 'bones', rules: 'dominoRules', get corner() { return !g ? [2.9, FLAT, -4.7] : g.ids.length > 2 && spares() < 10 ? [8.2, 1, -s().hands.reduce((a, h, p) => seatOf(p) === 3 ? Math.min(11, h.length) : a, 0) * GAP / 2 + LOWER] : spares() ? [7.35, FLAT, yardTop() - 0.7] : [5.9, FLAT, -3.6]; }, choices, about: ask_,
     data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
-    get own() { return inPlay() ? alone() : !!set.dominoOwn; }, get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
+    get own() { return inPlay() ? alone() : !!set.dominoOwn; }, get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose, byHand };
 };

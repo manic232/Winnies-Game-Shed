@@ -32,7 +32,8 @@ const Gammon = app => {
   function waiting() { const out = []; if (!['move'].includes(g.phase)) return out; if (g.roll[0] === g.roll[1]) return g.live.slice(0, Math.ceil(g.left.length / 2)); const left = [...g.left]; g.live.forEach((d, i) => { const k = left.indexOf(g.roll[i]); if (k >= 0) { left.splice(k, 1); out.push(d); } }); return out; }
   const diePose = i => { const d = g.live?.[i]; return d && waiting().includes(d) && g.rest[d[0]]?.[d[1]] || idle(g.phase === 'open' ? i : g.turn, i); };
 
-  function lay() { // puts everything straight where it belongs
+  function lay() { // puts everything straight where it belongs. Until there's a game to play, it's set out ready for one
+    if (!g) { g = { near: 0, turn: 0, phase: 'open', men: fresh(), live: [], rest: [null, null] }; lay(); g = null; return; }
     views = g ? g.men.map(m => ({ p: place(m), q: facing(m), side: PART[m.s], seed: m.seed, glow: 0, over: above(m) })) : []; sel = -1;
     dice = g ? [0, 1].map(i => ({ ...diePose(i), size: SIZE, tints: tints(), glow: 0 })) : []; cubeView = g && g.doubles ? cubeAt() : null;
     Table3D.setPieces(views); Table3D.setGammon({ dice, lit: [], cube: cubeView });
@@ -270,7 +271,7 @@ const Gammon = app => {
   }
   async function start(ids) {
     if (Online.far(ids) && !await Online.agree('gammon', ids)) return; 
-    ids = [...ids].slice(0, 2); const to = +set.gamTo || 1; over = false; g = data.current = { ids, near: levelOf(player(ids[0])) && !levelOf(player(ids[1])) ? 1 : 0, to, doubles: to > 1 && !!set.gamCube, score: [0, 0], big: [0, 0], round: 1, crawford: 0, sheet: 1 + Math.floor(Math.random() * 1e6), men: [], cube: { n: 1, owner: -1 }, rest: [null, null] }; Online.begun('gammon', g, { to: v => Number.isInteger(v) && v > 0 && v < 30, doubles: v => typeof v === 'boolean' }); data.lineup = [...ids]; return setUp(true);
+    ids = [...ids].slice(0, 2); const to = +set.gamTo || 1, laid = !g && views.length; over = false; g = data.current = { ids, near: levelOf(player(ids[0])) && !levelOf(player(ids[1])) ? 1 : 0, to, doubles: to > 1 && !!set.gamCube, score: [0, 0], big: [0, 0], round: 1, crawford: 0, sheet: 1 + Math.floor(Math.random() * 1e6), men: [], cube: { n: 1, owner: -1 }, rest: [null, null] }; Online.begun('gammon', g, { to: v => Number.isInteger(v) && v > 0 && v < 30, doubles: v => typeof v === 'boolean' }); data.lineup = [...ids]; return setUp(!laid);
   }
   function show() { active = true; run++; busy = false; drag = null; note = said = ''; hover = -1; lay(); refresh(); computerTurn(); }
   function hide() { active = false; run++; drag = null; sel = hover = -1; overDice(false); for (const b of buttons) b.hidden = true; Table3D.setGammon({ dice: [], lit: [], cube: null }); }

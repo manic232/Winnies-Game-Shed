@@ -10,7 +10,7 @@ Games.add('chess', {
     { id: 'setChessMoves', key: 'chessMoves', then: 'refresh' },
     { id: 'setLetters', key: 'chessLetters', then: 'refresh' },
     { id: 'setSwapChess', key: 'swapChess' },
-    { id: 'setUndoChess', key: 'undoChess', lock: ['undoChessRow', 'undoChessNote'] },
+    { id: 'setUndoChess', key: 'undoChess', then: 'undo' },
   ],
   css: `
 [data-box=chess] { --side: #8a5c1c; }
@@ -26,7 +26,7 @@ Games.add('chess', {
   <label class="setting"><input type="checkbox" id="setChessMoves"><span><b>Show possible moves</b>Lights up the pieces you can move, where the one you’ve picked up can go, and what it can take.</span></label>
   <label class="setting"><input type="checkbox" id="setLetters"><span><b>Letters and numbers</b>Shows a to h and 1 to 8 round the edge of the board, as chess books and puzzles use.</span></label>
   <label class="setting"><input type="checkbox" id="setSwapChess"><span><b>Swap sides each game</b>Play again gives each player the other pieces, so you take turns going first.</span></label>
-  <label class="setting" id="undoChessRow"><input type="checkbox" id="setUndoChess"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it. <em id="undoChessNote"></em></span></label>
+  <label class="setting"><input type="checkbox" id="setUndoChess"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it.</span></label>
   `,
   rules: `
 <dialog id="chessRules" aria-labelledby="chessRulesTitle">

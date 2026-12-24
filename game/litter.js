@@ -2,7 +2,7 @@
 // of twig. It's painted flat, as if from above, and shed.js lays it on the boards. It falls differently each time the
 // game starts. Everything is measured in units, as in shed.js.
 const Litter = (() => {
-  const WIDE = 14, DEEP = 7, SCALE = 110, TAU = Math.PI * 2; // how much floor the picture covers, and dots to a unit
+  const WIDE = 14, DEEP = 11, SCALE = 110, TAU = Math.PI * 2; // how much floor the picture covers, and dots to a unit
   let seed = 1; const rand = (a = 0, b = 1) => { seed = Math.imul(seed, 48271) % 2147483647; return a + (b - a) * Math.abs(seed) / 2147483647; };
   const first = 1 + Math.floor(Math.random() * 1e6), pick = a => a[Math.floor(rand(0, a.length))];
   const LEAVES = [['#8c4f24', '#552d13'], ['#a36a30', '#6a3f1b'], ['#8d3a20', '#552011'], ['#a8843a', '#6d5022'], ['#6d4c2e', '#432d18']];
@@ -55,6 +55,7 @@ const Litter = (() => {
     const [few, more] = { autumn: [6, 11], winter: [3, 7] }[Village.season()] || [2, 5]; // more when they're falling
     for (let i = Math.floor(rand(few, more)); i > 0; i--) { const u = rand(...(i % 3 ? [0.50, 0.73] : [0.28, 0.86])), v = rand(0.08, i % 3 ? 0.95 : 1.05); leaf(x, floor(u, v), rand(0.50, 0.72), rand(0, TAU)); }
     twig(x, floor(rand(0.58, 0.70), rand(0.4, 0.8)), rand(0.35, 0.6), rand(0, 3)); twig(x, floor(rand(0.35, 0.50), rand(0.7, 1)), rand(0.25, 0.5), rand(0, 3));
+    x.clearRect(0, 0, WIDE, 0.03); x.clearRect(0, DEEP - 0.03, WIDE, 0.03); x.clearRect(0, 0, 0.03, DEEP); x.clearRect(WIDE - 0.03, 0, 0.03, DEEP); // nothing touches the edge, or it would be smeared across the rest of the floor
     return c;
   }
   return { paint, WIDE, DEEP };

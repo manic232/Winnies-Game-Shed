@@ -5,11 +5,12 @@ Games.add('letters', {
   table: [0, 'letfield', 'letframe'], scene: () => LettersBoard,
   facts: ['2–4', '10+', '60'],
   parts: ['lettiles', 'letracks', 'letfield', 'letframe', 'letbag', 'table', 'tablewood'], styles: { lettiles: 'Letters', letracks: 'Racks', letfield: 'Board', letframe: 'Board frame', letbag: 'Letter bag' },
-  defaults: { letCheck: false, letFree: false, letScore: false, letHide: true },
+  defaults: { letCheck: false, letFree: false, letScore: false, letStuck: false, letHide: true },
   options: [
     { id: 'setLetCheck', key: 'letCheck', then: 'refreshIfOut', lock: ['letCheckRow', 'letCheckNote'] },
     { id: 'setLetFree', key: 'letFree', then: 'refreshIfOut', lock: ['letFreeRow', 'letFreeNote'] },
     { id: 'setLetScore', key: 'letScore', then: 'refreshIfOut' },
+    { id: 'setLetStuck', key: 'letStuck', then: 'refreshIfOut' },
     { id: 'setLetHide', key: 'letHide', then: 'showIfOut' },
   ],
   css: `
@@ -34,6 +35,7 @@ Games.add('letters', {
   <label class="setting" id="letCheckRow"><input type="checkbox" id="setLetCheck"><span><b>Only allow real words</b>Every word’s looked up before it goes down, so there’s nothing to challenge. When off, you can play anything you like, and hope nobody challenges it. <em id="letCheckNote"></em></span></label>
   <label class="setting" id="letFreeRow"><input type="checkbox" id="setLetFree"><span><b>No penalty for a wrong challenge</b>When off, challenging a real word costs you your turn. <em id="letFreeNote"></em></span></label>
   <label class="setting"><input type="checkbox" id="setLetScore"><span><b>Show the score before you play</b>Tells you what the letters you’ve put down would score.</span></label>
+  <label class="setting"><input type="checkbox" id="setLetStuck"><span><b>Tell me when I can’t go</b>Says so when there’s no word you could make. When off, that’s for you to work out.</span></label>
   <label class="setting"><input type="checkbox" id="setLetHide"><span><b>Hide letters between turns</b>When more than one person is playing, yours stay turned away until you ask to see them.</span></label>
   `,
   rules: `

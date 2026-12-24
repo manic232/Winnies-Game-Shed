@@ -1,6 +1,6 @@
 # Winnie's Game Shed
 
-**v1.0 RC2**
+**v1.0**
 
 A collection of tabletop games. There are twelve:
 
@@ -37,11 +37,11 @@ You can also open `game/index.html` in any up-to-date browser, but the scores ar
 
 Players, scores and settings are kept in the `saves` folder beside the `.exe`, so you can move the whole folder, or copy it to a USB stick or another PC with Edge.
 
-The size and place of the window are kept there too, so it opens where you left it.
+The size and place of the window are kept there too, if you turn on **Remember the window's size and position**.
 
 While you play, Edge works in a temporary folder (`%TEMP%\Winnies-Game-Shed-playing`). Closing the window copies the save back and deletes that folder. If the PC goes off mid-game, the next start picks up where you were. Don't play on two PCs at once from the same synced folder: the last one to close replaces the other's save.
 
-The first screen is the inside of the shed, looking towards one corner, with the games in their boxes on a shelf. (In a narrow window you see one wall, straight on, so the boxes stay big enough to read.) Point at a box and it comes forward a little; click it to play. The card under it says how the game's going and has its **Settings**. There's a dartboard on the wall, a card table and two stools under the window, with a mug of coffee on the go, a waste paper basket, a lamp hanging over it, a small electric heater that's on in autumn and winter, and a rug on the floor. The calendar beside the window shows today's date, with a different game for each month. Posters from old tournaments and notes about the games are pinned to the walls, and the clock above the window tells the right time. The last game you played is set out on the table, just as you left it: click the game or the table to walk over and carry on. You play right there, with the rest of the shed still round you. A spider lives in the cobweb in the corner, and goes for a wander every minute or two. (It stays at home if Windows is set to show fewer animations, and **Arachnophobia mode** gets rid of it.) Nothing is put back in quite the same place, so each time you start the games are in a different order and a little crooked on the shelf, there are different posters and notes on the walls, and the darts, the mug, the stools, the basket and the leaves on the floor have moved. The window looks out over a village that changes with the seasons: blossom in spring, flowers in summer, turning leaves in autumn and snow in winter. Every so often it rains, or snows in winter, and clears up again. After dark the cottages light up (see **Evening lighting**). The boxes are all the same size, and go onto more shelves as games are added. **Leave table** brings you back.
+The first screen is the inside of the shed, looking towards one corner, with the games in their boxes on a shelf. (It's laid out the same whatever the size of the window, and the whole of it is made bigger or smaller to fit. The window won't stay smaller than about 1280 × 720, so there's always enough room to read it.) Point at a box and it comes forward a little; click it to play. If it isn't on the table already, its box is brought over, opened and unpacked. The card under it says how the game's going and has its **Settings**. There's a dartboard on the wall, a card table and two stools under the window, with a mug of coffee on the go, a waste paper basket, a lamp hanging over it, a small electric heater that's on in autumn and winter, and a rug on the floor. The calendar beside the window shows today's date, with a different game for each month. Posters from old tournaments and notes about the games are pinned to the walls, and the clock above the window tells the right time. The last game you played is set out on the table, just as you left it: click the game or the table to walk over and carry on. You play right there, with the rest of the shed still round you. A spider lives in the cobweb in the corner, and goes for a wander every minute or two. (It stays at home if Windows is set to show fewer animations, and **Arachnophobia mode** gets rid of it.) Nothing is put back in quite the same place, so each time you start the games are in a different order and a little crooked on the shelf, there are different posters and notes on the walls, and the darts, the mug, the stools, the basket and the leaves on the floor have moved. The window looks out over a village that changes with the seasons: blossom in spring, flowers in summer, turning leaves in autumn and snow in winter. Every so often it rains, or snows in winter, and clears up again. After dark the cottages light up (see **Evening lighting**). The boxes are all the same size, and go onto more shelves as games are added. **Leave table** brings you back.
 
 **Rules**, at the top of every game, is written for someone who's never played it. It covers what everything's called, how a turn goes, how the game ends and how it's scored, with pictures and examples. It opens as wide as it needs to, and when it still doesn't all fit, the buttons at the top jump to each part.
 
@@ -148,7 +148,7 @@ The first screen is the inside of the shed, looking towards one corner, with the
 
 ## Playing Battle at Sea
 
-- **Put your ships out** on the flat part of the board, in front of you. They wait on the table beside it. **Click** one to pick it up and click again to put it down, or **drag** it. R, the right mouse button, the wheel or **Turn it round** turns it. **Put them anywhere** sets them all out for you. Press **Ready** when you're happy.
+- **Put your ships out** on the flat part of the board, in front of you. They wait on the table beside it. **Click** one to pick it up and click again to put it down, or **drag** it. R, the middle or right mouse button, the wheel or **Turn it round** gives it a quarter turn, so it can point any of four ways. **Put them anywhere** sets them all out for you. Press **Ready** when you're happy.
 - **Click a place on the upright part** to fire at it. A peg from the pile at your side of the board goes into the hole, red for a hit and white for a miss, and you're told when you sink something.
 - When two people are playing, ships are hidden between turns. Press **Show my fleet** to check on yours.
 - **Another shot after a hit**, under **New game**, lets you keep firing until you miss. It's off to start with.
@@ -242,7 +242,7 @@ Every game has the same materials to choose from: oak, walnut, mahogany, pine, m
 - **Peg Solitaire**: the board and the pegs, in any of the same colours and materials.
 - **Dominoes**: the dominoes and their spots, in any of the same colours and materials. They can't both be the same.
 - **Backgammon**: the playing surface (the same 22 choices as Reversi's board), the points (the same 15 pairs as Draughts), the board's frame, and each player's checkers.
-- **Snakes and Ladders**: the board (the same 15 choices as Draughts), its frame, the snakes, the ladders, the lining of the dice tray (the same 22 choices as Reversi's board), and each player's counter.
+- **Snakes and Ladders**: the board (the same 15 choices as Draughts), its frame, the snakes (all one colour, or **Mixed** for a different colour each), the ladders, the lining of the dice tray (the same 22 choices as Reversi's board), and each player's counter.
 - **Battle at Sea**: the sea (the same 22 choices again), the board's frame, the ships, and the pegs for hits and misses.
 - **Mahjong**: the tiles and their backs, the playing surface (the same 22 choices) and the board's frame. The pictures on the tiles get lighter on a dark set.
 - **Letter Grid**: the letters and the racks, the board (the same 22 choices), its frame, and the colour of the cloth bag.
@@ -258,21 +258,21 @@ Everything starts off set to how you'd play in real life, so anything that helps
 Five Dice:
 
 - **Show possible scores** (off): pencils in what each open box would score.
-- **Show running totals** (off): adds up the totals as you go. When off, they're filled in at the end.
-- **Allow undo** (off): a player can take back the box they just filled in, until the next roll. This is locked once a game's first roll is made, so it can't be switched on partway through.
+- **Show running totals** (on): adds up the totals as you go. When off, they're filled in at the end.
+- **Allow undo** (off): a player can take back the box they just filled in, until the next roll.
 
 Draughts:
 
 - **Spot captures yourself** (on): the same choice as under **New game**. When it's on, **Show possible moves** isn't used.
 - **Show possible moves** (off): lights up the pieces you can move, and where the one you've picked up can go.
 - **Swap sides each game** (on): **Play again** gives each player the other pieces.
-- **Allow undo** (off): a player can take back their last move, and the computer's reply to it. This is locked once a game's first move is made.
+- **Allow undo** (off): a player can take back their last move, and the computer's reply to it. If you turn it on during a game, it works from your next move.
 
 Reversi:
 
 - **Show possible moves** (off): lights up every square where you can put a disc.
 - **Show if a square is allowed** (off): puts a ring in the square you're pointing at if you could put a disc there.
-- **Show the number of discs** (off): keeps count on the slip of paper. When off, it's filled in at the end.
+- **Show the number of discs** (on): keeps count on the slip of paper. When off, it's filled in at the end.
 - **Swap sides each game** (on) and **Allow undo** (off): the same as in Draughts.
 
 Chess:
@@ -284,21 +284,22 @@ Chess:
 4 In Line:
 
 - **Show where it will land** (off): lights up the place your disc would drop into when you point at a column.
-- **Pick up each disc** (on): click your pile to pick a disc up before you choose a column. When off, there's one ready each time.
+- **Pick up each disc** (off): click your pile to pick a disc up before you choose a column. When off, there's one ready each time.
 - **Take turns going first** (on): **Play again** lets the other player start.
 - **Allow undo** (off): the same as in Draughts.
 
 Peg Solitaire:
 
 - **Show possible jumps** (off): lights up the pegs that can jump, and where the one you've picked up can go.
-- **Allow undo** (off): takes back your jumps one at a time, right to the start. It can't be changed during a game.
+- **Allow undo** (off): takes back your jumps one at a time, right to the start.
 
 Dominoes:
 
 - **Place them yourself** (on): the same choice as under **New game**. When it's on, **Show what you can play** isn't used.
 - **Show what you can play** (off): lights up the dominoes that fit somewhere.
+- **Tell me when I can't go** (off): when you're placing them yourself, says so if nothing fits.
 - **Hide dominoes between turns** (on): when two or more people are playing, keeps each player's dominoes turned away until they ask to see them.
-- **Allow undo** (off): takes back what you did last, and anything the computers did after it. It can't be changed during a game.
+- **Allow undo** (off): takes back what you did last, and anything the computers did after it.
 
 Backgammon:
 
@@ -311,35 +312,36 @@ Snakes and Ladders:
 Battle at Sea:
 
 - **Hide ships between turns** (on): when two people are playing, keeps each player's ships out of sight until they ask to see them.
-- **Take sunk ships off the board** (on): a ship that's been sunk is lifted out, with its pegs, and laid beside the board, as the printed rules say. When off, it stays where it was.
-- **Grey out where ships were sunk** (off): shades the squares on the upright part where a ship you've sunk used to be, so you can see at a glance that they're finished with.
+- **Take sunk ships off the board** (on): a ship that's been sunk is lifted out and laid beside the board, as the printed rules say. The red pegs on the upright part stay where they are, so you can see where it was. When off, the ship stays put as well.
 
 Mahjong:
 
 - **Show which tiles are free** (off): lights up the ones you could take now.
 - **Allow hints** (off): adds a button that points out a pair you can take. The results say how many hints you had.
 - **Tell me when I'm stuck** (off): says so when there are no pairs left to take.
-- **Allow undo** (off): puts pairs back one at a time, right to the start. It can't be changed during a game.
+- **Allow undo** (off): puts pairs back one at a time, right to the start.
 
 Letter Grid:
 
 - **Only allow real words** (off): looks up every word before it goes down, so there's nothing to challenge. It can't be changed during a game.
 - **No penalty for a wrong challenge** (off): challenging a real word doesn't cost you your turn. It can't be changed during a game.
 - **Show the score before you play** (off): adds it up while you're putting the letters down.
+- **Tell me when I can't go** (off): says so when there's no word you could make.
 - **Hide letters between turns** (on): when two or more people are playing, keeps each player's letters turned away until they ask to see them.
 
 General settings:
 
 - **Viewing angle** (medium): **Lower view** or **Higher view**, at the top of most games, changes it while you play. **Low** is how you'd see the game sitting at the table, which makes dominoes that are standing up easier to read. **Medium** looks down from higher up.
-- **Starting view** (zoomed in): how close you are when a game opens. **Zoom out** or **Zoom in**, at the top of every game, changes it while you play, so you can see the whole table.
-- **Table top** and **Table edge**: the same choices as in **Table style**.
+- **Starting view** (zoomed out): how close you are when a game opens. **Zoom out** or **Zoom in**, at the top of every game, changes it while you play, so you can see the whole table.
+- **Table top** (green cloth) and **Table** (oak): the same choices as in **Table style**. The stools are always made of the same thing as the table.
 - **Evening lighting** (by time of day): warm lamplight in the shed and over the table, or daylight. You can have either of them always, but **By time of day** follows the sun outside: the light fades in around sunset and out again around sunrise, earlier in winter and later in summer. It works out roughly where you are from the PC's time zone, without going online.
 - **Used appearance** (on): dented corners on the games' boxes, coffee stains and cup rings (but never on the boards or their slips of paper, which get scuffs), small tears in both felts, knocks on the trays and the boards' frames (dents and digs in wood, chips in stone, scratches on metal), scuffs on the squares, tiny nicks in the dice, pieces and discs, years of handling (grubby patches on pale pieces and boards, the shine rubbed off dark ones, and some more than others), and folds, stains and a turned-down corner on the paper. In the shed, the walls are weathered and damp near the floor, with a few holes from darts that missed. The dartboard is full of holes, the card table is faded and stained, the paint on the sign is flaking, the lamp's rusty, the rug's threadbare, the posters and notes are yellow and torn, and leaves and mud have come in on people's boots. Each new game starts a different sheet. When off, the sheet is clean.
 - **Arachnophobia mode** (off): keeps the spider out of the shed. Only its cobweb is left.
-- **Sound volume**
-- **Background sound** (on): plays recordings of your own, if you've added any. See below.
+- **Sound volume** (80%)
+- **Background sound** (off): plays recordings of your own, if you've added any. See below.
 - **Ask before exiting** (on): checks before the Game Shed closes, whether you press **Exit** or the X in the corner of the window.
-- **Full screen** (off): fills the display at its native resolution, as a borderless window. F11 does the same. Hold Esc to leave.
+- **Full screen** (off): fills the display at its native resolution, as a borderless window. F11 does the same. To leave, move the mouse to the top of the screen and click the button there, or hold Esc.
+- **Remember the window's size and position** (off): opens the Game Shed the size you left it, and in the same place. When off, it opens the same way every time.
 - **Start in full screen** (off): goes full screen every time you open the Game Shed. If you open `game/index.html` in a browser yourself, it has to wait for your first click.
 
 ### Background sounds
@@ -352,13 +354,13 @@ The game comes without any. To add your own, put them in the `sounds` folder wit
 
 You don't need all three. The seasons follow the date and where you are in the world. The sound carries on from the shed into every game and back again, without starting over. It fades away as night falls and comes back in the morning, because the village is asleep. MP3, OGG, WAV, M4A, FLAC and Opus files work.
 
-The end of a recording fades into its start, so it doesn't need to be made to loop. Each one has its own volume, under **General settings**. A file you add while playing is noticed when you open **General settings**.
+The end of a recording fades into its start, so it doesn't need to be made to loop. Each one has its own volume, under **General settings**: one for spring and summer, one for autumn and winter, and one for the rain. You hear it for a moment while you set it, whatever the season and the weather, so you can get the mix right. A file you add while playing is noticed when you open **General settings**.
 
 [Freesound](https://freesound.org/) has free recordings, and there's a shortcut to it in the folder. Each has its own licence, so check it before sharing a copy of the game with recordings in it.
 
 ## Players and scores
 
-**New game** is where you add, edit and remove players. Click a name to switch them between playing and sitting out, so you can play on your own without removing anyone. Everyone shares one set of dice, and you choose the colour under **New game** in Five Dice, Backgammon and Snakes and Ladders. The same players are used in every game.
+**New game** is where you add, edit and remove players. Click a name to switch them between playing and sitting out, so you can play on your own without removing anyone. Everyone shares one set of dice, and you choose the colour under **New game** in Five Dice, Backgammon and Snakes and Ladders, or under **Table style** at any time. The same players are used in every game.
 
 In Five Dice, **High scores** shows the ten best games by people, plus each player's best, average, games, wins and how many times they've rolled five of a kind. **Reset scores...** clears them, and the statistics, after asking you to confirm. Players are kept.
 
@@ -386,7 +388,7 @@ Scores are stored only in the game's `saves` folder.
 
 **Backgammon** follows the usual international rules: you have to use both numbers if you can, or the higher one if only one can be used, and doubles are played four times. In a match with the doubling cube, there's no doubling in the first game after someone gets within a point of winning (the Crawford rule). There's no rule for automatic doubles, and no extra for doubling straight back.
 
-**Snakes and Ladders** is played on the usual 100 squares with one die. Everyone starts beside the board. There are eight snakes and eight ladders, put in different places for each game, and none of them cross.
+**Snakes and Ladders** is played on the usual 100 squares with one die. Everyone starts beside the board. There are eight snakes and eight ladders, put in different places for each game, and none of them cross. There's always a snake on 97, 98 or 99, but it could be a long one or a short one.
 
 **Battle at Sea** is the classic version: two 10 by 10 grids, and five ships of 5, 4, 3, 3 and 2 places. They can touch each other. You take turns to fire one shot, and you're told when a ship is sunk and which one it was.
 
@@ -409,6 +411,7 @@ Scores are stored only in the game's `saves` folder.
 | `game/shed.js` | Draws the inside of the shed behind the list of games, and turns the page to match the wall |
 | `game/furnishings.js` | The things in the shed: dartboard, window, card table and stools, the cards, the heater, the basket, and what's on the shelf |
 | `game/village.js` | Paints the view from the window for each season, by day and at dusk |
+| `game/life.js` | Smoke, leaves and anything else that moves in the village |
 | `game/weather.js` | The rain and snow outside the window |
 | `game/spider.js` | The spider in the cobweb |
 | `game/litter.js` | The leaves and mud on the shed floor |
@@ -461,6 +464,7 @@ Scores are stored only in the game's `saves` folder.
 | `game/stats.js` | The Statistics window |
 | `game/games.js` | The list of games, and what each one's page file has in it |
 | `game/dice-page.js`, `game/chess-page.js` and so on | One for each game: its box, buttons, settings and Rules window. A new game only needs files of its own, and their lines in `index.html` |
+| `game/unbox.js` | Taking a game out of its box and setting it up when you choose it, with the bigger ones folded away inside |
 | `game/bits.js` | The shower of tiny pieces when somebody wins |
 | `game/boxwear.js` | The dents and scuffs on the games' boxes |
 | `game/main.js` | The shed itself, Five Dice's game flow, players, scores and the shared settings |

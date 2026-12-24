@@ -7,10 +7,10 @@ Games.add('draughts', {
   parts: ['board', 'frame', 'dark', 'light', 'table', 'tablewood'], styles: { board: 'Board', frame: 'Board frame', dark: 'Dark pieces', light: 'Light pieces' },
   defaults: { moves: false, draughtsOwn: true, undoMove: false, swap: true },
   options: [
-    { id: 'setDraughtsOwn', key: 'draughtsOwn', then: 'refresh', lock: ['ownMoveRow', 'ownMoveNote'], read: b => b.own },
+    { id: 'setDraughtsOwn', key: 'draughtsOwn', then: b => b.byHand(), read: b => b.own },
     { id: 'setMoves', key: 'moves', then: 'refresh' },
     { id: 'setSwap', key: 'swap' },
-    { id: 'setUndoMove', key: 'undoMove', lock: ['undoMoveRow', 'undoMoveNote'] },
+    { id: 'setUndoMove', key: 'undoMove', then: 'undo' },
   ],
   aids: [['setDraughtsOwn', 'setMoves', 'hintMoveRow', 'hintMoveNote', 'Not used when you spot captures yourself.']],
   css: `
@@ -24,10 +24,10 @@ Games.add('draughts', {
     <button type="button" id="resign" hidden>Resign</button>
   `,
   settings: `
-  <label class="setting" id="ownMoveRow"><input type="checkbox" id="setDraughtsOwn"><span><b>Spot captures yourself</b>You’re not told when there’s a piece to take, and you make every jump one at a time. If you miss one, the move isn’t allowed. <em id="ownMoveNote"></em></span></label>
+  <label class="setting"><input type="checkbox" id="setDraughtsOwn"><span><b>Spot captures yourself</b>You’re not told when there’s a piece to take, and you make every jump one at a time. If you miss one, the move isn’t allowed.</span></label>
   <label class="setting" id="hintMoveRow"><input type="checkbox" id="setMoves"><span><b>Show possible moves</b>Lights up the pieces you can move, and where the one you’ve picked up can go. <em id="hintMoveNote"></em></span></label>
   <label class="setting"><input type="checkbox" id="setSwap"><span><b>Swap sides each game</b>Play again gives each player the other pieces, so you take turns going first.</span></label>
-  <label class="setting" id="undoMoveRow"><input type="checkbox" id="setUndoMove"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it. <em id="undoMoveNote"></em></span></label>
+  <label class="setting"><input type="checkbox" id="setUndoMove"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it.</span></label>
   `,
   rules: `
 <dialog id="draughtsRules" aria-labelledby="draughtsRulesTitle">

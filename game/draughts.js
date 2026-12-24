@@ -10,7 +10,7 @@ const Draughts = app => {
 
   // ids: [dark player, light player]; near: the side nearest you; men: every piece, as { s: side, sq: square or -1 when
   // it's beside the board, up: 1 if it's on top of another, p, o: where it lies and how it's turned, seed }.
-  // own: people spot captures for themselves, settled by the first move.
+  // own: people spot captures for themselves.
   // quiet: moves since a piece was taken or a man moved; seen: positions since then, to spot repeats.
   let g = data.current, over = false, busy = false, active = false;
   let views = [];                 // what's drawn: the same list as g.men, on its way to the same places
@@ -28,7 +28,7 @@ const Draughts = app => {
   const canPlay = () => active && g && !over && !busy && !isCpu(g.turn);
   const inPlay = () => !!(g && !over && g.n > 0);
   // Spotting captures yourself: any of your pieces can be picked up, every jump is made one at a time, and nothing says there's one to take until you've missed it.
-  const alone = () => inPlay() ? !!g.own : !!store.settings.draughtsOwn;
+  const alone = () => inPlay() ? !!g.own : !!store.settings.draughtsOwn, byHand = () => { if (inPlay()) { if (store.settings.draughtsOwn) g.own = 1; else delete g.own; putDown(); save(); } refresh(); }; // byHand: the setting's been changed
 
   // ---- where things go ----
   const YAW = a => Q.axis(0, 1, 0, a), LEVEL = m => PIECE.h * (m.up ? 3 : 1);
@@ -37,7 +37,7 @@ const Draughts = app => {
     if (g) for (const m of g.men) if (m.up && Q.rot(m.o, [0, 1, 0])[1] > 0) m.o = crownUp();
   }
   function centre(sq) { // of a square, with the near player's side at the bottom
-    const f = g.near === LIGHT ? 1 : -1;
+    const f = g?.near === LIGHT ? 1 : -1;
     return [BOARD.x + f * (DraughtsRules.colOf(sq) - 3.5) * SQUARE, BOARD.z + f * (DraughtsRules.rowOf(sq) - 3.5) * SQUARE];
   }
   const stray = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.088; // nobody puts a piece down dead centre
@@ -46,8 +46,10 @@ const Draughts = app => {
   const soft = () => LOOKS.table[look.table].sound === 'felt';
   const same = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-3);
 
+  const fresh = () => Array.from({ length: 24 }, (_, i) => { const s = i < 12 ? DARK : LIGHT, sq = i < 12 ? i : i + 8, [x, z] = spotOn(sq); return { s, sq, up: 0, p: round([x, PIECE.h, z]), o: round(YAW(rand(0, 6.28))), seed: i + 1 }; });
+  let laid = null; // until there's a game to play, it's set out ready for one
   function showMen() { // puts everything straight where it belongs
-    views = g ? g.men.map(m => ({ p: [...m.p], q: m.o, side: NAMES[m.s], seed: m.seed, glow: 0 })) : [];
+    views = (g ? g.men : laid ??= fresh()).map(m => ({ p: [...m.p], q: m.o, side: NAMES[m.s], seed: m.seed, glow: 0 }));
     Table3D.setPieces(views);
   }
   const click = (side, power, x, on = 'board') => Sound.piece(LOOKS[NAMES[side]][look[NAMES[side]]].sound, on === 'board' ? LOOKS.board[look.board].sound : LOOKS[NAMES[side]][look[NAMES[side]]].sound, power, x);
@@ -297,7 +299,7 @@ const Draughts = app => {
   }
   function showHints() {
     const on = active && store.settings.moves && canPlay() && !alone(), can = on && !picked ? movable() : new Set();
-    views.forEach((v, i) => { v.glow = can.has(g.men[i].sq) ? 0.45 : 0; });
+    views.forEach((v, i) => { v.glow = g && can.has(g.men[i].sq) ? 0.45 : 0; });
     Table3D.setHints(on && picked ? [...new Set(picked.routes.flatMap(m => m.path.slice(picked.done.length)))].map(centre) : []);
   }
 
@@ -376,15 +378,15 @@ const Draughts = app => {
   async function start(ids) {
     if (Online.far(ids) && !await Online.agree('draughts', ids)) return; 
     run++; over = false; picked = null; note = ''; busy = true; await settling;
-    const old = views, was = g?.near;
+    const old = views, was = g || laid, kept = g ? null : laid; laid = null;
     g = data.current = { ids: [...ids], near: nearSide(ids), turn: DARK, n: 0, quiet: 0, seen: [], men: [], sheet: 1 + Math.floor(Math.random() * 1e6) };
-    Online.begun('draughts', g); g.men = Array.from({ length: 24 }, (_, i) => { const s = i < 12 ? DARK : LIGHT, sq = i < 12 ? i : i + 8, [x, z] = spotOn(sq); return { s, sq, up: 0, p: round([x, PIECE.h, z]), o: round(YAW(rand(0, 6.28))), seed: i + 1 }; });
+    Online.begun('draughts', g); g.men = fresh(); if (kept) g.men.forEach((m, i) => { if (Math.hypot(m.p[0] - kept[i].p[0], m.p[2] - kept[i].p[2]) < 0.4) Object.assign(m, { p: kept[i].p, o: kept[i].o }); });
     data.lineup = [...ids]; save();
     showMen(); refresh(); app.layout();
     // Set out by hand, from wherever the last game left them.
     if (!calm.matches) {
       views.forEach((v, i) => { const from = old[i], near = g.men[i].s === g.near; if (from && was) { v.p = [...from.p]; v.q = from.q; } else { v.p = [rand(-3, 3), 1.2, near ? 13 : -15]; } });
-      await Promise.all(views.map((v, i) => { const k = i < 12 ? i : 23 - i; return wait(k * 45).then(() => carry([i], [[g.men[i].p, g.men[i].o]], 620, 1.1)).then(() => click(g.men[i].s, rand(0.12, 0.24), g.men[i].p[0])); }));
+      await Promise.all(views.map((v, i) => { const k = i < 12 ? i : 23 - i; return kept && same(v.p, g.men[i].p) ? null : wait(k * 45).then(() => carry([i], [[g.men[i].p, g.men[i].o]], 620, 1.1)).then(() => click(g.men[i].s, rand(0.12, 0.24), g.men[i].p[0])); }));
     }
     busy = false; refresh(); computerTurn();
   }
@@ -427,6 +429,6 @@ const Draughts = app => {
   // What comes down when somebody wins: see bits.js.
   const bits = () => ['dark', 'light'].map(p => [Bits.disc({ r: 0.55, d: 0.22, front: LOOKS[p][look[p]].hex, rings: [0.84, 0.62, 0.40] })]);
 
-  return { bits, name: 'Draughts', extras, get own() { return alone(); }, noun: 'pieces', parts: ['dark', 'light'], rim: 'frame', rules: 'draughtsRules', data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
+  return { bits, name: 'Draughts', extras, byHand, get own() { return alone(); }, noun: 'pieces', parts: ['dark', 'light'], rim: 'frame', rules: 'draughtsRules', data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
 };

@@ -1,0 +1,84 @@
+// What moves in the village outside the shed window: smoke from the chimneys in the colder half of the year, leaves blowing
+// about in autumn, a flag when there's one flying, and, once in a long while, a cat. weather.js draws it on the glass, with the rain
+// and the snow in front. Places are in village.js's picture, and the wind's always from the right.
+const Life = (() => {
+  const any = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], part = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, MINUTE = 60000;
+  let wake = () => {}, dark = 0;
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), NIGHT = [15, 20, 36], tone = (h, k = 0.80) => `rgb(${rgb(h).map((v, i) => Math.round(v + (NIGHT[i] - v) * k * dark)).join()})`; // a colour, as it looks at this time of day
+  const cold = () => ['autumn', 'winter'].includes(Village.season()), flying = () => Daylight.special() === 'george';
+
+  // ---- smoke ---- Puffs that grow, thin out and lean over with the wind. Where each one is only depends on the time, so there's nothing to keep.
+  const puffs = {}; function puff(c) { // a soft round dot of a colour
+    if (puffs[c]) return puffs[c]; const n = document.createElement('canvas'), x = n.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); n.width = n.height = 64; for (const [at, a] of [[0, 0.95], [0.45, 0.60], [0.75, 0.20], [1, 0]]) g.addColorStop(at, `rgba(${c}, ${a})`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return puffs[c] = n;
+  }
+  function smoke(x, t) {
+    const LAST = 11, MANY = 22;
+    Village.stacks.forEach(([cx, top, size], c) => {
+      const thick = 0.75 + 0.35 * Math.sin(t * 0.11 + c * 2.1); // some fires burn better than others, and none of them evenly
+      for (let i = 0; i < MANY; i++) {
+        const go = t / LAST + i / MANY + c * 0.37, n = Math.floor(go), u = go - n, k = i + n * MANY + c * 1000, lean = 30 + 14 * Math.sin(t * 0.13 + c), a = cx - lean * Math.pow(u, 1.5) * (0.85 + 0.3 * part(k, 1)) + Math.sin(u * 7 + t * 0.5 + c) * 3.5 * u + (part(k, 2) - 0.5) * 7 * u, b = top + 5 - 90 * Math.pow(u, 0.80) * (0.9 + 0.2 * part(k, 3)), r = (2.4 + 15 * Math.pow(u, 0.85)) * size * (0.8 + 0.4 * part(k, 4));
+        const solid = 0.74 * thick * Math.min(1, 0.35 + u * 14) * Math.pow(1 - u, 1.15); if (solid < 0.01) continue;
+        for (const [c_, a_] of [['150, 154, 160', 1 - dark], ['66, 72, 88', dark]]) if (a_ > 0.02) { x.globalAlpha = solid * a_; x.drawImage(puff(c_), a - r, b - r, r * 2, r * 2); }
+      }
+    }); x.globalAlpha = 1;
+  }
+
+  // ---- the flag ---- Flying from the church tower, in a breeze that comes and goes.
+  function flag(x, t) {
+    const [px, py, k] = Village.pole, L = 52 * k, T = 31 * k, N = 22, blow = 0.72 + 0.28 * Math.sin(t * 0.37) * Math.sin(t * 0.23 + 1), pts = [];
+    for (let i = 0, a = 0; i <= N; i++) { const u = i / N, w = u * 6.6 - t * 5.2, lift = (Math.sin(w) * 3.0 + Math.sin(w * 0.47 + 1.3) * 1.8) * k * Math.pow(u, 0.8) + (1 - blow) * 20 * k * u * u; pts.push([px - a, py + lift, Math.cos(w)]); a += L / N * (0.90 + 0.10 * blow - 0.08 * Math.abs(Math.cos(w)) * u); }
+    const strip = (i, p, q, c) => { const [a, b] = pts[i], [d, e] = pts[i + 1]; x.fillStyle = c; x.beginPath(); x.moveTo(a + 0.25, b + T * p); x.lineTo(d - 0.25, e + T * p); x.lineTo(d - 0.25, e + T * q); x.lineTo(a + 0.25, b + T * q); x.fill(); };
+    for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, s = pts[i][2]; strip(i, 0, 1, tone('#f4f2ec')); strip(i, 0.41, 0.59, tone('#c81a28')); if (Math.abs(u - 0.5) < 0.06) strip(i, 0, 1, tone('#c81a28')); strip(i, 0, 1, s > 0 ? `rgba(20, 26, 44, ${0.20 * s * Math.min(1, u * 3)})` : `rgba(255, 255, 255, ${-0.10 * s})`); }
+  }
+
+  // ---- leaves ---- Off the trees, across the green, and along the ground for a bit when there's a gust.
+  const TREES = [[985, 465, 84], [985, 465, 84], [985, 465, 84], [612, 402, 34], [330, 420, 28], [1075, 390, 50]], LEAF = ['#9a3d14', '#cf6f1c', '#ecab36', '#b9541a', '#d98f2a']; let leaves = [];
+  const land = l => 430 + 150 * l.s; // how far down the picture the ground is, for one that size
+  function fresh(l = {}) { const tree = pick(TREES), near = tree[2] > 60, s = near ? any(0.85, 1.45) : any(0.45, 0.8); return Object.assign(l, { x: tree[0] + any(-1, 1) * tree[2], y: tree[1] + any(-0.6, 0.8) * tree[2], s, c: pick(LEAF), turn: any(0, 6.3), spin: any(-4, 4), flip: any(0, 6.3), sway: any(0, 6.3), wait: any(0, 5), down: 0, left: any(2, 9) }); }
+  function blowing(x, t, dt) {
+    while (leaves.length < 30) { const l = fresh(); if (dt) { l.x -= any(0, 700); l.y = any(l.y, land(l)); } leaves.push(l); }
+    const gust = 0.30 + 0.70 * Math.pow(0.5 + 0.5 * Math.sin(t * 0.31 + 1.7 * Math.sin(t * 0.13)), 2);
+    for (const l of leaves) {
+      if ((l.wait -= dt) > 0) continue; const g = land(l), wind = gust * (0.8 + 0.4 * Math.sin(l.sway + t * 0.9));
+      if (l.y < g) { l.x -= (18 + 105 * wind) * l.s * dt; l.y += (20 - 13 * wind + 11 * Math.sin(t * 2.3 + l.sway)) * l.s * dt; l.turn += l.spin * dt; l.flip += (2 + 5 * wind) * dt; }
+      else { l.left -= dt; const hop = Math.max(0, gust - 0.55); l.x -= 170 * hop * l.s * dt; l.turn -= hop * 9 * dt; l.flip += hop * 12 * dt; if (hop > 0.2 && Math.random() < dt * 0.8) l.y = g - any(3, 14) * l.s; else l.y = g; }
+      if (l.x < -20 || l.left < 0) { fresh(l); continue; }
+      const long = 4.0 * l.s; x.globalAlpha = Math.min(1, l.left * 1.5); x.fillStyle = tone(l.c); x.save(); x.translate(l.x, l.y); x.rotate(l.turn); x.scale(1, 0.25 + 0.75 * Math.abs(Math.cos(l.flip))); x.beginPath(); x.moveTo(-long, 0); x.quadraticCurveTo(0, -long * 0.85, long, 0); x.quadraticCurveTo(0, long * 0.85, -long, 0); x.fill(); x.restore();
+    } x.globalAlpha = 1;
+  }
+
+  // ---- the cat ---- It strolls across the green, or along the top of the garden wall, and sits down now and then to look at something.
+  const COATS = [['#c2722c', '#8f4a18', '#f1e4d2'], ['#746b60', '#433d37', '#d9d3c8'], ['#2a282c', '#1a191c', '#2a282c'], ['#e9e3d8', '#c9b9a0', '#ffffff']], GREEN = [[-30, 622], [240, 606], [460, 602], [640, 586], [830, 584], [985, 618], [1230, 636]]; // coat, stripes, and chest
+  let cat = null, due = null;
+  function send() { // off it goes
+    clearTimeout(due); due = setTimeout(send, any(9, 28) * MINUTE); if (cat) return; const wall = Math.random() < 0.25, way = Math.random() < 0.5 ? 1 : -1, from = wall ? Village.season() === 'winter' ? 420 : 262 : -30, to = wall ? 880 : 1230;
+    cat = { wall, way, from, to, x: way > 0 ? from : to, step: 0, sit: 0, up: 0, sat: 0, next: any(90, 260), coat: Daylight.special() === 'halloween' ? COATS[2] : pick(COATS), look: 0 }; wake();
+  }
+  const onGreen = a => { let i = 0; while (i < GREEN.length - 2 && a > GREEN[i + 1][0]) i++; const [p, q] = [GREEN[i], GREEN[i + 1]], u = Math.max(0, Math.min(1, (a - p[0]) / (q[0] - p[0]))); return p[1] + (q[1] - p[1]) * u * u * (3 - 2 * u); };
+  function stroll(x, t, dt, wet) {
+    const c = cat, foot = c.wall ? Village.wall(c.x) - 7 : onGreen(c.x), s = c.wall ? 1.75 : 1.45 * (foot - 430) / 180, hurry = wet && !c.wall ? 2.6 : wet ? 1.8 : 1; // it hates getting wet
+    if (c.sit > 0 && !wet) { c.sit -= dt; c.sat = Math.min(1, c.sat + dt * 2.2); if (Math.random() < dt * 0.7) c.look = Math.random() < 0.4 ? 1 : 0; } else { c.sat = Math.max(0, c.sat - dt * 2.5); if (!c.sat) { const by = 17 * s * hurry * dt; c.x += by * c.way; c.step += by / s * 0.62; if ((c.next -= by) < 0 && !wet) { c.sit = any(3, 9); c.next = any(140, 420); } } }
+    const in_ = Math.min(c.x - c.from, c.to - c.x), up = c.wall ? Math.max(0, 1 - in_ / 16) : 0; if (c.way > 0 ? c.x >= c.to : c.x <= c.from) { cat = null; return; }
+    x.save(); if (c.wall && up > 0) { x.beginPath(); x.rect(c.x - 60, foot - 90, 120, 90); x.clip(); } // it jumps up from the other side, and down again
+    x.translate(c.x, foot + up * 34); x.scale(s * c.way, s); const [coat, dim, chest] = c.coat.map(v => tone(v)), e = c.sat * c.sat * (3 - 2 * c.sat), tail = Math.sin(t * (c.sat ? 1.1 : 2.1)); x.lineCap = x.lineJoin = 'round';
+    x.globalAlpha = 0.22; x.fillStyle = '#0b0f08'; x.beginPath(); x.ellipse(-1, 0.2, 8 - 2 * e, 1.1, 0, 0, 7); x.fill(); x.globalAlpha = 1;
+    x.strokeStyle = coat; x.lineWidth = 1.5; x.beginPath(); // the tail: up when it's walking, round it when it's sitting
+    x.moveTo(-6 + 1.5 * e, -6.5 + 5 * e); x.bezierCurveTo(-9 + e, -7 + 6 * e, -10 - e, -10 + 9 * e, -9.5 - 2 * e + tail * (0.8 + e), -14 + 13.2 * e); x.stroke();
+    if (e < 1) { x.lineWidth = 1.7; [[-5, 0, dim], [4.4, 2.6, dim], [-4.2, 3.14, coat], [5, 5.7, coat]].forEach(([a, p, col]) => { const w = Math.sin(c.step + p), lift = Math.max(0, Math.cos(c.step + p)) * 0.9; x.globalAlpha = 1 - e; x.strokeStyle = col; x.beginPath(); x.moveTo(a, -4.5); x.quadraticCurveTo(a + w * 0.6, -2.4, a + w * 1.9, -0.6 - lift); x.stroke(); }); x.globalAlpha = 1; }
+    x.save(); x.translate(-1.1 * e, -6.2 + 0.7 * e); x.rotate(-0.03 - 0.92 * e); x.fillStyle = coat; x.beginPath(); x.ellipse(0, 0, 7 - 1.7 * e, 2.7 + 0.5 * e, 0, 0, 7); x.fill(); // the body, which tips up when it sits
+    x.strokeStyle = dim; x.lineWidth = 0.7; x.globalAlpha = 0.65; for (let i = -2; i < 3; i++) { const a = i * (2 - 0.5 * e), top = -2.3 * Math.sqrt(1 - a * a / 49); x.beginPath(); x.moveTo(a, top); x.quadraticCurveTo(a + 0.5, top * 0.4, a + 0.1, 0.4); x.stroke(); } x.globalAlpha = 1; x.restore();
+    if (e > 0) { x.globalAlpha = e; x.fillStyle = coat; x.beginPath(); x.ellipse(-3.4, -2.6, 3.6, 2.7, 0, 0, 7); x.fill(); x.strokeStyle = coat; x.lineWidth = 1.7; x.beginPath(); x.moveTo(1.2, -6); x.lineTo(1.9, -0.6); x.stroke(); x.fillStyle = chest; x.beginPath(); x.ellipse(1.6, -7, 1.1, 2.4, 0, 0, 7); x.fill(); x.globalAlpha = 1; } // haunches, front legs and chest
+    const hx = 8.2 - 6.2 * e, hy = -9.4 - 3.4 * e + Math.sin(c.step * 2) * 0.25 * (1 - e), away = c.look && e > 0.9 ? -1 : 1; x.fillStyle = coat; x.beginPath(); x.ellipse((hx + 6 - 5 * e) / 2, (hy - 7) / 2, 2.6, 2, 0.6, 0, 7); x.fill();
+    x.translate(hx, hy); x.scale(away, 1); x.beginPath(); x.arc(0, 0, 2.6, 0, 7); x.fill(); x.beginPath(); for (const a of [-1.3, 1.3]) { x.moveTo(a - 1.1, -1.7); x.lineTo(a - 0.1 + a * 0.2, -4.6); x.lineTo(a + 1.1, -1.6); } x.fill(); x.fillStyle = chest; x.beginPath(); x.ellipse(1.7, 0.9, 1.3, 1, 0, 0, 7); x.fill(); x.fillStyle = dark > 0.5 ? '#c9d36a' : '#1c1a12'; x.beginPath(); x.arc(1.3, -0.5, 0.42, 0, 7); x.fill();
+    x.restore();
+  }
+
+  // ---- all of it ---- `o` is where the picture is behind the glass: a place in it comes at o.x + x * o.k.
+  function draw(x, o, evening, t, dt, wet, still) { // still: for people who'd rather things didn't move
+    dark = evening; x.save(); x.translate(o.x, o.y); x.scale(o.k, o.k); if (cold()) smoke(x, still ? 40 : t); if (flying()) flag(x, still ? 40 : t);
+    if (!still) { if (Village.season() === 'autumn') blowing(x, t, dt); else leaves = []; if (cat) stroll(x, t, dt, wet); } x.restore();
+  }
+  const moving = () => cold() || flying() || !!cat;
+  function init(fn) { wake = fn; due = setTimeout(send, any(3, 14) * MINUTE); }
+  return { init, draw, send, get moving() { return moving(); } };
+})();

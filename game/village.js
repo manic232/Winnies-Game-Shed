@@ -13,6 +13,7 @@ const Village = (() => {
     winter: { sky: ['#8ba2b8', '#bccad4', '#efe9e2'], cloud: 1.2, far: ['#c2ccd4', '#cbd3d8'], fields: ['#e3e8ec', '#d7dfe5', '#eceff1', '#dce2e6', '#e6eaed'], hedge: '#6f6f68', grass: ['#d3dce4', '#e6ebf0', '#f6f7f8'], leaf: ['#5b4a3c', '#776353', '#e8edf1'], lane: '#cfd0cf', cover: 0 },
   };
 
+  let stacks = [], pole = [396, 269, 1.02]; const wall = q => 688 + Math.sin(q * 0.011) * 5; // for life.js: the tops of the chimneys, where the flag goes, and the top of the garden wall
   let hides = null; // everything in front of the sky, for whatever's going on in it
   function front() { const when = season(); return (hides?.when === when ? hides : hides = { when, canvas: scene(when, true, '', true) }).canvas; }
   function paint(when = season(), special = Daylight.special()) {
@@ -22,7 +23,7 @@ const Village = (() => {
   }
 
   function scene(when, dusk, special = '', cut = false) {
-    let s = 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; // the same every time, so dusk falls on the same village
+    stacks = []; let s = 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; // the same every time, so dusk falls on the same village
     const r = (a, b) => a + rnd() * (b - a), pick = v => v[Math.floor(rnd() * v.length)], L = LOOK[when], snow = when === 'winter';
     const sheet = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c.getContext('2d'); };
     const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (a, b, t) => { const p = hex(a), q = hex(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
@@ -95,16 +96,16 @@ const Village = (() => {
       if (snow) { x.fillStyle = '#f7f9fb'; x.fillRect(cx - w / 2 - 2.5, cy + h / 2 + 0.6, w + 5, 2.2); }
       if (strength) { lamps.push([cx, cy, w, h, strength, cols]); if (strength > 0.55) string([[cx - w / 2 - 1.5, cy + h / 2], [cx - w / 2 - 1.5, cy - h / 2 - 1.5], [cx + w / 2 + 1.5, cy - h / 2 - 1.5], [cx + w / 2 + 1.5, cy + h / 2]], 5.4); }
     }
-    function chimney(cx, foot, w, h, smoke) {
+    function chimney(cx, foot, w, h) { // the smoke's in life.js
+      stacks.push([cx, foot - h - 8, w / 11]);
       stone([[cx - w / 2, foot], [cx - w / 2, foot - h], [cx + w / 2, foot - h], [cx + w / 2, foot]], '#a5673f', 4.5); x.fillStyle = '#6f5a48'; x.fillRect(cx - w / 2 - 1.5, foot - h - 2.5, w + 3, 3.5);
       for (const d of [-0.22, 0.22]) { x.fillStyle = '#b5673c'; x.fillRect(cx + w * d - 2, foot - h - 8, 4, 6); } if (snow) { x.fillStyle = '#f5f8fa'; x.fillRect(cx - w / 2 - 1.5, foot - h - 4, w + 3, 2.2); }
-      if (smoke) { x.save(); x.filter = 'blur(5px)'; for (let i = 0; i < 15; i++) blob(cx + i * i * 0.36 + Math.sin(i * 0.9) * 3, foot - h - 12 - i * 7.5, 3.5 + i * 1.25, 3 + i * 0.9, dusk ? '#9aa0ae' : '#f2f2f0', 0.34 * (1 - i / 16)); x.restore(); }
     }
     // A cottage facing us, with its near gable turned a little to the right.
-    function cottage(left, foot, w, wall, tall, { colour = '#d8c08e', tiles = '#8a8076', thatch = false, door = '#3f6a5c', side = 0.26, smoke, roses, windows = 2 } = {}) {
+    function cottage(left, foot, w, wall, tall, { colour = '#d8c08e', tiles = '#8a8076', thatch = false, door = '#3f6a5c', side = 0.26, roses, windows = 2 } = {}) {
       const g = w * side, e = left + w, eaves = foot - wall, ridge = eaves - tall, drop = wall * 0.04;
       blob(left + w * 0.62, foot + 2, w * 0.72, wall * 0.10, '#151d12', snow ? 0.14 : 0.3);
-      chimney(left + w * 0.16, ridge + tall * 0.2, w * 0.085, tall * 0.62, smoke);
+      chimney(left + w * 0.16, ridge + tall * 0.2, w * 0.085, tall * 0.62);
       stone([[e, foot], [e, eaves], [e + g * 0.5, ridge + 3], [e + g, eaves - drop], [e + g, foot - drop]], shade(colour, -0.20)); // the gable
       stone([[left, foot], [left, eaves], [e, eaves], [e, foot]], colour); x.fillStyle = down(eaves, foot, '#00000040', '#0000', '#0000'); x.fillRect(left, eaves, w, wall);
       const over = thatch ? 7 : 4; roof([[left - over, eaves + over], [left + g * 0.42, ridge], [e + g * 0.5, ridge], [e + over * 0.6, eaves + over]], tiles, thatch);
@@ -130,9 +131,10 @@ const Village = (() => {
       for (const d of [-9, 9]) { x.fillStyle = '#3c3a36'; x.beginPath(); x.moveTo(cx + (d - 6) * k, foot - h * 0.68); x.lineTo(cx + (d - 6) * k, foot - h * 0.82); x.quadraticCurveTo(cx + d * k, foot - h * 0.93, cx + (d + 6) * k, foot - h * 0.82); x.lineTo(cx + (d + 6) * k, foot - h * 0.68); x.fill(); x.fillStyle = '#8d8471'; for (let i = 0; i < 5; i++) x.fillRect(cx + (d - 6) * k, foot - h * (0.69 + i * 0.033), 12 * k, 1.5 * k); }
       blob(cx, foot - h * 0.50, 12 * k, 12 * k, '#c7a74c'); blob(cx, foot - h * 0.50, 10.4 * k, 10.4 * k, '#1f2a44'); x.strokeStyle = '#f0d98c'; x.lineWidth = 1.5 * k; x.beginPath(); x.moveTo(cx + 4.5 * k, foot - h * 0.50 - 3 * k); x.lineTo(cx, foot - h * 0.50); x.lineTo(cx - 1.5 * k, foot - h * 0.50 - 8 * k); x.stroke(); // ten past... whenever you like
       x.strokeStyle = '#e7e2d4'; x.lineWidth = 1.8 * k; x.beginPath(); x.moveTo(cx, foot - h - 4); x.lineTo(cx, foot - h - 46 * k); x.stroke(); blob(cx, foot - h - 47 * k, 2 * k, 2 * k, '#d9b24c');
-      if (special === 'george') { // the flag's up on the tower, with a bit of a breeze in it
-        const L_ = 52 * k, T_ = 31 * k, a = cx + 1, b = foot - h - 45 * k, lift = t => Math.sin(t * 5.4) * 2.6 * k * t + 2 * k * t, strip = (u, w_, p, q, fill) => { x.fillStyle = fill; x.beginPath(); for (let i = 0; i <= 12; i++) { const t = u + (w_ - u) * i / 12; x.lineTo(a + t * L_, b + lift(t) + T_ * p); } for (let i = 12; i >= 0; i--) { const t = u + (w_ - u) * i / 12; x.lineTo(a + t * L_, b + lift(t) + T_ * q); } x.fill(); };
-        strip(0, 1, 0, 1, '#f6f4ee'); strip(0, 1, 0.41, 0.59, '#cf1626'); strip(0.445, 0.555, 0, 1, '#cf1626'); for (let i = 0; i < 12; i++) { const t = i / 12; strip(t, t + 1 / 12 + 0.004, 0, 1, Math.cos(t * 5.4) > 0 ? '#00000014' : '#ffffff20'); }
+      pole = [cx - 1, foot - h - 45 * k, k];
+      { // the west door, at the foot of the tower
+        const door = (q, top, fill) => { x.fillStyle = fill; x.beginPath(); x.moveTo(cx - q, foot + 1); x.lineTo(cx - q, foot - top * 0.62); x.quadraticCurveTo(cx - q, foot - top * 0.88, cx, foot - top); x.quadraticCurveTo(cx + q, foot - top * 0.88, cx + q, foot - top * 0.62); x.lineTo(cx + q, foot + 1); x.fill(); };
+        door(13.5 * k, 41 * k, shade(st, 0.22)); door(11.4 * k, 38 * k, shade(st, -0.30)); door(9.2 * k, 35 * k, '#5d3a22'); x.fillStyle = '#3f2614'; for (let i = -2; i <= 2; i++) x.fillRect(cx + i * 3.4 * k - 0.4, foot - 28 * k, 0.8, 28 * k); x.fillStyle = '#23201e'; for (const d of [8, 21]) x.fillRect(cx - 8.6 * k, foot - d * k, 17.2 * k, 1.5 * k); if (snow) { x.fillStyle = '#f6f8fa'; x.fillRect(cx - 13 * k, foot - 0.5, 26 * k, 2); }
       }
     }
 
@@ -170,9 +172,19 @@ const Village = (() => {
     for (let i = 0; i < 34; i++) { const y = r(490, 700), k = (y - 430) / 270; blob(r(0, W), y, 190 * k + 30, 17 * k + 5, i % 2 ? shade(L.grass[0], snow ? -0.10 : -0.3) : L.grass[2], snow ? 0.30 : 0.34); } x.restore();
     tree(60, 470, 150); church(395, 468, 1.02); tree(330, 474, 92); tree(612, 470, 118);
     for (let i = 0; i < 12; i++) { const gx = r(440, 600), gy = r(472, 484); x.fillStyle = shade('#a8a295', r(-0.2, 0.1)); x.beginPath(); x.roundRect(gx, gy - 9, 6, 10, [3, 3, 0, 0]); x.fill(); } // the churchyard
-    cottage(120, 488, 128, 62, 50, { thatch: true, tiles: snow ? '#8d7a58' : '#a78a55', colour: '#efe6d0', door: '#2f5d7c', smoke: true, roses: true, windows: 1 });
-    cottage(700, 482, 118, 70, 44, { colour: '#cdb07c', tiles: '#7f746b', door: '#7c2f2b', smoke: snow || when === 'autumn' });
-    cottage(858, 494, 136, 76, 50, { colour: '#d6bd8a', tiles: '#8f5a41', door: '#39604a', roses: true, smoke: true }); tree(1075, 500, 176); cottage(1080, 512, 150, 78, 56, { thatch: true, tiles: snow ? '#8d7a58' : '#9c7e4b', colour: '#ece2ca', door: '#54406b', windows: 1 });
+    cottage(120, 488, 128, 62, 50, { thatch: true, tiles: snow ? '#8d7a58' : '#a78a55', colour: '#efe6d0', door: '#2f5d7c', roses: true, windows: 1 });
+    cottage(700, 482, 118, 70, 44, { colour: '#cdb07c', tiles: '#7f746b', door: '#7c2f2b' });
+    cottage(858, 494, 136, 76, 50, { colour: '#d6bd8a', tiles: '#8f5a41', door: '#39604a', roses: true }); tree(1075, 500, 176); cottage(1080, 512, 150, 78, 56, { thatch: true, tiles: snow ? '#8d7a58' : '#9c7e4b', colour: '#ece2ca', door: '#54406b', windows: 1 });
+
+    // Paths from the lane to the church and to everybody's front door. They have their own run of numbers, like the tree's.
+    { const was = s; s = 41; const PATHS = [[[395, 469], [397, 484], [418, 497], [520, 502], [640, 503]], [[184, 489], [188, 502], [230, 512], [340, 510], [430, 498]], [[759, 483], [757, 497], [735, 509], [690, 514], [636, 516]], [[926, 495], [922, 512], [890, 526], [800, 527], [700, 518]], [[1155, 513], [1150, 530], [1090, 540], [980, 534], [880, 527]], [[822, 566], [770, 567], [700, 566], [640, 563], [590, 562]]];
+      for (const p of PATHS) {
+        const at = t => { const q = t * (p.length - 1), i = Math.min(p.length - 2, Math.floor(q)), u = q - i, g = k => p[Math.max(0, Math.min(p.length - 1, i + k))]; return [0, 1].map(k => { const [a, b, c, d] = [-1, 0, 1, 2].map(n => g(n)[k]); return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a))); }); }, N = 170, wide = b => 4.2 + (b - 484) * 0.055;
+        for (const [grow, up, fill] of [[1.7, 0.5, shade(L.grass[0], snow ? -0.14 : -0.22)], [0, 0, snow ? shade(L.lane, -0.10) : L.lane]]) for (let i = 0; i <= N; i++) { const [a, b] = at(i / N), w = wide(b) + grow; blob(a, b + up, w, w * 0.42, fill, 1); }
+        for (let i = 0; i < 260; i++) { const [a, b] = at(rnd()), w = wide(b); x.globalAlpha = 0.35; x.fillStyle = shade(L.lane, r(-0.3, 0.25)); x.fillRect(a + r(-0.8, 0.5) * w, b + r(-0.32, 0.28) * w, r(1, 3.5), r(0.6, 1.1)); } x.globalAlpha = 1;
+        for (let i = 0; i < 230; i++) { const [a, b] = at(r(0.06, 1)), w = wide(b), d = rnd() < 0.5 ? -1 : 1; blob(a + r(-2, 2), b + d * w * r(0.36, 0.52), r(0.9, 2.2), r(0.5, 1), pick(L.grass), 0.9); }
+      }
+      s = was; }
 
     // The lane, winding down past the green.
     const lane = [[640, 486, 6], [650, 506, 11], [622, 536, 20], [560, 574, 34], [520, 622, 54], [560, 690, 84], [660, 770, 130]], edge = d => lane.map(([a, b, w]) => [a + w * d, b]);
@@ -188,16 +200,20 @@ const Village = (() => {
       for (let i = 0; i < 90; i++) { const a = r(2.6, 4.2), q = px + Math.cos(a) * 113, y = py + Math.sin(a) * 23; x.strokeStyle = snow ? '#a59a82' : pick(L.leaf); x.lineWidth = 1.3; x.beginPath(); x.moveTo(q, y + 3); x.lineTo(q + r(-4, 4), y - r(8, 22)); x.stroke(); } }
 
     if (special === 'christmas') fir(655, 566, 158);
-    // A telephone box and a bench, outside the second cottage.
-    { const a = 826, f = 512; blob(a + 9, f, 15, 3, '#10160e', 0.3); x.fillStyle = '#b3191d'; x.fillRect(a - 9, f - 46, 18, 46); x.fillStyle = '#8e1216'; x.fillRect(a + 5, f - 46, 4, 46); x.fillStyle = '#c92a2b'; x.beginPath(); x.moveTo(a - 10, f - 46); x.quadraticCurveTo(a, f - 55, a + 10, f - 46); x.fill(); x.fillStyle = '#f2ecd9'; x.fillRect(a - 7, f - 45, 13, 3.4); x.fillStyle = '#b9cdd2'; for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) x.fillRect(a - 6.5 + k * 4, f - 39 + i * 5.4, 3.2, 4.3); lamps.push([a - 1, f - 23, 12, 32, 0.6, 3]); if (snow) { x.fillStyle = '#f7f9fb'; x.beginPath(); x.ellipse(a, f - 49, 10, 4, 0, 3.14, 6.29); x.fill(); } }
-    { const a = 742, f = 556; blob(a, f + 1, 32, 4, '#10160e', 0.28); x.fillStyle = '#6b4b2f'; for (const d of [-25, 22]) x.fillRect(a + d, f - 20, 3.4, 21); for (const [d, k] of [[-21, 3], [-16, 3], [-9, 4]]) { x.fillStyle = shade('#7a5737', r(-0.1, 0.15)); x.fillRect(a - 28, f + d, 56, k); } if (snow) { x.fillStyle = '#f7f9fb'; x.fillRect(a - 28, f - 23, 56, 3); x.fillRect(a - 28, f - 11, 56, 3); } }
+    // A telephone box, with a bench beside it, down by the lane where you can see them from the shed.
+    { const a = 724, f = 562, w = 12.5, h = 62, red = '#c01f22', deep = '#8c1014', top = f - h; blob(a + 12, f + 0.5, 21, 3.4, '#10160e', 0.32); x.fillStyle = '#8f8a80'; x.fillRect(a - w - 1.5, f - 2.5, w * 2 + 3, 3.5);
+      x.fillStyle = red; x.fillRect(a - w, top + 6, w * 2, h - 8); x.fillStyle = deep; x.fillRect(a + w - 3.5, top + 6, 3.5, h - 8); x.fillStyle = red; x.beginPath(); x.moveTo(a - w - 1, top + 6.5); x.quadraticCurveTo(a, top - 5, a + w + 1, top + 6.5); x.fill(); x.fillStyle = '#d8494a'; x.fillRect(a - w - 1, top + 5.6, w * 2 + 2, 1.3);
+      x.fillStyle = '#f5efdd'; x.fillRect(a - w + 2.5, top + 8.4, w * 2 - 7, 4); x.fillStyle = '#4a3f3a'; for (let i = 0; i < 8; i++) x.fillRect(a - w + 4 + i * 1.95, top + 9.8, 1.1, 1.3); // TELEPHONE, if you could read it from here
+      x.fillStyle = deep; x.fillRect(a - w + 2, top + 14, w * 2 - 6.5, h - 24); x.fillStyle = '#b5cad0'; for (let i = 0; i < 8; i++) for (const [q, v] of [[0, 3.4], [4.3, 8.6], [13.8, 3.4]]) x.fillRect(a - w + 2.9 + q * 0.98, top + 15 + i * 4.6, v, 3.6); x.fillStyle = '#e8f0f0'; x.fillRect(a - w + 7.4, top + 15, 1.6, 36.4);
+      lamps.push([a - 1.5, top + 33, w * 2 - 8, 36, 0.7, 3]); if (snow) { x.fillStyle = '#f7f9fb'; x.beginPath(); x.ellipse(a, top + 3, w - 0.5, 5, 0, 3.14, 6.29); x.fill(); x.fillRect(a - w - 2, f - 3.4, w * 2 + 4, 1.4); } }
+    { const a = 782, f = 562; blob(a, f + 1, 32, 4, '#10160e', 0.28); x.fillStyle = '#6b4b2f'; for (const d of [-25, 22]) x.fillRect(a + d, f - 20, 3.4, 21); for (const [d, k] of [[-21, 3], [-16, 3], [-9, 4]]) { x.fillStyle = shade('#7a5737', r(-0.1, 0.15)); x.fillRect(a - 28, f + d, 56, k); } if (snow) { x.fillStyle = '#f7f9fb'; x.fillRect(a - 28, f - 23, 56, 3); x.fillRect(a - 28, f - 11, 56, 3); } }
 
     // ---- nearer trees, what's on the ground, and the garden wall under the window ----
     tree(985, 604, 232, when === 'spring' ? ['#b87f93', '#e8b3c4', '#fbe3ea'] : L.leaf, when === 'spring' && ['#fff3f6', '#f7cdd9', '#f0a9bf']);
     if (when === 'autumn') for (let i = 0; i < 900; i++) { const near = rnd() < 0.6, y = near ? 596 + r(-26, 34) : r(500, H), k = (y - 430) / 300; blob(near ? 985 + r(-1, 1) * 170 * Math.sqrt(rnd()) : r(0, W), y, 3.4 * k + 0.5, 1.7 * k + 0.4, pick(L.leaf), 0.9, r(0, 3)); }
     if (when === 'summer' || when === 'spring') for (let i = 0; i < 620; i++) { const y = r(500, 690), k = (y - 430) / 300, q = r(0, W); if (q > 430 && q < 800) continue; blob(q, y, 2.2 * k + 0.4, 1.8 * k + 0.4, pick(when === 'spring' ? ['#ffd83a', '#ffe97a', '#fff6cf'] : ['#fffdf3', '#fffdf3', '#f3c8da', '#ffe27a']), 0.95); }
     const main = x; x = sheet(); // this close, it's a little out of focus
-    const wall = q => 688 + Math.sin(q * 0.011) * 5; // dry stone
+    // the wall's dry stone
     { const pts = [[0, H], ...Array.from({ length: 41 }, (_, i) => [i * W / 40, wall(i * W / 40)]), [W, H]]; poly(pts.map(([a, b]) => [a, b - (b < H ? 3 : 0)]), '#3b3a35'); for (let row = 0; row < 5; row++) for (let a = -r(0, 30); a < W;) { const w = r(20, 52) * (row ? 1 : 0.62), y = wall(a) + row * 16, q = shade(pick(['#a49c88', '#938c7c', '#b3a88e', '#8a8577']), r(-0.16, 0.14)); x.fillStyle = q; x.beginPath(); x.roundRect(a, y - (row ? 0 : r(5, 10)), w - 2.5, row ? 13.6 : 20, 5); x.fill(); x.globalAlpha = 0.28; x.fillStyle = '#fff6dc'; x.fillRect(a + 3, y + (row ? 1 : -5), w - 9, 2.4); x.globalAlpha = 1; if (snow && !row) { x.fillStyle = '#f7f9fb'; x.beginPath(); x.ellipse(a + w / 2, y - 7, w / 2 + 2, 6.5, 0, 3.14, 6.29); x.fill(); } a += w; }
       if (!snow) for (let i = 0; i < 260; i++) { const a = r(0, W); blob(a, wall(a) + r(-8, 66), r(2, 8), r(1.4, 4), pick(['#6d7d3c', '#8b9450', '#5c6a35']), 0.32); } }
     if (snow) { // a robin on the wall
@@ -226,5 +242,5 @@ const Village = (() => {
     const done = sheet(); done.filter = dusk ? 'blur(.6px)' : 'blur(.6px) saturate(.80) contrast(1.04)'; done.drawImage(sky.canvas, 0, 0);
     return done.canvas;
   }
-  return { paint, front, season, W, H };
+  return { paint, front, season, wall, get stacks() { return stacks; }, get pole() { return pole; }, W, H };
 })();

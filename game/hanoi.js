@@ -131,6 +131,6 @@ const Hanoi = app => {
   // What comes down when somebody wins: see bits.js.
   const bits = () => Array.from({ length: DISCS }, (_, i) => { const r = 0.20 + i * 0.045, h = 0.11; return [Bits.turned([[0, 0], [r - 0.03, 0], [r, 0.03], [r, h - 0.03], [r - 0.03, h], [0, h]], LOOKS[partOf(i + 1)][look[partOf(i + 1)]].hex)]; });
 
-  return { bits, name: 'Tower of Hanoi', proper: true, solo: true, picks: 'what the set’s made of', noun: 'discs', parts: ['hanoidiscs', 'hanoiothers'], rim: 'hanoibase', rules: 'hanoiRules', get corner() { return [B.postX(2) + B.radius(DISCS), B.LIFT, B.size.z]; }, choices, data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
+  return { bits, name: 'Tower of Hanoi', proper: true, solo: true, picks: 'what the set’s made of', noun: 'discs', parts: ['hanoidiscs', 'hanoiothers'], rim: 'hanoibase', rules: 'hanoiRules', sits: () => ({ foot: [0, TABLE_Y, B.size.z], half: B.size.hx }), get corner() { return [B.postX(2) + B.radius(DISCS), B.LIFT, B.size.z]; }, choices, data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
 };

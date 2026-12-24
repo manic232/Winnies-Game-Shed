@@ -5,12 +5,13 @@ Games.add('dominoes', {
   table: [0, 'board', 'frame'],
   facts: ['2–4', '6+', '20'], lid: '<i>Dominoes</i>', cover: c => Table3D.dominoPortrait(c),
   parts: ['bones', 'spots', 'table', 'tablewood'], styles: { bones: 'Dominoes', spots: 'Spots' },
-  defaults: { dominoGame: 'draw', dominoOne: false, dominoPairs: false, dominoOwn: true, dominoHint: false, dominoHide: true, undoDomino: false },
+  defaults: { dominoGame: 'draw', dominoOne: false, dominoPairs: false, dominoOwn: true, dominoHint: false, dominoStuck: false, dominoHide: true, undoDomino: false },
   options: [
-    { id: 'setDominoOwn', key: 'dominoOwn', lock: ['ownDominoRow', 'ownDominoNote'], lockNote: 'Locked while a game is being played. You can choose it under New game.', read: b => b.own },
+    { id: 'setDominoOwn', key: 'dominoOwn', then: b => b.byHand(), read: b => b.own },
+    { id: 'setDominoStuck', key: 'dominoStuck', then: 'refresh' },
     { id: 'setDominoHint', key: 'dominoHint', then: 'refresh' },
     { id: 'setDominoHide', key: 'dominoHide', then: 'showIfOut' },
-    { id: 'setUndoDomino', key: 'undoDomino', lock: ['undoDominoRow', 'undoDominoNote'], lockNote: 'Locked while a game is being played. You can change it when this one’s over.' },
+    { id: 'setUndoDomino', key: 'undoDomino', then: 'undo' },
   ],
   aids: [['setDominoOwn', 'setDominoHint', 'hintDominoRow', 'hintDominoNote', 'Not used when you place them yourself.']],
   css: `
@@ -28,10 +29,11 @@ Games.add('dominoes', {
     <button type="button" id="domEnd" hidden>End game</button>
   `, lastly: '<button type="button" id="domEffect" class="quiet" hidden>The Domino effect</button>',
   settings: `
-  <label class="setting" id="ownDominoRow"><input type="checkbox" id="setDominoOwn"><span><b>Place them yourself</b>Pick up any domino and put it where you think it goes. It won’t stay there if it doesn’t fit. Nothing lights up, and you’re not told when you can’t go. <em id="ownDominoNote"></em></span></label>
+  <label class="setting"><input type="checkbox" id="setDominoOwn"><span><b>Place them yourself</b>Pick up any domino and put it where you think it goes. It won’t stay there if it doesn’t fit. Nothing lights up, and you’re not told when you can’t go.</span></label>
+  <label class="setting"><input type="checkbox" id="setDominoStuck"><span><b>Tell me when I can’t go</b>Says so when none of your dominoes fit, even if you’re placing them yourself. When off, it’s up to you to notice.</span></label>
   <label class="setting" id="hintDominoRow"><input type="checkbox" id="setDominoHint"><span><b>Show what you can play</b>Lights up the dominoes that fit somewhere. <em id="hintDominoNote"></em></span></label>
   <label class="setting"><input type="checkbox" id="setDominoHide"><span><b>Hide dominoes between turns</b>When more than one person is playing, yours stay turned away until you ask to see them.</span></label>
-  <label class="setting" id="undoDominoRow"><input type="checkbox" id="setUndoDomino"><span><b>Allow undo</b>Lets you take back what you did last, and anything the computer did after it. It puts back dominoes you’ve picked up, too. <em id="undoDominoNote"></em></span></label>
+  <label class="setting"><input type="checkbox" id="setUndoDomino"><span><b>Allow undo</b>Lets you take back what you did last, and anything the computer did after it. It puts back dominoes you’ve picked up, too.</span></label>
   `,
   rules: `
 <dialog id="dominoRules" aria-labelledby="dominoRulesTitle">
@@ -148,7 +150,7 @@ Games.add('dominoes', {
   <ul>
     <li>Click a domino to pick it up, then click one of the lit places. If there’s only one place it can go, it goes straight there. You can also drag it. Click it again, or press Esc, to put it back.</li>
     <li>To pick up a spare, click one of those lying face down.</li>
-    <li>As with real dominoes, you choose the end as well as the domino, and spot for yourself when you need to pick up or knock. If you’d like some help, turn off <b>Place them yourself</b> under <b>New game</b>.</li>
+    <li>As with real dominoes, you choose the end as well as the domino, and spot for yourself when you need to pick up or knock. If you’d like some help, turn on <b>Tell me when I can’t go</b> in Settings, or turn off <b>Place them yourself</b>.</li>
     <li>For a short game, turn on <b>Just one round</b>.</li>
   </ul>
 

@@ -17,17 +17,17 @@
     ivory: { name: 'Ivory', hex: '#f1e8d2', pip: '#17171b', clear: 0.12 },
     black: { name: 'Black', hex: '#191a20', pip: '#ffffff', clear: 0.3 },
   };
-  const MAX_PLAYERS = 6, VERSION = 'v1.0 RC2';
+  const MAX_PLAYERS = 6, VERSION = 'v1.0';
 
   // ---- saved data ----
   const KEY = 'fivedive.v1';
-  const store = { players: [], games: [], lineup: [], current: null, dice: {}, playing: 'fivedive', table: '', names: {}, online: { uid: '', me: '', friends: [], games: {} }, settings: { diceOf: {}, view: 'medium', zoom: 'in', volume: 0.8, confirmExit: true, wear: true, arachnophobia: false, evening: 'auto', back: true, backVolumes: {}, fullscreen: false, look: {} } };
+  const store = { players: [], games: [], lineup: [], current: null, dice: {}, playing: 'fivedive', table: '', names: {}, online: { uid: '', me: '', friends: [], games: {} }, settings: { diceOf: {}, view: 'medium', zoom: 'out', volume: 0.8, cradleVolume: 0.4, confirmExit: true, wear: true, arachnophobia: false, evening: 'auto', back: false, backVolumes: {}, fullscreen: false, keepWindow: false, look: {} } };
   for (const g of Games.all) { if (g.make) store[g.name] = { games: [], lineup: [], current: null }; for (const [k, v] of Object.entries(g.defaults)) { if (k in store.settings) throw new Error(`Two games have a setting called ${k}`); store.settings[k] = v; } }
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved) Object.assign(store, saved, { settings: { ...store.settings, ...saved.settings } });
     // Up to v0.2 Beta some games did things for you unless you turned that off. Now they're all played as you would for real until you ask for help, so those are changed over once.
-    if (saved && !saved.real) for (const [k, to] of Object.entries({ klonTurn: false, fourPick: true, draughtsOwn: true, dominoOwn: true, countDiscs: false, totals: false })) store.settings[k] = to;
+    if (saved && !saved.real) for (const [k, to] of Object.entries({ klonTurn: false, draughtsOwn: true, dominoOwn: true })) store.settings[k] = to;
     if (saved && !(saved.real > 1) && store.settings.evening === 'on') store.settings.evening = 'auto'; store.real = 2; // it used to be evening all day unless you'd changed it
     // In v0.2 Beta and before, the card table in the shed had a cloth of its own, and every other game was on an endless top. Now they share one. If you'd picked something for the others it's that, and if not it's the cloth
     const was = store.settings.look; if (was?.klonfelt) { if (!was.table || was.table === 'oak' || was.table === 'grass') was.table = was.klonfelt; was.tablewood = was.klonwood; delete was.klonfelt; delete was.klonwood; }
@@ -603,13 +603,14 @@
   }
   // The games with dice come with one set of them, which everybody uses. You can choose what colour it is.
   function applyDice() { colourDice(); refreshControls(); for (const b of Object.values(boards)) b.dyeDice?.(); }
-  function drawDice() {
-    const name = playing, has = name === 'fivedive' || !!rival()?.dyeDice; $('diceColour').hidden = !has; if (!has) return; const now = COLOURS[store.settings.diceOf[name]] ? store.settings.diceOf[name] : 'ivory', back = $('colours').contains(document.activeElement);
-    $('colours').replaceChildren(...Object.entries(COLOURS).map(([k, c]) => {
-      const i = el('input', { type: 'radio', name: 'colour', value: k, checked: k === now, onchange: () => { store.settings.diceOf = { ...store.settings.diceOf, [name]: k }; save(); applyDice(); } });
+  const drawDice = () => drawDyes($('diceColour'), $('colours')); // in Who's playing? and in Table style, so it can be changed during a game too
+  function drawDyes(field, box) {
+    const name = playing, has = name === 'fivedive' || !!rival()?.dyeDice; field.hidden = !has; if (!has) return; const now = COLOURS[store.settings.diceOf[name]] ? store.settings.diceOf[name] : 'ivory', back = box.contains(document.activeElement);
+    box.replaceChildren(...Object.entries(COLOURS).map(([k, c]) => {
+      const i = el('input', { type: 'radio', name: box.id || 'dye', value: k, checked: k === now, onchange: () => { store.settings.diceOf = { ...store.settings.diceOf, [name]: k }; save(); applyDice(); } });
       i.setAttribute('aria-label', c.name);
       return el('label', { title: c.name }, i, chip(k));
-    })); if (back) $('colours').querySelector(':checked').focus();
+    })); if (back) box.querySelector(':checked').focus();
   }
   let adding = false; // the form stays open while you add people
   $('addPlayer').onclick = () => { adding = true; editPlayer(null); $('playerName').focus(); };
@@ -699,28 +700,35 @@
   $('setEvening').onchange = e => { store.settings.evening = e.target.value; save(); useLight(); drawEvening(); };
   $('setVolume').oninput = e => { store.settings.volume = +e.target.value; Sound.setVolume(store.settings.volume); save(); useBack(); };
   $('setVolume').onchange = () => Sound.place();
+  $('setCradleVolume').oninput = e => { store.settings.cradleVolume = +e.target.value; save(); };
+  $('setCradleVolume').onchange = () => cradleSound(0.8);
+  const cradleSound = v => Sound.clack(v * store.settings.cradleVolume);
+  // Each slider says how far along it is.
+  const howFar = () => { for (const s of document.querySelectorAll('.setting.slider input')) { s.parentElement.querySelector('output').textContent = Math.round(s.value * 100) + '%'; } };
+  $('settingsDialog').addEventListener('input', howFar);
 
   // The games' own settings, as their page files give them.
   const isOn = n => n.type === 'checkbox' ? n.checked : n.value, turn = (n, to) => { if (n.type === 'checkbox') n.checked = to; else n.value = to; };
   for (const g of Games.all) for (const o of g.options) $(o.id).onchange = e => {
     store.settings[o.key] = isOn(e.target); save(); hintRows(); const b = boards[g.name], out = playing === g.name; if (!b) return;
-    if (typeof o.then === 'function') o.then(b, out); else if (o.then === 'refresh' || o.then === 'refreshIfOut' && out) b.refresh(); else if (o.then === 'showIfOut' && out) b.show();
+    if (o.then === 'undo') { if (!e.target.checked && b.game) { delete b.game.undo; delete b.game.past; save(); } if (out) b.refresh(); } // turning undo on works from the next move, and turning it off forgets the last one
+    else if (typeof o.then === 'function') o.then(b, out); else if (o.then === 'refresh' || o.then === 'refreshIfOut' && out) b.refresh(); else if (o.then === 'showIfOut' && out) b.show();
   };
-  $('setUndo').onchange = e => { store.settings.undo = e.target.checked; save(); };
+  $('setUndo').onchange = e => { store.settings.undo = e.target.checked; if (!e.target.checked && game) delete game.undo; save(); if (playing === 'fivedive') refreshControls(); };
   $('setExit').onchange = e => { store.settings.confirmExit = e.target.checked; save(); };
 
   // Background sound. Recordings vary a lot in loudness, so each has its own volume.
   const useBack = () => Backdrop.set({ on: store.settings.back, volumes: store.settings.backVolumes, master: store.settings.volume, raining: Weather.kind === 'rain' });
+  const MIX = [['warm', 'spring-summer', 'Spring and summer'], ['cold', 'autumn-winter', 'Autumn and winter'], ['rain', Backdrop.RAIN, 'Rain']], volumeSlider = id => $(`set${id[0].toUpperCase() + id.slice(1)}Volume`);
   async function findBack() { // looked for again whenever Settings opens, so a new file is noticed. What's playing carries on if it's still the right one
     const now = Village.season(); await Backdrop.look(now); useBack(); if (now !== Village.season()) return;
-    const { season, rain } = Backdrop, base = Backdrop.SEASONS[now], name = base === 'spring-summer' ? 'Spring and summer' : 'Autumn and winter';
-    $('backState').textContent = `${name}: ${season ? 'using ' + season : 'no recording yet'}. Rain: ${rain ? 'using ' + rain : 'no recording yet'}.`;
-    for (const [n, id, file] of [['backVolumeRow', 'setBackVolume', season], ['rainVolumeRow', 'setRainVolume', rain]]) { $(n).hidden = !file; $(id).value = store.settings.backVolumes[file] ?? Backdrop.USUAL; }
+    $('backState').textContent = MIX.map(([, base, name]) => `${name}: ${Backdrop.fileOf(base) || 'no recording yet'}.`).join(' ');
+    for (const [id, base] of MIX) { const file = Backdrop.fileOf(base); $(id + 'VolumeRow').hidden = !file; volumeSlider(id).value = Backdrop.volumeOf(file); }
+    howFar();
   }
   addEventListener('weatherchange', useBack);
   $('setBack').onchange = e => { store.settings.back = e.target.checked; save(); useBack(); };
-  $('setBackVolume').oninput = e => { store.settings.backVolumes[Backdrop.season] = +e.target.value; save(); useBack(); };
-  $('setRainVolume').oninput = e => { store.settings.backVolumes[Backdrop.rain] = +e.target.value; save(); useBack(); };
+  for (const [id, base] of MIX) volumeSlider(id).oninput = e => { store.settings.backVolumes[Backdrop.fileOf(base)] = +e.target.value; save(); useBack(); Backdrop.sample(base); }; // you hear it while you're setting it, even when it's dry outside, or the wrong time of year
   // Not a link: the game's own browser forgets sign-ins, and the save waits until its windows are all closed.
   $('copyFreesound').onclick = async e => {
     const b = e.target;
@@ -771,14 +779,16 @@
     const focus = document.activeElement?.closest?.('.looks, .pencils') && document.activeElement, back = focus && [focus.name, focus.value];
     for (const [part, tiles] of Object.entries(lookTiles(parts, 'look-', drawLooks))) $('look-' + part).replaceChildren(...tiles);
     const pens = rival()?.pencils?.(drawLooks) || []; $('dotPencils').firstElementChild.textContent = playing === 'dots' ? 'Pencils and boxes' : playing === 'darts' ? 'Flights' : 'Counters'; $('dotPencils').hidden = !pens.length; $('dotPencils').lastElementChild.replaceChildren(...pens);
+    drawDyes($('styleDice'), $('styleDice').lastElementChild);
     if (back) document.querySelector(`[name="${back[0]}"][value="${back[1]}"]`)?.focus();
   }
   // A picture with a name for everything these parts of the table can be made of. `then` draws them again after one is picked.
+  const viewOf = x => ['table', 'tablewood'].includes(x.part) ? 'corner' : ['snaketray', 'serpents', 'ladders'].includes(x.part) ? x.part : ''; // the table has a picture of its corner, as there's hardly any of it to see round some boards
   function lookTiles(parts, prefix, then) {
     const clash = { dark: 'light', light: 'dark', darkside: 'lightside', lightside: 'darkside', darkmen: 'lightmen', lightmen: 'darkmen', ones: 'twos', twos: 'ones', bones: 'spots', spots: 'bones', gamfirst: 'gamsecond', gamsecond: 'gamfirst', hitpegs: 'misspegs', misspegs: 'hitpegs', mahtiles: 'mahbacks', mahbacks: 'mahtiles' };
     const items = parts.flatMap(part => Object.keys(LOOKS[part]).map(k => ({ part, k })));
-    const draw = (list, corner) => list.length ? Table3D.previews(list.map(({ part, k }) => ({ ...look, [part]: k })), 168, 99, corner) : [], rest = draw(items.filter(x => x.part !== 'tablewood')), wood = draw(items.filter(x => x.part === 'tablewood'), true); // the table's edge has a picture of its corner
-    const pics = hasGL ? items.map(x => (x.part === 'tablewood' ? wood : rest).shift()) : items.map(() => document.createElement('canvas'));
+    const pics_ = {}; if (hasGL) for (const view of new Set(items.map(viewOf))) pics_[view] = Table3D.previews(items.filter(x => viewOf(x) === view).map(({ part, k }) => ({ ...look, [part]: k })), 168, 99, view);
+    const pics = hasGL ? items.map(x => pics_[viewOf(x)].shift()) : items.map(() => document.createElement('canvas'));
     return Object.fromEntries(parts.map(part => [part, items.map((x, i) => [x, pics[i]]).filter(([x]) => x.part === part).map(([x, pic]) => {
       const input = el('input', { type: 'radio', name: prefix + part, value: x.k, checked: look[part] === x.k, disabled: look[clash[part]] === x.k, onchange: () => { look[part] = x.k; save(); useLook(); rival()?.refresh(); then(); } }); // both sides can't be red, nor a domino's spots the same as the rest of it, and so on
       return el('label', {}, input, pic, el('span', { textContent: LOOKS[part][x.k].name }));
@@ -790,7 +800,7 @@
     for (const [part, tiles] of Object.entries(lookTiles(Object.keys(ids), 'gen-', drawTables))) { $('gen-' + part).replaceChildren(...tiles); $(ids[part]).textContent = LOOKS[part][look[part]].name; }
     if (on) document.querySelector(`[name="${on[0]}"][value="${on[1]}"]`)?.focus();
   }
-  $('openStyle').onclick = () => whenStill(() => { remember('styleDialog'); $('styleDialog').showModal(); drawLooks(); });
+  $('openStyle').onclick = () => whenStill(() => { remember('styleDialog'); $('styleDialog').showModal(); drawLooks(); widen($('styleDialog'), $('styleParts')); $('styleDialog').scrollTop = 0; });
 
   // Changes show straight away, so you can see them. Cancel, or Esc, puts everything back as it was when the window opened.
   const before = {}; // for each window that's open
@@ -798,13 +808,13 @@
   function putBack(id) {
     const was = before[id], then = was && was !== JSON.stringify(store.settings) && JSON.parse(was); delete before[id]; if (was && id === 'settingsDialog' && full !== wasFull) setFull(wasFull); if (!then) return;
     const zoomed = store.settings.zoom;
-    Object.assign(look, then.look); Object.assign(store.settings, then, { look }); save();
+    Object.assign(look, then.look); Object.assign(store.settings, then, { look }); save(); nameWindow();
     Sound.setVolume(then.volume); Table3D.setView(then.view); if (then.zoom !== zoomed) { wide = then.zoom === 'out'; Table3D.setWide(wide); } drawView(); layout(); Table3D.setWear(then.wear); Shed.setWear(then.wear); Spider.show(!then.arachnophobia); useLook(); useBack(); usePaper();
     if (!busy) refreshSheet(); for (const b of Object.values(boards)) b.refresh(); applyDice();
   }
   for (const id of ['settingsDialog', 'styleDialog', 'playersDialog']) {
     const d = $(id); d.addEventListener('click', e => { if (e.target.closest('[data-keep]')) { delete before[id]; d.close(); } else if (e.target.closest('[data-cancel]')) { putBack(id); d.close(); } });
-    d.addEventListener('close', () => { if (!d.open) putBack(id); });
+    d.addEventListener('close', () => { if (d.open) return; putBack(id); if (id === 'settingsDialog') Backdrop.sample(''); });
   }
 
   // Pausing stops everything exactly where it is: pieces in the air, the pencil, the sounds and the computer.
@@ -829,12 +839,12 @@
     n.replaceChildren(...[...n.dataset.dice].map(v => face(+v, 'die', '#fffdf6', '#1c2750', '#1c2750')));
     if (score) n.append(Hand.number(score, 'rule' + i));
   });
-  // The rules and the settings are as wide as they need to be, in as many columns, for all of it to be seen without scrolling.
+  // The rules, the settings and Table style are as wide as they need to be, in as many columns, for all of it to be seen without scrolling.
   // If the window's too small for that, they take what there is and scroll.
   let widest = null; const GAP = 34, EDGES = 52;
   function widen(d, box, keep) { // keep: only ever add more
     for (const b of box.querySelectorAll('.beside')) b.classList.toggle('big', (b.querySelector('figure :is(svg, canvas)')?.getBoundingClientRect().width || 0) > 240); // too big a picture to have words beside it in a column
-    widest = { d, box }; const COLUMN = d.id === 'settingsDialog' ? 390 : 420, most = Math.max(1, Math.floor((innerWidth - 24 - EDGES + GAP) / (COLUMN + GAP))), from = keep ? +box.dataset.columns || 1 : 1;
+    widest = { d, box }; const COLUMN = { settingsDialog: 390, styleDialog: 306 }[d.id] || 420, most = Math.max(1, Math.floor((innerWidth - 24 - EDGES + GAP) / (COLUMN + GAP))), from = keep ? +box.dataset.columns || 1 : 1;
     for (let n = Math.min(from, most); n <= most; n++) { box.dataset.columns = n; box.style.columnCount = n > 1 ? n : ''; d.style.width = n > 1 ? `min(${n * COLUMN + (n - 1) * GAP + EDGES}px, calc(100vw - 24px))` : ''; d.classList.remove('whole'); if (d.scrollHeight <= d.clientHeight + 1) { d.classList.add('whole'); break; } } // with all of it in sight, there's nothing to jump to
   }
   addEventListener('resize', () => { if (widest?.d.open) widen(widest.d, widest.box); });
@@ -862,13 +872,22 @@
     $('setFull').checked = !!document.fullscreenElement; if (document.fullscreenElement) keepEsc(); else if (!leaving && Date.now() - asked > 1000) full = false;
   });
   $('setFull').onchange = e => setFull(e.target.checked);
+  // The program that starts the game keeps the window's size and place. It can't see the settings, so a space with no width on the end of the window's name tells it not to.
+  const nameWindow = () => { document.title = `Winnie’s Game Shed – ${VERSION}${store.settings.keepWindow ? '' : '\u200B'}`; };
+  $('setKeepWindow').onchange = e => { store.settings.keepWindow = e.target.checked; save(); nameWindow(); };
+  // In full screen there's a button in the middle of the very top of the screen for going back to a window, when the mouse is up there. Browsers have one of their own, which the program that starts the game keeps out of the way.
+  const TOP_ = location.hash === '#exe'; addEventListener('pointermove', e => {
+    const b = $('unfull'), on = TOP_ && !!document.fullscreenElement && e.pointerType !== 'touch' && (e.clientY < 10 || !b.hidden && e.clientY < 56 && Math.abs(e.clientX - innerWidth / 2) < 60); if (b.hidden !== on) return;
+    if (on) (document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('dialog[open]') || document.body).append(b); b.hidden = !on; // it goes in whichever window's in front, the shed included, or it couldn't be clicked
+  });
+  $('unfull').onclick = e => { e.stopPropagation(); setFull(false); $('unfull').hidden = true; };
   $('setStartFull').onchange = e => { store.settings.fullscreen = e.target.checked; save(); };
   $('setWear').onchange = e => { store.settings.wear = e.target.checked; save(); Table3D.setWear(store.settings.wear); Shed.setWear(store.settings.wear); usePaper(); };
 
   $('setArachnophobia').onchange = e => { store.settings.arachnophobia = e.target.checked; save(); Spider.show(!e.target.checked); };
 
   // The list of games, which is also the first thing you see.
-  document.title = `Winnie’s Game Shed – ${VERSION}`;
+  nameWindow();
   document.querySelectorAll('[data-version]').forEach(n => { n.textContent = VERSION; });
   const andList = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
   let started = false; // whether we've been in the shed since the game was opened
@@ -892,11 +911,17 @@
     for (const b of Object.values(boards)) b.hide(); Table3D.setPieces([]); Table3D.setStage(name); Table3D.rest(true); wide = store.settings.zoom === 'out'; Table3D.setWide(wide); drawView(); useLook();
     drawNet(); if (rival()) { layout(); rival().show(); layout(); } else showGame(); // once for the camera, and again when the slip and the buttons are there
   }
+  // The ones without a box are on the windowsill, so they come from there.
+  function fromSill(name) {
+    const from = Shed.sill({ klondike: 'sill', dots: 'pad', hanoi: 'tower' }[name]), { K, cloth, z } = CARDTABLE; if (name === 'klondike') { const p = from?.at(0, from.thing.hh, from.thing.hd); return rival().fetch(p && [p[0] / K, (p[1] - TABLE_Y) / K, (p[2] - z) / K]); }
+    const { foot, half } = rival().sits(), [x, y, o] = from ? from.ways : []; if (name === 'dots') return Unbox.fetch(from && { p: from.at(0, from.thing.hh, from.thing.hd * 2), axes: [x, o, y.map(v => -v)], size: from.thing.hw * from.unit / half }, foot); // the paper's leaning there
+    return Unbox.fetch(from && { p: from.at(0, 0, from.thing.hd), axes: [x, y, o], size: from.thing.hw * from.unit / half }, foot);
+  }
   // Walks up to it, wherever in the shed it is. The boxes on the shelf go out on the card table first.
   let walking = false; async function choose(name) {
     if (Shed.near || walking) return; if (!hasGL) { if (playing !== name) enter(name); return $('homeDialog').close(); }
-    walking = true; if (playing !== name) enter(name); else rival()?.show(); showShed(name); const own = inShed(); layout(); await Shed.go(own ? name : 'out', own ? nearRegion() : Table3D.outlook(), store.settings.view === 'low', wide, $('near'));
-    walking = false; if (!own) Table3D.rest(false); $('homeDialog').close(); if (own) rival().arrive?.(); layout(); if (own) Closeup.redraw();
+    walking = true; let flight = null; const fresh = onTable() !== name && !calm.matches && name !== 'darts', card = fresh && $(`play${name[0].toUpperCase() + name.slice(1)}`), boxed = card && Games.by[name].facts; if (boxed) await Unbox.ready(name, card); if (playing !== name) enter(name); else rival()?.show(); showShed(name); const own = inShed(); layout(); if (boxed) { Unbox.bring(Shed.shelf(card)); Shed.take(card); } else if (fresh) flight = fromSill(name); await Shed.go(own ? name : 'out', own ? nearRegion() : Table3D.outlook(), store.settings.view === 'low', wide, $('near'));
+    if (!own) Table3D.rest(false); if (boxed) { root.classList.add('unboxing'); await Unbox.open(); } else await flight; walking = false; $('homeDialog').close(); root.classList.remove('unboxing'); Shed.take(null); if (own) rival().arrive?.(); layout(); if (own) Closeup.redraw();
   }
   for (const g of Games.all) { Games.doorOf(g).onclick = () => choose(g.name); if (g.facts) $(g.name + 'Settings').onclick = () => openSettings(g.name); }
   $('playKlondike').onclick = $('playOut').onclick = () => choose(onTable()); // the card table, whatever's on it
@@ -976,14 +1001,11 @@
       n.disabled = locked; $(row).classList.toggle('locked', locked); $(note).textContent = locked ? o.lockNote || g.lockNote : '';
     }
     hintRows();
-    $('setHints').checked = store.settings.hints; $('setTotals').checked = store.settings.totals; $('setVolume').value = store.settings.volume;
+    $('setHints').checked = store.settings.hints; $('setTotals').checked = store.settings.totals; $('setVolume').value = store.settings.volume; $('setCradleVolume').value = store.settings.cradleVolume; howFar();
     $('setExit').checked = store.settings.confirmExit; $('setUndo').checked = store.settings.undo;
     $('setView').value = store.settings.view; $('setZoom').value = store.settings.zoom; $('setEvening').value = store.settings.evening; drawEvening();
     $('setBack').checked = store.settings.back; findBack();
-    $('setWear').checked = store.settings.wear; $('setArachnophobia').checked = store.settings.arachnophobia; $('setFull').checked = !!document.fullscreenElement; $('setStartFull').checked = store.settings.fullscreen;
-    const locked = !!inPlay();
-    $('setUndo').disabled = locked; $('undoRow').classList.toggle('locked', locked);
-    $('undoNote').textContent = locked ? 'Locked while a game is being played. You can change it before the first roll of a new game.' : '';
+    $('setWear').checked = store.settings.wear; $('setArachnophobia').checked = store.settings.arachnophobia; $('setFull').checked = !!document.fullscreenElement; $('setStartFull').checked = store.settings.fullscreen; $('setKeepWindow').checked = store.settings.keepWindow;
     if (part === 'shared') drawTables(); remember('settingsDialog'); $('settingsDialog').showModal(); widen($('settingsDialog'), $('settingsDialog').querySelector(`section[data-for="${part}"]`)); $('settingsDialog').scrollTop = 0;
   }
   $('overScores').onclick = () => { $('overDialog').close(); openScores(); };
@@ -1016,7 +1038,7 @@
   Table3D.setView(store.settings.view); Table3D.setWide(wide = store.settings.zoom === 'out'); Table3D.setWear(store.settings.wear); Table3D.onView(Shed.follow);
   Cradle.init($('cradle'), { // where a ball is in the window, and how big. There's no cradle by the dartboard
     at: (i, a) => { if (!hasGL || playing === 'darts' || root.dataset.effect) return null; const cards = inShed(); if (cards && (!Shed.near || Shed.moving)) return null; const p = Table3D.ballAt(i, a); if (cards) { const [x, y, k] = Shed.screen(p); return [x, y, k * 0.29]; } const [x, y] = Table3D.toScreen(p), [x2] = Table3D.toScreen([p[0] + 0.29, p[1], p[2]]); return [x, y, Math.abs(x2 - x)]; },
-    moved: Shed.swung, clack: Sound.clack,
+    moved: Shed.swung, clack: cradleSound,
   });
   Online.init(onlineApp); enter(GAMES[store.playing] ? store.playing : 'fivedive'); findBack();
   new ResizeObserver(layout).observe($('sheet'));

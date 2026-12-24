@@ -159,10 +159,15 @@ const Letters = app => {
     $('letPlay').hidden = !some; $('letBack').hidden = !some; $('letChallenge').hidden = !doubt; $('letAccept').hidden = !last; $('letShuffle').hidden = !free_ || some; $('letSwap').hidden = !free_ || some || !R.canSwap(s()); $('letPass').hidden = !free_ || some;
     $('letSwapGo').hidden = $('letSwapNo').hidden = !(me && swapping); $('letSwapGo').disabled = !swapping?.length; $('letSwapGo').textContent = swapping?.length ? `Swap ${many(swapping.length, 'letter')}` : 'Swap them'; $('letEnd').hidden = !g || over; $('letEnd').disabled = busy; $('status').textContent = message(); light(); if (!app.fits()) placeButtons();
   }
+  // Whether there's nothing at all you could play, if you've asked to be told. It's looked up once for each turn, a little at a time, and the message is put right when it's known.
+  let looked = { key: '', none: false }; function stuck() {
+    if (!set.letStuck || !canPlay()) return false; const key = JSON.stringify([s().board, [...mine()].sort((a, b) => a - b)]); if (looked.key === key) return looked.none; const mark = looked = { key, none: false };
+    R.find(s(), mine(), 5, false, () => new Promise(r => setTimeout(r))).then(all => { mark.none = !all.length; if (looked === mark && mark.none) refresh(); }); return false;
+  }
   function message() {
     if (!g) return 'Choose who’s playing to start a game.'; const p = s().turn, add = x => [said, x].filter(Boolean).join(' '); if (over) return busy ? said : 'Game over.'; if (busy) return said; if (s().out >= 0) return add(isCpu(p) ? '' : `${nameOf(p)}, challenge it or accept it.`); if (isCpu(p)) return add(`${nameOf(p)} is thinking…`); if (!open()) return add(`${nameOf(p)}’s turn.`);
     if (note) return note; if (swapping) return 'Click the letters you want to change. It uses up your turn.'; if (drag?.live) return 'Let go over a square.'; if (sel >= 0) return 'Now click the square it should go on.';
-    if (g.put.length) { if (set.letScore) { const r = R.judge(s(), g.put); if (r.ok) return `That would score ${r.score}. Press Play when you’re ready.`; } return 'Press Play when your word’s finished.'; } return add(`${nameOf(p)}, ${s().moves ? 'your turn.' : R.empty(s()) ? 'make the first word, across the star.' : 'your turn.'}`);
+    if (!g.put.length && stuck()) return add(`${nameOf(p)}, there’s no word you can make. ${R.canSwap(s()) ? 'Swap some letters, or pass.' : 'You’ll have to pass.'}`); if (g.put.length) { if (set.letScore) { const r = R.judge(s(), g.put); if (r.ok) return `That would score ${r.score}. Press Play when you’re ready.`; } return 'Press Play when your word’s finished.'; } return add(`${nameOf(p)}, ${s().moves ? 'your turn.' : R.empty(s()) ? 'make the first word, across the star.' : 'your turn.'}`);
   }
   function stopSwap() { swapping = null; settle(140); refresh(); }
   $('letPlay').onclick = play; $('letBack').onclick = () => { if (!canPlay()) return; g.put = []; sel = -1; note = ''; save(); settle(260).then(() => active && tap(0.2, 0, true)); refresh(); };

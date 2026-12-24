@@ -12,9 +12,10 @@ const Mahjong = app => {
   const stuck = () => !!g && left() > 0 && !R.pairs(g.board, g.tiles, there).length, plural = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
   // ---- the tiles ----
-  const lean = i => { const a = Math.sin(i * 12.9898 + (g ? g.sheet : 1)) * 43758.5, r = a - Math.floor(a); return Q.axis(0, 1, 0, (r - 0.5) * 0.016); }, sitting = i => M.place(g ? g.board : boardName(), i); // nobody lays them perfectly straight
+  const lean = i => { const a = Math.sin(i * 12.9898 + (g || laid || { sheet: 1 }).sheet) * 43758.5, r = a - Math.floor(a); return Q.axis(0, 1, 0, (r - 0.5) * 0.016); }, sitting = i => M.place(g ? g.board : boardName(), i); // nobody lays them perfectly straight
   const show_ = () => Table3D.setPieces([...M.board(), ...views.filter(Boolean), ...leaving]);
-  function lay() { there = g ? g.tiles.map(() => true) : []; if (g) g.gone.flat().forEach(i => { there[i] = false; }); leaving = []; views = there.map((t, i) => t ? M.tileAt(sitting(i), g.tiles[i], i + 1, lean(i)) : null); show_(); }
+  let laid = null; // until there's a game to play, it's set out ready for one, as { board, tiles, sheet }
+  function lay() { if (!g && laid?.board !== boardName()) laid = { board: boardName(), tiles: R.deal(boardName()).tiles, sheet: 1 + Math.floor(Math.random() * 1e6) }; const { tiles } = g || laid; there = tiles.map(() => true); if (g) g.gone.flat().forEach(i => { there[i] = false; }); leaving = []; views = there.map((t, i) => t ? M.tileAt(sitting(i), tiles[i], i + 1, lean(i)) : null); show_(); }
   function lift(i, up) { const v = views[i]; if (!v) return; const a = v.p[1], b = sitting(i)[1] + (up ? 0.16 : 0), job = v.job = {}; Table3D.animate(calm.matches ? 1 : 110, t => { if (v.job === job) v.p = [v.p[0], a + (b - a) * smooth(t), v.p[2]]; }); }
   function choose(i) {
     if (!canPlay() || !there[i]) return; shown = []; const why = R.bar(g.board, there, i), x = sitting(i)[0];
@@ -69,8 +70,8 @@ const Mahjong = app => {
 
   // ---- starting ----
   async function start(ids, same) { // the tiles are laid out a layer at a time
-    const here = ++run, board = same ? same.board : boardName(); over = false; busy = true; picked = -1; shown = []; note = ''; g = data.current = { ids: [ids[0]], board, tiles: same ? [...same.tiles] : R.deal(board).tiles, gone: [], hints: 0, sheet: 1 + Math.floor(Math.random() * 1e6) }; data.lineup = [ids[0]]; save(); lay(); refresh(); app.layout();
-    if (!calm.matches) {
+    const here = ++run, board = same ? same.board : boardName(), kept = !g && !same && laid?.board === board ? laid : null; laid = null; over = false; busy = true; picked = -1; shown = []; note = ''; g = data.current = { ids: [ids[0]], board, tiles: same ? [...same.tiles] : kept ? kept.tiles : R.deal(board).tiles, gone: [], hints: 0, sheet: kept ? kept.sheet : 1 + Math.floor(Math.random() * 1e6) }; data.lineup = [ids[0]]; save(); lay(); refresh(); app.layout();
+    if (!calm.matches && !kept) {
       const places = LAYOUTS[board].places, top = Math.max(...places.map(p => p[2])) + 1, homes = views.map(v => v.p), wait_ = places.map((p, i) => (p[2] + (p[0] / 30 + p[1] / 60) * 0.9 + (i * 7 % 5) * 0.02) / (top + 0.4) * 0.8), LAND = 0.2, total = 900 + top * 260; let heard = 0;
       views.forEach((v, i) => { v.p = [homes[i][0], 40, homes[i][2]]; }); await Table3D.animate(total, t => { if (here !== run) return; let down = 0; views.forEach((v, i) => { const u = Math.max(0, Math.min(1, (t - wait_[i]) / LAND)), e = 1 - (1 - u) ** 2, h = homes[i]; v.p = u ? [h[0], h[1] + (1 - e) * 4.5, h[2] + (1 - e) * 2] : [h[0], 40, h[2]]; if (u >= 1) down++; }); if (down >= heard + 9) { heard = down; Sound.piece(sound(), felt(), 0.16 + Math.random() * 0.1, (Math.random() - 0.5) * 8); } }); if (here !== run) return; views.forEach((v, i) => { v.p = homes[i]; });
     }
@@ -88,7 +89,7 @@ const Mahjong = app => {
     t.innerHTML = `<svg viewBox="${x0} ${y0} ${W} ${H}" aria-hidden="true">${l.places.map(([x, y, z]) => `<rect x="${x / 2 * 0.76 + 0.03 - z * 0.05}" y="${y / 2 + 0.03 - z * 0.07}" width=".7" height=".94" rx=".1" fill="${['#c9ab74', '#d8c08d', '#e6d3a6', '#f2e4c0', '#fdf4d8'][z]}"/>`).join('')}</svg>`; return t.content.firstChild;
   }
   function choices(made, then) {
-    const tile = k => { const input = el('input', { type: 'radio', name: 'shape', value: k, checked: k === boardName(), onchange: () => { set.mahBoard = k; save(); then(); } }); return el('label', { title: `${LAYOUTS[k].count} tiles` }, input, picture(k), el('span', { textContent: LAYOUTS[k].name })); };
+    const tile = k => { const input = el('input', { type: 'radio', name: 'shape', value: k, checked: k === boardName(), onchange: () => { set.mahBoard = k; save(); if (!g && active) lay(); then(); } }); return el('label', { title: `${LAYOUTS[k].count} tiles` }, input, picture(k), el('span', { textContent: LAYOUTS[k].name })); };
     return [el('legend', { textContent: 'Layout' }), el('div', { className: 'looks shapes layouts' }, ...Object.keys(LAYOUTS).map(tile)), ...[['mahtiles', 'Tiles'], ['mahbacks', 'Backs']].map(([part, name]) => el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: name })), ...made(part, name)))];
   }
 

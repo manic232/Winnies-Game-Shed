@@ -25,10 +25,10 @@ const Chess = app => {
   const size = k => Chessmen.SIZE[look.set][k]; // [radius of its foot, height]
 
   // ---- where things go ----
-  const YAW = a => Q.axis(0, 1, 0, a), way = side => side === g.near ? 0 : Math.PI; // pieces face the other player
+  const YAW = a => Q.axis(0, 1, 0, a), way = side => side === (g ? g.near : LIGHT) ? 0 : Math.PI; // pieces face the other player
   const turned = (s, k) => round(YAW(way(s) + (k === 2 ? rand(-0.3, 0.3) : k === 3 ? (Math.random() < 0.5 ? -1 : 1) * rand(1.1, 1.9) : k === 6 ? rand(-0.14, 0.14) : rand(0, 6.28))));
   function centre(sq) { // of a square, with the near player's side at the bottom
-    const f = g.near === LIGHT ? 1 : -1; return [BOARD.x + f * (ChessRules.colOf(sq) - 3.5) * SQUARE, BOARD.z - f * (ChessRules.rowOf(sq) - 3.5) * SQUARE];
+    const f = g?.near === DARK ? -1 : 1; return [BOARD.x + f * (ChessRules.colOf(sq) - 3.5) * SQUARE, BOARD.z - f * (ChessRules.rowOf(sq) - 3.5) * SQUARE];
   }
   const stray = k => (Math.random() + Math.random() + Math.random() - 1.5) * k; // nobody puts a piece down dead centre
   const spotOn = sq => { const [x, z] = centre(sq); return round([x + stray(0.075), 0, z + stray(0.075)]); };
@@ -40,8 +40,10 @@ const Chess = app => {
   const freeSlot = to => { for (let s = 0; ; s++) if (!g.men.some(m => m.sq < 0 && m.to === to && m.slot === s)) return s; };
   const aside = (i, to) => { const m = g.men[i], slot = freeSlot(to); Object.assign(m, { sq: -1, to, slot, p: pileSpot(to, slot), o: round(YAW(rand(0, 6.28))) }); };
 
+  const fresh = () => { const men = []; ChessRules.start().b.forEach((v, sq) => { if (v) { const s = Math.sign(v), k = Math.abs(v); men.push({ s, k, sq, p: spotOn(sq), o: turned(s, k), seed: men.length + 1 }); } }); return men; };
+  let laid = null; // until there's a game to play, it's set out ready for one
   function showMen() { // puts everything straight where it belongs
-    views = g ? g.men.map(m => ({ p: [...m.p], q: m.o, side: PART[m.s], kind: m.k, seed: m.seed, glow: 0 })) : []; Table3D.setPieces(views);
+    views = (g ? g.men : laid ??= fresh()).map(m => ({ p: [...m.p], q: m.o, side: PART[m.s], kind: m.k, seed: m.seed, glow: 0 })); Table3D.setPieces(views);
   }
   const click = (side, power, x, off = false) => Sound.piece(LOOKS[PART[side]][look[PART[side]]].sound, off ? LOOKS.table[look.table].sound : LOOKS.chequers[look.chequers].sound, power, x);
 
@@ -246,7 +248,7 @@ const Chess = app => {
   }
   function showHints() {
     if (!active) return; const on = set.chessMoves && canPlay(), can = on && !picked ? movable() : new Set(), take = new Set(on && picked ? picked.routes.filter(m => m.took && m.at === m.to).map(m => m.at) : []);
-    views.forEach((v, i) => { v.glow = can.has(g.men[i].sq) ? 0.40 : take.has(g.men[i].sq) ? 0.75 : 0; });
+    views.forEach((v, i) => { v.glow = !g ? 0 : can.has(g.men[i].sq) ? 0.40 : take.has(g.men[i].sq) ? 0.75 : 0; });
     Table3D.setHints(on && picked ? [...new Set(picked.routes.map(m => m.to))].map(centre) : []);
   }
 
@@ -316,14 +318,14 @@ const Chess = app => {
   // ---- starting ----
   async function start(ids) {
     if (Online.far(ids) && !await Online.agree('chess', ids)) return; 
-    const here = ++run, old = views, cpu = ids.map(id => !!levelOf(player(id))), first = ChessRules.start(); over = false; picked = null; note = ''; busy = true;
+    const here = ++run, old = views, kept = g ? null : laid, cpu = ids.map(id => !!levelOf(player(id))); laid = null; over = false; picked = null; note = ''; busy = true;
     g = data.current = { ids: [...ids], near: cpu[0] && !cpu[1] ? DARK : LIGHT, turn: LIGHT, castle: 15, ep: -1, half: 0, n: 0, seen: [], men: [], sheet: 1 + Math.floor(Math.random() * 1e6) }; // a person playing a computer sits nearest
-    Online.begun('chess', g); first.b.forEach((v, sq) => { if (v) { const s = Math.sign(v), k = Math.abs(v); g.men.push({ s, k, sq, p: spotOn(sq), o: turned(s, k), seed: g.men.length + 1 }); } });
+    Online.begun('chess', g); g.men = fresh(); if (kept) g.men.forEach((m, i) => { if (Math.hypot(m.p[0] - kept[i].p[0], m.p[2] - kept[i].p[2]) < 0.4) Object.assign(m, { p: kept[i].p, o: kept[i].o }); });
     data.lineup = [...ids]; save(); showMen(); refresh(); app.layout();
     // Set out by hand, from wherever the last game left them.
     if (!calm.matches) {
       views.forEach((v, i) => { const from = old[i]; if (from) { v.p = [...from.p]; v.q = from.q; } else v.p = [rand(-3, 3), 1.2, g.men[i].s === g.near ? 13 : -15]; });
-      await Promise.all(views.map((v, i) => wait((i < 16 ? i : 31 - i) * 60).then(() => here === run && carry(i, 720, 1.75)).then(() => { if (here === run) click(g.men[i].s, rand(0.14, 0.26), g.men[i].p[0]); })));
+      await Promise.all(views.map((v, i) => kept && v.p[0] === g.men[i].p[0] && v.p[2] === g.men[i].p[2] ? null : wait((i < 16 ? i : 31 - i) * 60).then(() => here === run && carry(i, 720, 1.75)).then(() => { if (here === run) click(g.men[i].s, rand(0.14, 0.26), g.men[i].p[0]); })));
     }
     if (here !== run) return; busy = false; refresh(); computerTurn();
   }

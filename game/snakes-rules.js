@@ -5,8 +5,8 @@ const SnakesRules = (() => {
   const at = n => { const r = Math.floor((n - 1) / 10), c = (n - 1) % 10; return [(r % 2 ? 9 - c : c) + 0.5, r + 0.5]; }; // the middle of a square
   const numberAt = (c, r) => r * 10 + (r % 2 ? 9 - c : c) + 1;
 
-  // How wide each is, from its middle, and how many rows they climb or drop. A couple are long, and most are short.
-  const WIDE = { snake: 0.15, ladder: 0.24 }, DROPS = [[7, 8], [4, 6], [3, 5], [3, 4], [2, 3], [2, 3], [1, 2], [1, 2]], CLIMBS = [[6, 7], [4, 5], [3, 4], [2, 4], [2, 3], [1, 2], [1, 2], [1, 1]];
+  // How wide each is, from its middle, and how many rows they climb or drop. A couple are long, and most are short. The first snake can be any length, because it's the one that waits just before the end.
+  const WIDE = { snake: 0.15, ladder: 0.24 }, DROPS = [[1, 8], [5, 7], [3, 5], [3, 4], [2, 3], [2, 3], [1, 2], [1, 2]], CLIMBS = [[6, 7], [4, 5], [3, 4], [2, 4], [2, 3], [1, 2], [1, 2], [1, 1]];
 
   // The line down the middle of a snake, from its head to its tail, or of a ladder, from its foot to its top.
   function spine({ from, to, bend, start }) {
@@ -26,8 +26,8 @@ const SnakesRules = (() => {
       for (const [kind, [lo, hi], i] of order) {
         let done = false;
         for (let n = 0; n < 260 && !done; n++) {
-          const rows = pick(lo, hi), low = pick(kind === 'ladder' && i > 4 ? 0 : 0, 9 - rows), top = low + rows, c = pick(0, 9), d = Math.max(0, Math.min(9, c + pick(-Math.min(4, rows + 1), Math.min(4, rows + 1))));
-          if (kind === 'snake' && i === 0 && top !== 9) continue; // there's always one near the end
+          const rows = pick(lo, hi), low = pick(kind === 'ladder' && i > 4 ? 0 : 0, 9 - rows), top = low + rows, c = pick(0, 9), near = kind === 'snake' && i === 0, d = near ? pick(1, 3) : Math.max(0, Math.min(9, c + pick(-Math.min(4, rows + 1), Math.min(4, rows + 1))));
+          if (near && (top !== 9 || Math.abs(c - d) > Math.min(4, rows + 1))) continue; // there's always one on 97, 98 or 99
           const foot = numberAt(c, low), head = numberAt(d, top); if (used.has(foot) || used.has(head)) continue;
           const x = kind === 'snake' ? { kind, from: head, to: foot, bend: Math.round(rand(0.20, 0.34) * 100) / 100 * (Math.random() < 0.5 ? -1 : 1), start: Math.round(rand(-0.5, 0.5) * 100) / 100 } : { kind, from: foot, to: head }, s = spine(x), pts = dense(s);
           if (pts.some(p => p[0] < 0.22 || p[1] < 0.22 || p[0] > 9.78 || p[1] > 9.78)) continue;

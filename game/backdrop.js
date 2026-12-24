@@ -6,8 +6,10 @@ const Backdrop = (() => {
   const TYPES = ['mp3', 'ogg', 'wav', 'm4a', 'flac', 'opus'];
   // It's a sleepy village, so it goes quiet at night: the sound sinks as it gets dark outside, and comes back as it gets light.
   let dark = 0, asked = 0; const day = () => { const t = Date.now(); if (t - asked > 2000 || !asked) { asked = t; dark = Daylight.evening(); } return 1 - dark; };
-  const want = { held: false, on: true, raining: false, volumes: {}, master: 0.8 }, USUAL = 0.4; // volumes: how loud each recording should be, by its name
-  const made = () => ({ name: '', decks: [], live: 0, look: 0 }), season = made(), rain = made(), both = [season, rain]; let old = [], timer = null;
+  const want = { held: false, on: true, raining: false, volumes: {}, master: 0.8 }; // volumes: how loud each recording should be, by its name
+  let trying = '', ends = 0; // the one that's being heard while its volume's set, and until when
+  const made = () => ({ name: '', decks: [], live: 0, look: 0 }), season = made(), rain = made(), other = made(), all = [season, rain, other]; // other: the one for the other half of the year, which is only heard while its volume's being set
+  let old = [], timer = null;
 
   // A web page can't list a folder, so it tries each name the file could have. Windows often
   // hides the ".mp3", which makes it easy to end up with "Oak.mp3.mp3", so that's allowed too.
@@ -22,49 +24,54 @@ const Backdrop = (() => {
 
   // Looks for a recording, and changes over to it if it isn't the one that's playing already.
   async function use(track, base) {
-    const mine = ++track.look, found = await find(base); if (mine !== track.look || found === track.name) return; // it changed again meanwhile, or nothing's different
+    track.base = base; const mine = ++track.look, found = await find(base); if (mine !== track.look || found === track.name) return; // it changed again meanwhile, or nothing's different
     track.name = found; old.push(...track.decks); old.forEach(d => { d.to = 0; }); track.live = 0;
-    track.decks = found ? [0, 1].map(() => ({ el: Object.assign(new Audio(FOLDER + encodeURIComponent(found)), { preload: 'auto' }), fade: 0, to: 0, loud: 0 })) : [];
+    track.decks = found ? [0, 1].map(() => ({ el: Object.assign(new Audio(FOLDER + encodeURIComponent(found)), { preload: track === other ? 'none' : 'auto' }), fade: 0, to: 0, loud: 0 })) : [];
   }
-  const look = when => Promise.all([use(season, SEASONS[when]), use(rain, RAIN)]);
+  const look = when => Promise.all([use(season, SEASONS[when]), use(rain, RAIN), use(other, SEASONS[when === 'spring' || when === 'summer' ? 'winter' : 'summer'])]);
 
   // Each has two players that take turns. One fades in over the end of the other, so there's no gap or bump.
-  const volume = track => want.volumes[track.name] ?? USUAL;
-  const wanted = track => !!track.name && !want.held && want.on && volume(track) > 0 && want.master > 0 && !document.hidden && day() > 0.004 && (track !== rain || want.raining);
+  const usual = name => name === rain.name ? 0.4 : 0.2, volumeOf = name => want.volumes[name] ?? usual(name), volume = track => volumeOf(track.name);
+  const tried = track => trying && performance.now() < ends && track.base === trying;
+  const wanted = track => !!track.name && tried(track) && want.master > 0 && !document.hidden || !!track.name && track !== other && !(track === season && tried(other)) && !want.held && want.on && volume(track) > 0 && want.master > 0 && !document.hidden && day() > 0.004 && (track !== rain || want.raining);
   const overlap = el => Math.min(4, el.duration / 3) || 4; // seconds
   function play(d) { // the browser refuses until the first click
     d.to = 1; d.el.play().catch(e => { if (e.name !== 'AbortError') d.to = d.fade = 0; });
   }
   function update() {
-    for (const track of both) {
+    for (const track of all) {
       const { decks, live } = track;
       if (wanted(track)) { if (decks[live].el.paused) play(decks[live]); else decks[live].to = 1; }
       else if (document.hidden) decks.forEach(d => { d.el.pause(); d.fade = d.to = 0; });
       else decks.forEach(d => { d.to = 0; });
     }
+    if (trying && performance.now() >= ends) trying = '';
     if (document.hidden) old.forEach(d => { d.el.pause(); d.fade = d.to = 0; });
-    if (!timer && (old.length || both.some(t => t.decks.length))) timer = setInterval(step, 40);
+    if (!timer && (old.length || all.some(t => t.decks.length))) timer = setInterval(step, 40);
   }
   function step() {
-    for (const track of both) {
+    for (const track of all) {
       const { decks } = track, now = decks[track.live], on = wanted(track);
       if (now && now.to && now.el.duration - now.el.currentTime < overlap(now.el)) { // nearly over: start the other one
         now.to = 0; track.live = 1 - track.live; decks[track.live].el.currentTime = 0; play(decks[track.live]);
       }
-      for (const d of decks) { d.loud = Math.min(1, volume(track) ** 2 * want.master / 0.8) * day(); turn(d, on || track === rain && !want.held && want.on ? overlap(d.el) : 0.8); } // a shower comes on and clears up gently
+      for (const d of decks) { d.loud = Math.min(1, volume(track) ** 2 * want.master / 0.8) * (tried(track) ? 1 : day()); turn(d, trying && !(on && want.on && want.raining) ? 0.3 : on || track === rain && !want.held && want.on ? overlap(d.el) : 0.8); } // a shower comes on and clears up gently
     }
     for (const d of old) turn(d, 0.8);
     old = old.filter(d => { if (d.fade > 0) return true; d.el.removeAttribute('src'); d.el.load(); return false; }); // lets go of the file
-    if (!old.length && both.every(t => t.decks.every(d => d.el.paused && !d.to))) { clearInterval(timer); timer = null; }
+    if (!old.length && all.every(t => t.decks.every(d => d.el.paused && !d.to))) { clearInterval(timer); timer = null; }
   }
   function turn(d, seconds) { // up or down a little
     const by = 0.04 / seconds; d.fade = d.to > d.fade ? Math.min(1, d.fade + by) : Math.max(0, d.fade - by);
     d.el.volume = d.loud * Math.sin(d.fade * Math.PI / 2); if (!d.to && !d.fade && !d.el.paused) d.el.pause();
   }
   setInterval(update, 20000); // for when it's getting light
+  // Lets you hear one of them while you're setting its volume, whatever the weather and the time of day. It stops a couple of seconds after you do.
+  let done = 0; function sample(which) { clearTimeout(done); trying = which || trying; ends = which ? performance.now() + 2500 : 0; update(); if (which) done = setTimeout(update, 2550); }
+  const fileOf = base => all.find(t => t.base === base)?.name || ''; // what there is for a season or the rain
   function set(changes) { asked = 0; Object.assign(want, changes); update(); }
-  for (const e of ['click', 'keydown']) addEventListener(e, () => { if (both.some(t => wanted(t) && t.decks[t.live].el.paused)) update(); }, { capture: true });
+  for (const e of ['click', 'keydown']) addEventListener(e, () => { if (all.some(t => wanted(t) && t.decks[t.live].el.paused)) update(); }, { capture: true });
   document.addEventListener('visibilitychange', update);
 
-  return { look, set, USUAL, SEASONS, get season() { return season.name; }, get rain() { return rain.name; }, get playing() { return both.flatMap(t => t.decks.filter(d => !d.el.paused).map(d => [t.name, d.el.currentTime, d.el.volume])); } };
+  return { look, set, sample, volumeOf, fileOf, SEASONS, RAIN, get playing() { return all.flatMap(t => t.decks.filter(d => !d.el.paused).map(d => [t.name, d.el.currentTime, d.el.volume])); } };
 })();

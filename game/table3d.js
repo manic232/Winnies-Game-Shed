@@ -122,14 +122,14 @@ vec3 finish(vec3 c) {
   const FLOOR = TABLE_Y - (CARDTABLE.TOP + CARDTABLE.cloth) * CARDTABLE.K; // how far down the shed's floor is
   const DIE_VS = `#version 300 es
 layout(location=0) in vec3 aPos;
-uniform mat4 uVP, uModel;
-out vec3 vObj, vPos;
-void main() { vObj = aPos; vPos = (uModel * vec4(aPos, 1.0)).xyz; gl_Position = uVP * vec4(vPos, 1.0); }`;
+uniform mat4 uVP, uModel, uCarry;
+out vec3 vObj, vPos, vAt;
+void main() { vObj = aPos; vPos = (uModel * vec4(aPos, 1.0)).xyz; vAt = (uCarry * vec4(vPos, 1.0)).xyz; gl_Position = uVP * vec4(vAt, 1.0); }`;
   const DIE_FS = COMMON + `
 uniform mat4 uModel;
 uniform vec3 uBase, uPip, uFelt;
 uniform float uClear, uGlow, uDrop, uWear, uSeed;
-in vec3 vObj, vPos;
+in vec3 vObj, vPos, vAt; uniform mat4 uCarry;
 out vec4 o;
 float spot(vec2 uv, vec2 c, inout vec2 at) { float d = length(uv - c); if (d < length(at)) at = uv - c; return d; }
 void main() {
@@ -161,8 +161,8 @@ void main() {
   vec2 sv = mat2(0.83, 0.56, -0.56, 0.83) * wuv;
   float scratch = uWear * smoothstep(0.70, 0.78, texture(uNoise, sv * vec2(0.035, 1.3)).b) * smoothstep(0.46, 0.60, texture(uNoise, sv * 0.35 + 0.2).r) * (1.0 - pip);
   n = normalize(n + (vec3(g1, g2, g1 * g2 * 2.0) - 0.5) * nick * 0.9);
-  vec3 N = normalize(mat3(uModel) * n), E = normalize(uEye - vPos), L = uLight;
-  float ndl = max(dot(N, L), 0.0), ndv = max(dot(N, E), 0.0), sh = shadow(vPos + N * 0.02, ndl);
+  mat3 way = mat3(uCarry); vec3 N = normalize(mat3(uModel) * n), E = normalize((uEye - vAt) * way), L = normalize(uLight * way);
+  float ndl = max(dot(N, L), 0.0), ndv = max(dot(N, E), 0.0), sh = shadow(vAt + normalize(way * N) * 0.02, ndl);
   float low = mix(0.45, 1.0, smoothstep(0.0, 0.75, vPos.y + uDrop));
   vec3 base = mix(uBase, uPip * (1.0 - uWear * 0.22 * smoothstep(0.35, 0.75, g2 + length(at) / rad * 0.25)), pip);
   base = mix(base, base * 0.72 + 0.075, max(nick * 0.6, scratch * 0.24));
@@ -183,10 +183,10 @@ void main() {
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNor;
 layout(location=2) in vec3 aMat;
-uniform mat4 uVP, uModel;
-out vec3 vPos, vNor, vMat, vObj; out float vTop;
+uniform mat4 uVP, uModel, uCarry; uniform float uAll; // uCarry: while a game's being taken out of its box, how this part's been moved from its place on the table. uAll: it's all being moved, and not just what isn't the table
+out vec3 vPos, vNor, vMat, vObj, vAt; out float vTop;
 void main() {
-  vTop = aNor.y; vObj = aPos; vPos = (uModel * vec4(aPos, 1.0)).xyz; vNor = mat3(uModel) * aNor; vMat = aMat; gl_Position = uVP * vec4(vPos, 1.0); }`;
+  vTop = aNor.y; vObj = aPos; vPos = (uModel * vec4(aPos, 1.0)).xyz; vNor = mat3(uModel) * aNor; vMat = aMat; vAt = (uAll > 0.5 || aMat.x > 0.5) ? (uCarry * vec4(vPos, 1.0)).xyz : vPos; gl_Position = uVP * vec4(vAt, 1.0); }`;
   const SCENE_FS = COMMON + `
 uniform vec4 uTray[2];
 uniform vec3 uFelt;
@@ -203,7 +203,8 @@ uniform int uScuffs; uniform vec4 uScuff[5]; uniform float uScuffTurn[5]; // whe
 uniform int uBack; uniform vec3 uBackTint; uniform float uBackClear; // the other side of a disc
 uniform sampler2D uLetters; uniform float uLettered; // a to h and 1 to 8, round a chess board
 uniform sampler2D uPrint; uniform vec4 uPrintAt, uPrintBox; uniform float uPrintTop; // something printed on top: which part of the picture, the place it covers as a corner and a size, and the height it starts at
-in vec3 vPos, vNor, vMat, vObj; in float vTop; // vTop: how far this part of it faces up when the thing's standing the usual way
+uniform mat4 uCarry; uniform float uAll, uAway; // uAway: 1 when the game isn't on the table, so it doesn't shade it
+in vec3 vPos, vNor, vMat, vObj, vAt; in float vTop; // vTop: how far this part of it faces up when the thing's standing the usual way
 out vec4 o;
 vec3 base, N;
 float gloss = 1.0, shine = 0.0, metal = 0.0, haze = 1.0, alpha = 1.0;
@@ -566,7 +567,7 @@ void shed() {
   o = vec4(finish(c * far_), 1.0);
 }
 void main() {
-  vec3 E = normalize(uEye - vPos), L = uLight;
+  mat3 way = uAll > 0.5 || vMat.x > 0.5 ? mat3(uCarry) : mat3(1.0); vec3 E = normalize((uEye - vAt) * way), L = normalize(uLight * way); // it's lit as if it were in its place, with the light coming from the other way
   N = normalize(vNor);
   float ao = 1.0, hint = 0.0;
   if (vMat.x < -0.5) { shed(); return; }
@@ -643,7 +644,7 @@ void main() {
     float gap = max(length(d.xz) - uPiece[i].w, 0.0);
     ao *= 1.0 - 0.50 * exp(-gap * 6.5 - max(d.y - ${PIECE.h.toFixed(2)}, 0.0) * 3.0) * max(N.y, 0.0);
   }
-  float ndl = max(dot(N, L), 0.0), ndv = max(dot(N, E), 0.0), sh = shadow(vPos + normalize(vNor) * 0.02, ndl);
+  float ndl = max(dot(N, L), 0.0), ndv = max(dot(N, E), 0.0), sh = shadow(vAt + normalize(way * vNor) * 0.02, ndl); if (vMat.x < 0.5) ao = mix(ao, 1.0, uAway);
   if (uBare > 0.5 && vMat.x < 0.5) { vec3 full = KEY * ndl * 0.62 + uAmb; o = vec4(0.0, 0.0, 0.0, 1.0 - pow(dot(KEY * ndl * sh * 0.62 + uAmb * ao, vec3(1.0)) / dot(full, vec3(1.0)), 0.60)); return; }
   vec3 H = normalize(L + E), R = reflect(-E, N);
   vec3 c = base * (1.0 - metal) * (KEY * ndl * sh * 0.62 + uAmb * ao);
@@ -667,8 +668,9 @@ void main() {
 }`;
   const DEPTH_VS = `#version 300 es
 layout(location=0) in vec3 aPos;
-uniform mat4 uVP, uModel;
-void main() { gl_Position = uVP * uModel * vec4(aPos, 1.0); }`;
+layout(location=2) in vec3 aMat;
+uniform mat4 uVP, uModel, uCarry; uniform float uAll;
+void main() { vec3 vPos = (uModel * vec4(aPos, 1.0)).xyz, at = (uAll > 0.5 || aMat.x > 0.5) ? (uCarry * vec4(vPos, 1.0)).xyz : vPos; gl_Position = uVP * vec4(at, 1.0); }`;
   const DEPTH_FS = `#version 300 es
 precision mediump float;
 void main() {}`;
@@ -700,8 +702,9 @@ void main() {}`;
     for (let i = 0; i < stride / 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, stride * 4, i * 12); }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(index), gl.STATIC_DRAW);
+    const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; for (let i = 0; i < data.length; i += stride) for (let k = 0; k < 3; k++) { const v = data[i + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
     gl.bindVertexArray(null);
-    return { vao, n: index.length };
+    return { vao, n: index.length, lo, hi };
   }
   let solids = new Map(), prints = new Map(); // the meshes made from the shapes in SCENES, and the pictures printed on them
   const meshOf = s => { let m = solids.get(s); if (!m) solids.set(s, m = mesh(s.v, 9, s.idx)); return m; };
@@ -1092,7 +1095,19 @@ void main() {}`;
       ...Array.from({ length: 24 }, (_, i) => { const { x, way } = GammonBoard.column(i + 1, true); return { p: [x, 0, G.z + way * G.hz], q: way > 0 ? still : turned, rack: gamKit.point, of: pair(i % 2), seed: i % 7 + 1, over: true, glow: lit(i + 1) }; }),
       ...(c ? [{ p: c.p, q: c.q, rack: gamKit.cubes[c.n] ??= solid(GammonBoard.cube(c.n)), ink: [0.70, 0.64, 0.50], back: [0.10, 0.012, 0.012], seed: 4, over: true, glow: c.glow || 0 }] : [])];
   }
-  const men = () => stage === 'fivedive' ? [] : stage === 'dots' ? empty || previews.inside ? [] : sheetOf(quiet) : stage === 'gammon' ? [...gamParts(), ...pieces] : stage === 'four' ? [...rackParts(), ...pieces] : stage === 'peg' ? [...pegParts(), ...pieces] : stage === 'dominoes' ? [...slotParts(), ...pieces] : pieces, shapeOf = d => d.shape ? meshOf(d.shape) : d.rack ? d.rack : d.tile >= 0 ? tileOf(d.tile) : stage === 'peg' ? pegKit.peg : stage === 'four' ? rack.chip : d.kind ? kitOf(look.set)[d.kind] : d.side ? pieceMesh : discMesh, footOf = d => d.foot ? d.foot : stage === 'peg' ? 0.19 : stage === 'four' ? FOUR.r : d.kind ? Chessmen.SIZE[look.set][d.kind][0] : PIECE.r;
+  const men = () => stage === 'fivedive' ? [] : stage === 'dots' ? empty || previews.inside ? [] : sheetOf(quiet || !!carry) : stage === 'gammon' ? [...gamParts(), ...pieces] : stage === 'four' ? [...rackParts(), ...pieces] : stage === 'peg' ? [...pegParts(), ...pieces] : stage === 'dominoes' ? [...slotParts(), ...pieces] : pieces, shapeOf = d => d.shape ? meshOf(d.shape) : d.rack ? d.rack : d.tile >= 0 ? tileOf(d.tile) : stage === 'peg' ? pegKit.peg : stage === 'four' ? rack.chip : d.kind ? kitOf(look.set)[d.kind] : d.side ? pieceMesh : discMesh, footOf = d => d.foot ? d.foot : stage === 'peg' ? 0.19 : stage === 'four' ? FOUR.r : d.kind ? Chessmen.SIZE[look.set][d.kind][0] : PIECE.r;
+  // A game being taken out of its box, which unbox.js works out. carry has how each part's been moved from its place on the table, as { p, q, size }: `stage` for a board that's part of the table, `men` and `dice` for the rest, where
+  // each of the men may be drawn as several other shapes, if it's folded, `away`, how far the board is from the table, and `around`, corners it's all between. Those in `late` haven't got to their places yet, so they don't shade them. parcel is the box, and it's put on top of all that.
+  let carry = null, parcel = [], crate = {}; const crated = k => typeof crate[k] === 'function' ? crate[k] = solidOf(crate[k]()) : crate[k];
+  function setCarry(to, list = [], shapes = {}) { carry = to; parcel = list; for (const k in shapes) crate[k] ??= shapes[k]; redraw(); }
+  const GONE = { p: [0, -90, 0], q: [0, 0, 0, 1] }, carrying = () => carry && !empty, boxed = () => parcel.map(d => ({ ...d, rack: crated(d.rack) })), carried = (u, by, all) => { gl.uniformMatrix4fv(u.uCarry, false, by ? modelOf(by) : IDENTITY); if (u.uAll) gl.uniform1f(u.uAll, all ? 1 : 0); };
+  const moved = (d, i) => { const by = carrying() && !carry.gone && carry.men?.[i]; return by ? Array.isArray(by) ? by.map(b => [b.rack ? crated(b.rack) : shapeOf(d), b]) : [[shapeOf(d), by]] : carrying() && carry.gone ? [] : [[shapeOf(d), null]]; }; // [shape, how it's moved] for everything a part's drawn as
+  const stagedBy = () => carrying() ? carry.gone ? GONE : carry.stage : null, dieBy = i => carrying() ? carry.gone ? GONE : carry.dice?.[i] : null;
+  const boxAround = () => (carry?.around || []).concat(parcel.flatMap(d => [-1, 1].flatMap(a => [0, d.high || 2].flatMap(b => [-1, 1].map(c => { const h = (d.half || 4.7) + 0.1, v = Q.rot(d.q, [a * h * d.size, b * d.size, c * h * d.size]); return d.p.map((p, i) => p + v[i]); })))));
+  function parts() { // everything the game's made of and where it goes, for unbox.js
+    const size = m => [m.lo, m.hi], at = (d, m) => ({ p: d.p, q: d.q, size: d.size || 1, box: size(m), side: d.side, kind: d.kind, over: !!d.over, own: !!d.shape || !!d.rack });
+    return { men: men().map(d => at(d, shapeOf(d))), dice: thrown().map(d => at(d, dieMesh)) };
+  }
   function drawShadows(shown, list) {
     gl.enable(gl.DEPTH_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo);
@@ -1101,8 +1116,8 @@ void main() {}`;
     gl.useProgram(depthProg.p);
     gl.uniformMatrix4fv(depthProg.u.uVP, false, lightVP);
     gl.disable(gl.CULL_FACE);
-    for (const [m, at] of [[stageMesh[stage], IDENTITY], ...list, ...shown.map(d => [dieMesh, modelOf(d)]), ...men().map(d => [shapeOf(d), modelOf(d)])]) {
-      gl.uniformMatrix4fv(depthProg.u.uModel, false, at);
+    for (const [m, at, by, all] of [[stageMesh[stage], IDENTITY, stagedBy(), 0], ...shown.map((d, i) => [dieMesh, modelOf(d), dieBy(i), 1]), ...men().flatMap((d, i) => moved(d, i).map(([m, by]) => [m, modelOf(d), by, 1])), ...list.map(([m, at]) => [m, at, null, 1]), ...(empty ? [] : boxed().map(d => [d.rack, modelOf(d), null, 1]))]) {
+      carried(depthProg.u, by, all); gl.uniformMatrix4fv(depthProg.u.uModel, false, at);
       gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -1114,15 +1129,15 @@ void main() {}`;
     if (plain) gl.clearColor(0, 0, 0, 0); else gl.clearColor(0.05, 0.03, 0.02, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, noiseTex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowTex);
-    const light = plain || lightOf(), spots = new Float32Array(20), trays = (stage === 'fivedive' ? [TRAY, KEEP] : stage === 'four' ? FEET : stage === 'dominoes' || stage === 'dots' ? NOWHERE : stage === 'gammon' ? [{ x: 0, z: GAMMON.z, hx: GAMMON.hx, hz: GAMMON.deep }, NOWHERE[1]] : SCENES[stage] ? [SCENES[stage].size, SCENES[stage].tray || NOWHERE[1]] : stage === 'peg' ? Pegboard.plan(pegs.name).trays : [BOARD, BOARD]).flatMap(t => [t.x, t.z, t.hx, t.hz]), all = men(), near = all.filter(d => !d.over).slice(0, MOST); // `near`: those that shade what's under them
+    const light = plain || lightOf(), spots = new Float32Array(20), trays = (stage === 'fivedive' ? [TRAY, KEEP] : stage === 'four' ? FEET : stage === 'dominoes' || stage === 'dots' ? NOWHERE : stage === 'gammon' ? [{ x: 0, z: GAMMON.z, hx: GAMMON.hx, hz: GAMMON.deep }, NOWHERE[1]] : SCENES[stage] ? [SCENES[stage].size, SCENES[stage].tray || NOWHERE[1]] : stage === 'peg' ? Pegboard.plan(pegs.name).trays : [BOARD, BOARD]).flatMap(t => [t.x, t.z, t.hx, t.hz]), all = men(), late = i => carrying() && (carry.gone || carry.late?.has(i)), near = all.filter((d, i) => !d.over && !late(i)).slice(0, MOST); // `near`: those that shade what's under them
     const places = list => { const a = new Float32Array(MOST * 4); if (stage === 'dominoes') { const b = list.flatMap(boneSpots).slice(0, MOST); a.set(b.flat()); places.n = b.length; return a; } places.n = list.length; list.forEach((d, i) => a.set([d.p[0], d.p[1] + (d.kind ? 0.15 : 0), d.p[2], footOf(d)], i * 4)); return a; };
-    shown.forEach((d, i) => spots.set([...d.p, d.size ? 0.35 : 1], i * 4));
+    shown.forEach((d, i) => spots.set([...d.p, dieBy(i) ? 0 : d.size ? 0.35 : 1], i * 4));
     for (const { p, u } of [sceneProg, dieProg]) {
       gl.useProgram(p);
       gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniformMatrix4fv(u.uLightVP, false, lightVP);
       gl.uniform3fv(u.uEye, from); gl.uniform3fv(u.uLight, sun);
       gl.uniform3fv(u.uKey, light.key); gl.uniform3fv(u.uAmb, light.amb); gl.uniform3fv(u.uLamp, light.lamp); gl.uniform1f(u.uEve, light.eve);
-      gl.uniform1i(u.uNoise, 0); gl.uniform1i(u.uShadow, 1); gl.uniform4fv(u.uFade, fade);
+      gl.uniform1i(u.uNoise, 0); gl.uniform1i(u.uShadow, 1); gl.uniform4fv(u.uFade, fade); carried(u, stagedBy()); if (u.uAway) gl.uniform1f(u.uAway, carrying() ? carry.gone ? 1 : Math.min(1, carry.away || 0) : 0);
       if (u.uFelt) gl.uniform3fv(u.uFelt, LOOKS.felt[style.felt].rgb);
       if (u.uDice) gl.uniform4fv(u.uDice, spots);
       if (u.uTray) gl.uniform4fv(u.uTray, trays);
@@ -1141,23 +1156,24 @@ void main() {}`;
     gl.uniform1i(s.uPrint, 3); gl.uniform4f(s.uPrintAt, 0, 0, 0, 0);
     gl.disable(gl.CULL_FACE);
     const put = ([m, at]) => { gl.uniformMatrix4fv(sceneProg.u.uModel, false, at); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); };
-    put([stageMesh[stage], IDENTITY]); if (!plain) put([room, IDENTITY]); list.forEach(put);
-    if (all.length) {
+    put([stageMesh[stage], IDENTITY]); if (!plain) put([room, IDENTITY]); carried(s, null); list.forEach(put);
+    const crates = empty ? [] : boxed(); if (all.length || crates.length) {
       gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-      all.forEach(d => {
+      const paint = (d, i) => {
         const k = d.of ? d.of(style) : d.ink ? { id: 20, rgb: d.ink } : d.side ? LOOKS[d.side][style[d.side]] : LOOKS.darkside[style.darkside], under = d.under ? d.under(style) : d.back ? { id: 20, rgb: d.back } : d.of ? k : d.tile >= 0 ? LOOKS.spots[style.spots] : d.side || d.ink ? k : LOOKS.lightside[style.lightside]; // only Reversi's discs are different underneath, and dominoes have spots
         gl.uniform1i(s.uBack, under.id); gl.uniform3fv(s.uBackTint, under.rgb || [0, 0, 0]); gl.uniform1f(s.uBackClear, under.clear || 0);
         gl.uniform1i(s.uSelf, stage === 'dominoes' ? -1 : near.indexOf(d)); gl.uniform1i(s.uMade, k.id); gl.uniform3fv(s.uTint, k.rgb || [0, 0, 0]); gl.uniform1f(s.uClear, k.clear || 0); gl.uniform1f(s.uGlow, !quiet && d.glow || 0); gl.uniform1f(s.uSeed, d.seed); gl.uniform1f(s.uGilt, d.side === 'dark' || style[d.side] === 'red' ? 1 : 0);
         const face = d.print?.(style); if (face) { gl.activeTexture(gl.TEXTURE3); const t = printOf(face); gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(gl.TEXTURE0); gl.uniform4fv(s.uPrintBox, face.box); gl.uniform1f(s.uPrintTop, face.top); } gl.uniform4fv(s.uPrintAt, face ? face.at || [0, 0, 1, 1] : [0, 0, 0, 0]);
-        put([shapeOf(d), modelOf(d)]);
-      });
+        for (const [m, by] of i < 0 ? [[d.rack, null]] : moved(d, i)) { if (carry) carried(s, by, true); put([m, modelOf(d)]); }
+      };
+      all.forEach(paint); if (crates.length) { gl.uniform1i(s.uPieces, 0); crates.forEach(d => paint(d, -1)); gl.uniform1i(s.uPieces, places.n); } if (carry) carried(s, null);
       gl.uniform4f(s.uPrintAt, 0, 0, 0, 0); gl.uniform1i(s.uSelf, -1); gl.disable(gl.CULL_FACE);
     }
     gl.enable(gl.CULL_FACE);
     gl.useProgram(dieProg.p);
     gl.bindVertexArray(dieMesh.vao);
     shown.forEach((d, i) => {
-      const c = d.tint || colour;
+      const c = d.tint || colour; carried(dieProg.u, dieBy(i));
       gl.uniform3fv(dieProg.u.uBase, c.base); gl.uniform3fv(dieProg.u.uPip, c.pip); gl.uniform1f(dieProg.u.uClear, c.clear);
       gl.uniformMatrix4fv(dieProg.u.uModel, false, modelOf(d)); gl.uniform1f(dieProg.u.uGlow, quiet ? 0 : d.glow); gl.uniform1f(dieProg.u.uSeed, d.size ? i + 1 : dice.indexOf(d) + 1);
       gl.uniform1f(dieProg.u.uDrop, !d.size && Physics.escaped(d.p) && d.p[2] < 5 && Math.hypot(d.p[0], d.p[2]) > 4.5 ? -TABLE_Y : 0);
@@ -1183,13 +1199,14 @@ void main() {}`;
   // A line of dominoes as it would be laid, for a picture. `list` is the same as in domino-rules.js.
   const boneLine = (list, x, z) => Bones.line(list).map((b, i) => boneAt(list[i].t, x + b.x * BONE.w, z + b.z * BONE.w, b.dx + Math.sin(i * 7) * 0.02, b.dz + Math.cos(i * 5) * 0.02));
   // Small pictures of one corner, one per style, for the Table style window.
-  function previews(styles, w, h, corner = false) { // corner: of the table itself, for what its edge is made of
+  function previews(styles, w, h, view = '') { // view: 'corner' for the table itself, or a part that a game has a picture of its own for
     if (stage !== 'fivedive' && !previews.inside) {
-      let out; const had = pegs, hadBones = bones, hadGam = gam; gam = { dice: [], lit: [], cube: null }; bones = { ...bones, slots: [] }; pegs = { name: 'classic', ring: -1, marks: [] }; previews.inside = true; staged(stage, SCENES[stage] ? SCENES[stage].sample().list : stage === 'dots' ? [] : stage === 'gammon' ? checkersOn([[1, 2, true], [3, 3, false], [4, 1, true]]) : stage === 'dominoes' ? [boneAt(26, -0.42, -0.35, 1, 0.06), boneAt(18, 0.60, 0.30, 0.02, 1), boneAt(13, 1.55, 0.10, 1, -0.05)] : stage === 'peg' ? pegsAt([7, 8, 13, 14, 15, 20, 21, 22, 27, 30]) : stage === 'four' ? ['1211', '21', '1'].flatMap((row, r) => [...row].map((v, c) => chipAt(c, r, v === '1' ? 'ones' : 'twos'))) : stage === 'chess' ? [manAt(1, 0, 'darkmen', 2, 0.02), manAt(0, 1, 'lightmen', 1)] : stage === 'reversi' ? [discAt(1, 0, 1, 3, 0.03), discAt(0, 1, -1, 5, 0, 0.04)] : [counterAt(1, 0, 'dark', 3, PIECE.h, 0.03), counterAt(0, 1, 'light', 5, PIECE.h, 0, 0.04)], () => { out = previews(styles, w, h, corner); }); previews.inside = false; pegs = had; bones = hadBones; gam = hadGam;
+      let out; const had = pegs, hadBones = bones, hadGam = gam; gam = { dice: [], lit: [], cube: null }; bones = { ...bones, slots: [] }; pegs = { name: 'classic', ring: -1, marks: [] }; previews.inside = true; staged(stage, SCENES[stage] ? SCENES[stage].sample().list : stage === 'dots' ? [] : stage === 'gammon' ? checkersOn([[1, 2, true], [3, 3, false], [4, 1, true]]) : stage === 'dominoes' ? [boneAt(26, -0.42, -0.35, 1, 0.06), boneAt(18, 0.60, 0.30, 0.02, 1), boneAt(13, 1.55, 0.10, 1, -0.05)] : stage === 'peg' ? pegsAt([7, 8, 13, 14, 15, 20, 21, 22, 27, 30]) : stage === 'four' ? ['1211', '21', '1'].flatMap((row, r) => [...row].map((v, c) => chipAt(c, r, v === '1' ? 'ones' : 'twos'))) : stage === 'chess' ? [manAt(1, 0, 'darkmen', 2, 0.02), manAt(0, 1, 'lightmen', 1)] : stage === 'reversi' ? [discAt(1, 0, 1, 3, 0.03), discAt(0, 1, -1, 5, 0, 0.04)] : [counterAt(1, 0, 'dark', 3, PIECE.h, 0.03), counterAt(0, 1, 'light', 5, PIECE.h, 0, 0.04)], () => { out = previews(styles, w, h, view); }); previews.inside = false; pegs = had; bones = hadBones; gam = hadGam;
       if (viewProj) draw(); return out;
     }
     let vp; const gam_ = stage === 'gammon', flat_ = stage === 'dots', dice_ = stage === 'fivedive', men_ = stage === 'chess', four_ = stage === 'four', peg_ = stage === 'peg', bone_ = stage === 'dominoes', eye2 = gam_ ? [3.6, 4.6, 9.4] : bone_ || flat_ ? [0.1, 3.9, 3.0] : peg_ ? [-4.6, 3.6, 4.7] : four_ ? [-4.4, 3.9, 6.0] : dice_ ? [-3.5, 5.0, 0.7] : men_ ? [-2.6, 3.6, 1.4] : [-2.9, 4.3, 0.2], usual_ = mul(perspective(gam_ ? 0.46 : bone_ || flat_ ? 0.40 : peg_ ? 0.44 : four_ ? 0.46 : dice_ ? 0.52 : men_ ? 0.46 : 0.40, w / h, 1, 60), lookAt(eye2, gam_ ? [5.05, 0, 4.05] : bone_ || flat_ ? [0.55, -0.2, 0.08] : peg_ ? [-1.95, 0.1, 0.75] : four_ ? [-2.95, 1.55, 0] : dice_ ? [-4.85, 0.1, -3.35] : men_ ? [-3.62, 0.22, -3.0] : [-3.62, 0, -3.20], [0, 1, 0])), usual = look, own = SCENES[stage]?.sample(); if (own) eye2.splice(0, 3, ...own.eye); vp = own ? mul(perspective(own.fov, w / h, 1, 60), lookAt(own.eye, own.at, [0, 1, 0])) : usual_;
-    if (corner) { eye2.splice(0, 3, -13.2, 4.6, 15.6); vp = mul(perspective(0.40, w / h, 1, 90), lookAt(eye2, [-8.9, -0.9, 8.3], [0, 1, 0])); }
+    const close_ = own?.views?.[view]; if (close_) { eye2.splice(0, 3, ...close_.eye); vp = mul(perspective(close_.fov, w / h, 1, 60), lookAt(eye2, close_.at, [0, 1, 0])); }
+    if (view === 'corner') { eye2.splice(0, 3, -13.2, 4.6, 15.6); vp = mul(perspective(0.40, w / h, 1, 90), lookAt(eye2, [-8.9, -0.9, 8.3], [0, 1, 0])); }
     drawShadows([], []);
     const out = styles.map(st => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -1335,5 +1352,5 @@ void main() {}`;
   function setPieces(list) { pieces = list; if (gl) tidy(); redraw(); }
   function setHints(list) { hints = list; redraw(); }
 
-  return { dice, init, setWorld, onView, get corners() { return trayCorners(); }, frame, include, glide, setWide, get wide() { return wide; }, ballAt, setBalls, swinging, get tall() { return stage === 'sea' ? 1.05 : stage === 'four' ? 0.80 : 0.60; }, setLook, setView, setWear, setEvening, setStage, setPieces, setHints, setLetters, setSlide, hold, previews, portrait, boardPortrait, discPortrait, chessPortrait, fourPortrait, pegPortrait, dominoPortrait, gammonPortrait, scenePortrait, setGammon, setPegs, setBones, setPaper, manPictures, showcase, toScreen, fromScreen, fromScreenUp, redraw, animate, setColour, rest, outlook, setOut, setSheet, get changes() { return changes; } };
+  return { dice, init, setWorld, onView, get corners() { return trayCorners(); }, setCarry, parts, boxAround, frame, include, glide, setWide, get wide() { return wide; }, ballAt, setBalls, swinging, get tall() { return stage === 'sea' ? 1.05 : stage === 'four' ? 0.80 : 0.60; }, setLook, setView, setWear, setEvening, setStage, setPieces, setHints, setLetters, setSlide, hold, previews, portrait, boardPortrait, discPortrait, chessPortrait, fourPortrait, pegPortrait, dominoPortrait, gammonPortrait, scenePortrait, setGammon, setPegs, setBones, setPaper, manPictures, showcase, toScreen, fromScreen, fromScreenUp, redraw, animate, setColour, rest, outlook, setOut, setSheet, get changes() { return changes; } };
 })();

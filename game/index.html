@@ -19,6 +19,7 @@
 <body>
 <p id="loading" role="status">Loading . . .</p>
 <div id="near"></div>
+<button type="button" id="unfull" hidden aria-label="Leave full screen" title="Leave full screen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6.500V5a1.500 1.500 0 0 1 1.500-1.500H15A1.500 1.500 0 0 1 16.500 5v6.500A1.500 1.500 0 0 1 15 13h-1.500"/><rect x="3.500" y="7" width="9.500" height="9.500" rx="1.500"/></svg></button>
 <canvas id="table" aria-hidden="true"></canvas>
 <div id="cradle"></div>
 <div id="diceButtons"></div>
@@ -108,7 +109,7 @@
   <h3 id="opponentsTitle">Computer opponents</h3>
   <ul id="opponents" aria-labelledby="opponentsTitle"></ul>
   <fieldset id="sides" hidden></fieldset>
-  <fieldset id="diceColour"><legend>Colour of the dice</legend><div id="colours"></div></fieldset>
+  <fieldset id="diceColour"><legend>Colour of the dice</legend><div id="colours" class="dyes"></div></fieldset>
   <footer>
     <button type="button" class="plain" data-cancel>Cancel</button>
     <button type="button" class="plain" id="swapSides" hidden>Swap sides</button>
@@ -183,26 +184,29 @@
   <section data-for="shared">
   <h3>Table and sound</h3>
   <details class="tableLooks"><summary><b>Table top</b> <small id="genTop"></small></summary><div class="looks" id="gen-table"></div></details>
-  <details class="tableLooks"><summary><b>Table edge</b> <small id="genEdge"></small></summary><div class="looks" id="gen-tablewood"></div></details>
+  <details class="tableLooks"><summary><b>Table</b> <small id="genEdge"></small></summary><div class="looks" id="gen-tablewood"></div></details>
   <label class="setting choice"><span><b>Viewing angle</b>Low is how you’d see it sitting at the table. Medium looks down from higher up.</span><select id="setView"><option value="low">Low</option><option value="medium">Medium</option></select></label>
   <label class="setting choice"><span><b>Starting view</b>How much of the table you see when you sit down to a game. The Zoom out and Zoom in button changes it while you play.</span><select id="setZoom"><option value="in">Zoomed in</option><option value="out">Zoomed out</option></select></label>
   <label class="setting choice"><span><b>Evening lighting</b>Warm lamplight. <small id="eveningNote"></small></span><select id="setEvening"><option value="auto">By time of day</option><option value="off">Always daylight</option><option value="on">Always evening</option></select></label>
   <label class="setting"><input type="checkbox" id="setWear"><span><b>Used appearance</b>Coffee stains, cup rings, small tears in the felt, knocks on the trays, scuffs on the boards, nicks in the dice, pieces and discs, and well-used paper. The shed gets old and weathered, with leaves and mud on the floor.</span></label>
   <label class="setting"><input type="checkbox" id="setArachnophobia"><span><b>Arachnophobia mode</b>Keeps the spider out of the shed. Only its cobweb is left.</span></label>
-  <label class="setting slider"><span><b>Sound volume</b></span><input type="range" id="setVolume" min="0" max="1" step="0.05"></label>
-  <label class="setting"><input type="checkbox" id="setBack"><span><b>Background sound</b>Quietly plays a recording in the shed and during every game: one for spring and summer, and one for autumn and winter. When it rains outside, you hear that as well.</span></label>
+  <label class="setting slider"><span><b>Sound volume</b></span><input type="range" id="setVolume" min="0" max="1" step="0.05"><output for="setVolume"></output></label>
+  <label class="setting slider"><span><b>Newton’s cradle</b></span><input type="range" id="setCradleVolume" min="0" max="1" step="0.05"><output for="setCradleVolume"></output></label>
+  <label class="setting"><input type="checkbox" id="setBack"><span><b>Background sound</b>Quietly plays a recording of the season in the shed and during every game. When it rains outside, you hear that as well.</span></label>
   <div class="recording">
     <p id="backState" role="status"></p>
     <p>Put recordings in the <b>sounds</b> folder, next to the file that starts the game. Name them <b>spring-summer.mp3</b>, <b>autumn-winter.mp3</b> and <b>rain.mp3</b>. You don’t need all three.</p>
-    <p>You can find free recordings at <b>freesound.org</b>. There’s a shortcut to it in that folder, or copy the address into your browser. Downloading needs a free account.</p>
+    <p>There are free ones at <b>freesound.org</b>, if you make a free account. There’s a shortcut to it in that folder.</p>
     <button type="button" class="plain" id="copyFreesound">Copy address</button>
   </div>
-  <label class="setting slider" id="backVolumeRow"><span><b>Background volume</b>Remembered for each recording.</span><input type="range" id="setBackVolume" min="0.05" max="1" step="0.05"></label>
-  <label class="setting slider" id="rainVolumeRow"><span><b>Rain volume</b></span><input type="range" id="setRainVolume" min="0.05" max="1" step="0.05"></label>
+  <label class="setting slider" id="warmVolumeRow"><span><b>Spring and summer</b></span><input type="range" id="setWarmVolume" min="0.05" max="1" step="0.05"><output for="setWarmVolume"></output></label>
+  <label class="setting slider" id="coldVolumeRow"><span><b>Autumn and winter</b></span><input type="range" id="setColdVolume" min="0.05" max="1" step="0.05"><output for="setColdVolume"></output></label>
+  <label class="setting slider" id="rainVolumeRow"><span><b>Rain volume</b></span><input type="range" id="setRainVolume" min="0.05" max="1" step="0.05"><output for="setRainVolume"></output></label>
   <h3>Window</h3>
   <label class="setting"><input type="checkbox" id="setExit"><span><b>Ask before exiting</b>Checks with you before the game closes.</span></label>
+  <label class="setting"><input type="checkbox" id="setKeepWindow"><span><b>Remember the window’s size and position</b>Opens the window where you left it. When off, it opens at its usual size every time. This works when you start the game with its .exe.</span></label>
   <label class="setting"><input type="checkbox" id="setFull"><span><b>Full screen</b>Fills the display at its full resolution. You can also press F11.</span></label>
-  <label class="setting"><input type="checkbox" id="setStartFull"><span><b>Start in full screen</b>Goes full screen every time you open the Game Shed. In some browsers it has to wait for your first click.</span></label>
+  <label class="setting"><input type="checkbox" id="setStartFull"><span><b>Start in full screen</b>Goes full screen every time you open the Game Shed. Some browsers wait for your first click.</span></label>
   </section>
   <p class="note" id="settingsNote">Sound, lighting, wear and full screen are the same for every game. You’ll find them in the shed, under <b>General settings</b>.</p>
   <footer><button type="button" class="plain" data-cancel>Cancel</button><button type="button" class="main" data-keep>Done</button></footer>
@@ -210,10 +214,13 @@
 
 <dialog id="styleDialog" aria-labelledby="styleTitle">
   <h2 id="styleTitle">Table style</h2>
+  <div id="styleParts">
+  <fieldset id="styleDice" hidden><legend>Dice</legend><div class="dyes"></div></fieldset>
   <fieldset id="dotPencils" hidden><legend></legend><div></div></fieldset>
   <fieldset id="sharedLooks"><legend>Table</legend><div class="looks" id="look-table"></div></fieldset>
-  <fieldset><legend>Table edge and legs</legend><div class="looks" id="look-tablewood"></div></fieldset>
+  <fieldset><legend>Table</legend><div class="looks" id="look-tablewood"></div></fieldset>
   <fieldset><legend>Dice trays</legend><div class="looks" id="look-tray"></div></fieldset>
+  </div>
   <footer><button type="button" class="plain" data-cancel>Cancel</button><button type="button" class="main" data-keep>Done</button></footer>
 </dialog>
 
@@ -350,6 +357,7 @@
 <script src="hanoiset.js"></script>
 <script src="cards.js"></script>
 <script src="bits.js"></script>
+<script src="unbox.js"></script>
 <script src="boxwear.js"></script>
 <script src="dartset.js"></script>
 <script src="bones.js"></script>
@@ -360,6 +368,7 @@
 <script src="pinups.js"></script>
 <script src="spider.js"></script>
 <script src="festive.js"></script>
+<script src="life.js"></script>
 <script src="weather.js"></script>
 <script src="shed.js"></script>
 <script src="closeup.js"></script>

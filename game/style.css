@@ -30,7 +30,7 @@ button:disabled { cursor: default; }
 /* Before the shed's ready. The list of games is always in front of everything else, so it's that which fades in over the black. */
 #loading { position: fixed; inset: 0; z-index: 2147483646; margin: 0; display: grid; place-items: center; background: #000; color: #cfc4ae; font-size: 24px; letter-spacing: .06em; transition: opacity .35s; }
 :root:not(.loading) #loading { opacity: 0; transition-delay: .35s; pointer-events: none; }
-#homeDialog { outline: none; transition: opacity .35s; } .loading #homeDialog { opacity: 0; } .loading #homeDialog::backdrop { background: none; }
+#homeDialog { outline: none; transition: opacity .35s; } .unboxing #homeDialog, .unboxing #controls, .unboxing #page { visibility: hidden; } .unboxing #homeDialog::backdrop { background: none; } /* it's still there, so that nothing can be clicked until the game's out of its box */ .loading #homeDialog { opacity: 0; } .loading #homeDialog::backdrop { background: none; }
 #noWebGL { position: fixed; left: 24px; top: 40%; max-width: 420px; padding: 16px; background: var(--paper); border-radius: 6px; }
 
 /* ---- over the table ---- */
@@ -261,18 +261,19 @@ dialog footer button, .twoWays button, .looks button, #playerForm button[type=su
 #playerName { flex: 1; min-width: 150px; height: 42px; padding: 0 12px; border: 1.5px solid var(--rule); border-radius: 8px; background: #fffefa; font: 600 18px var(--hand); color: var(--graphite); user-select: text; }
 fieldset { margin: 14px 0 0; padding: 0; border: 0; }
 legend { padding: 0; margin-bottom: 6px; }
-#colours { display: flex; flex-wrap: wrap; gap: 8px; }
-#colours label { position: relative; display: block; cursor: pointer; }
-#colours input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-#colours .chip { display: block; width: 38px; height: 38px; border-radius: 10px; }
-#colours input:checked + .chip { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
-#colours input:focus-visible + .chip { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px #4aa3ff; }
+.dyes { display: flex; flex-wrap: wrap; gap: 8px; }
+.dyes label { position: relative; display: block; cursor: pointer; }
+.dyes input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.dyes .chip { display: block; width: 38px; height: 38px; border-radius: 10px; }
+.dyes input:checked + .chip { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
+.dyes input:focus-visible + .chip { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px #4aa3ff; }
 
 .setting { display: flex; gap: 14px; align-items: flex-start; padding: 13px 0; border-top: 1px solid var(--rule); cursor: pointer; color: var(--ink-soft); }
 .setting b { display: block; color: var(--ink); font-size: 17px; }
 .setting input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--ink); }
 .setting.slider { align-items: center; justify-content: space-between; }
-.setting.slider input { width: 55%; accent-color: var(--ink); }
+.setting.slider input { flex: 0 0 42%; width: 42%; margin-left: auto; accent-color: var(--ink); }
+.setting.slider output { flex: none; width: 2.6em; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .recording { padding: 0 0 14px 36px; color: var(--ink-soft); }
 .recording p { margin: 0 0 8px; overflow-wrap: anywhere; }
@@ -297,6 +298,9 @@ legend { padding: 0; margin-bottom: 6px; }
 .was { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 6s ease-in-out; }
 .was.gone { opacity: 0; }
 #weather { position: absolute; pointer-events: none; }
+.room #flame { position: absolute; pointer-events: none; opacity: 0; animation: flicker 5.3s linear infinite; }
+@keyframes flicker { 0% { opacity: .10; } 4% { opacity: .34; } 7% { opacity: .16; } 13% { opacity: .06; } 19% { opacity: .42; } 22% { opacity: .20; } 30% { opacity: .12; } 38% { opacity: .30; } 41% { opacity: .62; } 44% { opacity: .24; } 52% { opacity: .08; } 60% { opacity: .22; } 66% { opacity: .05; } 71% { opacity: .38; } 75% { opacity: .18; } 83% { opacity: .28; } 88% { opacity: .55; } 92% { opacity: .20; } 100% { opacity: .10; } }
+@media (prefers-reduced-motion: reduce) { .room #flame { animation: none; } }
 #ghost { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform, opacity; }
 .room.near #ghost { visibility: hidden; }
 .lid { position: relative; width: max(min(64vw, 1240px), min(100vw - 56px, 760px)); padding: 26px 0; text-align: center; }
@@ -333,16 +337,16 @@ legend { padding: 0; margin-bottom: 6px; }
 .gameSlot { position: relative; }
 /* With only a few games, the shelf leaves more wall for what's hanging beside it. */
 .lid:not(:has(.shelf > :nth-child(5))) { width: max(min(56vw, 1120px), min(100vw - 56px, 760px)); }
-.turned .lid, .turned .lid:not(:has(.shelf > :nth-child(5))) { width: min(54.5vw, max(1120px, 91dvh)); align-self: start; padding-block: clamp(40px, 6.5dvh, 110px) 150px; }
-.turned .shelf { --box: min(220px, 15vw); }
+/* With the whole shed to stand in, it's always laid out for the same big screen, then scaled to fit the window: see fit() in shed.js. So nothing in here goes by the size of the window. */
+#homeDialog:has(.turned) { overflow: clip; } /* clip, so it can never be scrolled */
+.room.turned { display: block; width: 2560px; height: 1440px; min-height: 0; overflow: visible; transform-origin: 0 0; }
+.turned .lid, .turned .lid:not(:has(.shelf > :nth-child(5))) { position: absolute; left: 625px; top: 0; width: 1310.4px; padding-block: 93.6px 150px; }
+.turned .lid #homeTitle, .turned .lid:has(.shelf > :nth-child(5)) #homeTitle { font-size: 86.4px; }
+.turned .shelf { --box: 220px; }
 .turned .later { min-height: 0; }
-@media (max-width: 1400px) { .turned .ticket { font-size: 12.5px; line-height: 1.15; gap: 5px; padding-left: 9px; } .turned .ticket span { -webkit-line-clamp: 3; } .turned .gameSettings { padding: 0 7px; } }
 .turned .shelf:has(> :nth-child(5)) { grid-template-columns: repeat(4, 1fr); }
 .turned .shelf:has(> :nth-child(10)) { grid-template-columns: repeat(5, 1fr); column-gap: 18px; }
 .turned .shelf:has(> :nth-child(12)) { grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 14px; }
-@media (max-width: 1700px) { .turned .shelf:has(> :nth-child(12)) .ticket { flex-direction: column; align-items: stretch; gap: 3px; padding: 10px 6px 5px 8px; font-size: 11.5px; } .turned .shelf:has(> :nth-child(12)) .ticket span { flex: none; -webkit-line-clamp: 3; } .turned .shelf:has(> :nth-child(12)) .gameSettings { min-height: 24px; font-size: 12px; } }
-@media (max-width: 1400px) { .turned .shelf:has(> :nth-child(12)) { --box: auto; } .turned .shelf:has(> :nth-child(n+10)) { grid-template-columns: repeat(4, 1fr); column-gap: 26px; } }
-@media (max-width: 1200px) { .turned .shelf:has(> :nth-child(n+5)) { grid-template-columns: repeat(3, 1fr); } }
 /* A game's box, standing up with its front to us. The edge of the lid shows along the top. */
 .box { position: relative; container-type: inline-size; } /* no filter here: a browser draws anything with one at its size on the page, so the boxes would be blurred when we're close to them */
 .box::after { content: ""; position: absolute; inset: 0; border-radius: 3px; background: #4a2c08; opacity: calc(.13 * var(--eve, 0)); pointer-events: none; } /* the lamp's yellower than the sun */
@@ -363,16 +367,15 @@ legend { padding: 0; margin-bottom: 6px; }
 .gameCard b { position: absolute; left: 0; right: 0; top: 5cqw; text-align: center; line-height: 1; }
 .facts { position: absolute; left: 0; right: 0; bottom: 0; height: 15.6cqw; display: flex; align-items: center; justify-content: space-evenly; background: var(--side); border-top: .9cqw solid #f2d27a; font-size: max(calc(10.5px * var(--k, 1)), 4.5cqw); white-space: nowrap; }
 .facts strong { font-size: 1.35em; }
-@media (max-width: 1400px) { .turned .facts { font-size: max(calc(8.5px * var(--k, 1)), 4.5cqw); } }
 /* A slip of paper pinned to the edge of the shelf: how the game's going, and its settings. The paper itself is ::before, so that it can have torn edges, and the pin's ::after. */
 .ticket { position: absolute; left: 4%; right: 4%; top: calc(100% + 13px); min-height: 46px; display: flex; align-items: center; gap: 8px; padding: 9px 5px 5px 12px; color: #2a2f45; font-size: 13.5px; line-height: 1.2; font-family: var(--hand); font-weight: 600; }
-.ticket::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, #0000 48%, #00000012 49.5%, #ffffff50 50.5%, #0000 53%), linear-gradient(178deg, #0000 60%, #5a4a2a30), repeating-linear-gradient(#0000 0 15px, #6f9ac440 15px 16px), var(--fibre), #fbf8ee; box-shadow: 1px 3px 5px #000a; border-radius: 1px 1px 7px 1px / 1px 1px 3px 1px; }
+.ticket::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, #0000 48%, #00000012 49.5%, #ffffff50 50.5%, #0000 53%), linear-gradient(178deg, #0000 60%, #5a4a2a30), var(--fibre), #fbf8ee; box-shadow: 1px 3px 5px #000a; border-radius: 1px 1px 7px 1px / 1px 1px 3px 1px; }
 .ticket::after { content: ""; position: absolute; left: calc(50% - 4.5px); top: 1px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff9 0 12%, #0000 34%), radial-gradient(circle at 42% 40%, var(--pin, #c4302b) 38%, #0006 100%), var(--pin, #c4302b); box-shadow: 1.5px 2.5px 2px #0008; }
 .gameSlot:nth-child(4n+2) .ticket { --pin: #2558a8; } .gameSlot:nth-child(4n+3) .ticket { --pin: #2f7d46; } .gameSlot:nth-child(4n) .ticket { --pin: #d9a420; }
 .gameSlot:nth-child(3n+1) .ticket { --lean: -.8deg; } .gameSlot:nth-child(3n+2) .ticket { --lean: .7deg; } .gameSlot:nth-child(5n) .ticket { --lean: 1.2deg; }
 /* It's been there for years: gone yellow, torn, folded and stained. */
 .worn .ticket { --lean2: 1.5; }
-.worn .ticket::before { background: linear-gradient(100deg, #0000 47%, #5a3c1438 49.4%, #fff6 50.4%, #0000 53%), radial-gradient(circle at 50% 5px, #7a3c1470, #0000 13px), radial-gradient(ellipse 30px 17px at 17% 96%, #8a5a1e50 60%, #7a4a1470 86%, #0000), linear-gradient(90deg, #7a4a1445, #0000 9% 91%, #7a4a1450), linear-gradient(#0000 55%, #6b3d1440), repeating-linear-gradient(#0000 0 15px, #6f8aa430 15px 16px), var(--fibre), #ecdcb2; clip-path: polygon(0 3%, 9% 0, 27% 2%, 41% 0, 63% 1%, 79% 0, 100% 2%, 99% 30%, 100% 54%, 98.5% 78%, 95% 97%, 81% 99%, 74% 95%, 70% 100%, 49% 98%, 31% 100%, 26% 93%, 23% 99%, 8% 98%, 1% 100%, 0 71%, 1.5% 47%, 0 28%); }
+.worn .ticket::before { background: linear-gradient(100deg, #0000 47%, #5a3c1438 49.4%, #fff6 50.4%, #0000 53%), radial-gradient(circle at 50% 5px, #7a3c1470, #0000 13px), radial-gradient(ellipse 30px 17px at 17% 96%, #8a5a1e50 60%, #7a4a1470 86%, #0000), linear-gradient(90deg, #7a4a1445, #0000 9% 91%, #7a4a1450), linear-gradient(#0000 55%, #6b3d1440), var(--fibre), #ecdcb2; clip-path: polygon(0 3%, 9% 0, 27% 2%, 41% 0, 63% 1%, 79% 0, 100% 2%, 99% 30%, 100% 54%, 98.5% 78%, 95% 97%, 81% 99%, 74% 95%, 70% 100%, 49% 98%, 31% 100%, 26% 93%, 23% 99%, 8% 98%, 1% 100%, 0 71%, 1.5% 47%, 0 28%); }
 .worn .gameSlot:nth-child(even) .ticket::before { transform: scaleX(-1); }
 .ticket span { flex: 1; text-wrap: balance; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .gameSettings { flex: none; min-height: 32px; padding: 0 9px; border: 1.6px solid #3a4468cc; border-radius: 14px 5px 12px 4px / 5px 13px 4px 12px; font: inherit; font-weight: 700; } /* a box somebody's drawn round the word */
@@ -388,12 +391,8 @@ legend { padding: 0; margin-bottom: 6px; }
 .lid nav button:hover { background: #ffe0a026; }
 
 /* Every game's played in the shed itself. The room's moved into #near for that. What's on the table is in front of it, in #table, except for the cards, which are in the room's own pictures. */
-#near { position: fixed; inset: 0; overflow: hidden; background: #2b1d12; color: #fbf3df; display: none; }
+#near { position: fixed; inset: 0; overflow: clip; background: #2b1d12; color: #fbf3df; display: none; }
 #near:has(.room) { display: block; } :root:is([data-game=darts], [data-game=klondike]) #table { visibility: hidden; }
-#near .room { height: 100%; }
-.room.virtual { width: 1440px; }
-.room.virtual .lid { width: 785px; }
-.room.virtual .shelf:has(> :nth-child(12)) { grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 14px; }
 #close { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .place { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: opacity .3s; }
 .place { width: 300px; height: 300px; background: none; }
@@ -450,13 +449,13 @@ legend { padding: 0; margin-bottom: 6px; }
 .looks span { display: block; margin-top: 5px; } .looks .spotName { display: inline; margin: 0; }
 .looks input:disabled { cursor: default; }
 .looks input:disabled ~ * { opacity: .35; }
-#styleDialog legend { font-weight: 700; font-size: 17px; }
+#styleParts fieldset { break-inside: avoid; margin: 0; padding-bottom: 12px; } #styleParts legend { padding: 0; margin-bottom: 5px; } #styleParts[data-columns]:not([data-columns="1"]) .looks canvas { aspect-ratio: 112 / 55; object-fit: cover; } #styleParts[data-columns]:not([data-columns="1"]) .looks span { margin-top: 4px; } #styleParts[data-columns]:not([data-columns="1"]) .chip { width: 30px; height: 30px; } #styleParts[data-columns]:not([data-columns="1"]) { font-size: 12.5px; } #styleParts[data-columns]:not([data-columns="1"]) .looks { gap: 2px 6px; } #styleParts[data-columns]:not([data-columns="1"]) .looks label { font-size: 12px; line-height: 1.15; } #styleDialog legend { font-weight: 700; font-size: 17px; }
 
 /* Which letter a blank stands for. */
 #letterDialog { width: min(420px, calc(100vw - 24px)); } #letterPick { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; } #letterPick button { aspect-ratio: 1; border-radius: 5px; background: linear-gradient(#eedcb4, #dcc293); color: #1d1713; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #0007; font: 600 24px/1 "Gill Sans MT", "Trebuchet MS", sans-serif; } #letterPick button:hover { background: #ffe08a; }
 .worths { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 3px 14px; margin: 0 0 12px; } .worths span { display: flex; align-items: center; gap: 7px; } .worths svg { width: 25px; flex: none; }
 #rulesDialog, dialog[id$="Rules"] { width: min(680px, calc(100vw - 24px)); }
-.bits, #settingsDialog > section { column-gap: 34px; } :is(.bits, #settingsDialog > section)[data-columns]:not([data-columns="1"]) { column-rule: 1px solid var(--rule); }
+.bits, #styleParts, #settingsDialog > section { column-gap: 34px; } :is(.bits, #styleParts, #settingsDialog > section)[data-columns]:not([data-columns="1"]) { column-rule: 1px solid var(--rule); }
 .whole .jump { display: none; } .bits[data-columns]:not([data-columns="1"]) .beside.big { display: block; } .bits > section > :first-child { margin-top: 0; } .bits > section { margin-bottom: 20px; } .bits :is(h3, .rules thead) { break-after: avoid; } .bits :is(p, li, figure, tr, .rules.games, .beside:not(.big)), #settingsDialog :is(.setting, .recording, details) { break-inside: avoid; } #settingsDialog h3 { break-after: avoid; } #settingsDialog > section > h3:first-child { margin-top: 0; } .bits .pics { break-inside: avoid; } /* or its heading could be left behind at the foot of a column */
 dialog:is(#rulesDialog, [id$="Rules"]) :is(ul, ol) { margin: 0 0 12px; padding-left: 22px; }
 dialog:is(#rulesDialog, [id$="Rules"]) li { margin-bottom: 5px; }
@@ -560,3 +559,7 @@ figcaption b { color: var(--ink); }
 #onlineFriends button { padding: 6px 8px; border-radius: 6px; }
 #netNote { margin: 0; padding: 4px 6px 4px 14px; border-radius: 8px; background: #000000b0; color: #fff3df; font-size: 16px; }
 #netNote button { margin-left: 8px; padding: 5px 11px; border-radius: 6px; background: #ffc94a; color: #2a1c05; font-weight: 600; }
+
+/* For leaving full screen: a tab that comes down from the top of the screen when the mouse is up there. It has the same icon as a window's own button. */
+#unfull { position: fixed; left: calc(50vw - 32px); right: auto; top: 0; z-index: 60; width: 64px; height: 46px; margin: 0; padding: 0; display: grid; place-items: center; border-radius: 0 0 12px 12px; background: #1c120be8; color: #fbf3df; box-shadow: 0 2px 8px #0009; }
+#unfull[hidden] { display: none; } #unfull:hover { background: #3a2718; } #unfull svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.4; }

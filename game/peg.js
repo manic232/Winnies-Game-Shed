@@ -25,8 +25,10 @@ const Pegs = app => {
   const lying = side => g.pegs.map((_, i) => i).filter(i => g.pegs[i].at < 0 && Math.sign(g.pegs[i].p[0]) === side), soft = () => LOOKS.table[look.table].sound === 'felt', spot = i => ({ p: g.pegs[i].p, q: g.pegs[i].o });
   const sound = part => LOOKS[part][look[part]].sound, click = (power, x, on = sound('pegboard')) => Sound.piece(sound('pegs'), on, power, x), onTable = (power, x) => click(power, x, LOOKS.table[look.table].sound);
 
+  let laid = null; // until there's a game to play, it's set out ready for one, as { board, pegs }
+  const fill = name => { const b = BOARDS[name], free = b.holes.map((_, i) => i).filter(i => i !== b.start); return { board: name, pegs: free.map((at, i) => ({ at, p: seat(at), o: upright(rand(0, 6.28)), seed: i + 1 })) }; };
   function showPegs() { // puts everything straight where it belongs
-    sel = -1; views = g ? g.pegs.map(p => ({ p: [...p.p], q: p.o, side: 'pegs', kind: 1, off: p.at < 0, seed: p.seed, glow: 0 })) : [];
+    if (!g && laid?.board !== boardName()) laid = fill(boardName()); sel = -1; views = (g || laid).pegs.map(p => ({ p: [...p.p], q: p.o, side: 'pegs', kind: 1, off: p.at < 0, seed: p.seed, glow: 0 }));
     Table3D.setPegs({ name: g ? g.board : boardName(), ring: g?.middle ? BOARDS[g.board].end : -1, marks: [] }); Table3D.setPieces(views);
   }
   // Moves peg `i`: straight up out of its hole, across, and down. `high` is how far up it goes. A later job for the same peg takes over.
@@ -221,7 +223,7 @@ const Pegs = app => {
 
   // ---- starting ----
   async function start(ids) {
-    const here = ++run, old = views, last = g, name = boardName(), b = BOARDS[name], same = last?.board === name; over = false; note = ''; sel = -1; busy = true;
+    const here = ++run, old = views, last = g || laid, name = boardName(), b = BOARDS[name], same = last?.board === name; laid = null; over = false; note = ''; sel = -1; busy = true;
     g = data.current = { ids: [...ids].slice(0, 1), board: name, middle: !!set.pegMiddle, n: 0, pegs: [], sheet: 1 + Math.floor(Math.random() * 1e6) };
     const free = b.holes.map((_, i) => i).filter(i => i !== b.start), keep = new Map(); // a peg that's already in a hole stays there
     if (same) last.pegs.forEach((p, i) => { if (p.at >= 0 && p.at !== b.start) keep.set(i, p.at); });

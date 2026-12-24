@@ -94,8 +94,8 @@ const LOOKS = (() => {
     // Backgammon. The lining comes in everything that Reversi's board does, and the points in the same pairs as a draughts board.
     gamrail: solid, gampoints: board, gamfirst: pieces, gamsecond: pieces,
 
-    // Snakes and Ladders. Everyone picks what their own counter's made of, from the same list as the snakes.
-    snakeboard: board, snakeframe: solid, serpents: pieces, ladders: pieces,
+    // Snakes and Ladders. Everyone picks what their own counter's made of, from the same list as the ladders.
+    snakeboard: board, snakeframe: solid, serpents: { mixed: { name: 'Mixed', hex: '#17794a', id: 20, rgb: [0.010, 0.150, 0.055], clear: 0.35, sound: 'dice' }, ...pieces }, ladders: pieces, // mixed: each snake's a colour of its own
 
     // Battle at Sea.
     seaframe: solid, ships: pieces, hitpegs: pieces, misspegs: pieces,
@@ -111,7 +111,7 @@ const LOOKS = (() => {
   };
   all.gamfield = all.snaketray = all.seagrid = all.mahfield = all.letfield = all.mat; for (const g of [...Games.all]) if (g.looks) Games.safely(g, () => Object.assign(all, g.looks({ solid, pieces, printed, cloths, board, lined: all.mat }))); return all; // anything that's lined comes in everything that Reversi's board does
 })();
-const FIRST_LOOK = { felt: 'green', table: 'green', tablewood: 'mahogany', tray: 'mahogany', board: 'maple', frame: 'mahogany', dark: 'ebony', light: 'maple', mat: 'green', edge: 'mahogany', darkside: 'black', lightside: 'ivory', set: 'traditional', chequers: 'maple', surround: 'walnut', darkmen: 'ebony', lightmen: 'maple', grid: 'blue', stand: 'blue', ones: 'red', twos: 'yellow', pegboard: 'maple', pegs: 'red', bones: 'ivory', spots: 'black', gamfield: 'green', gampoints: 'brown', gamrail: 'mahogany', gamfirst: 'black', gamsecond: 'ivory', snakeboard: 'maple', snakeframe: 'mahogany', serpents: 'green', ladders: 'pine', snaketray: 'green', seagrid: 'paintblue', seaframe: 'walnut', ships: 'steel', hitpegs: 'red', misspegs: 'white', mahtiles: 'ivory', mahbacks: 'oak', mahfield: 'green', mahframe: 'mahogany', lettiles: 'maple', letracks: 'mahogany', letfield: 'paintcream', letframe: 'walnut', letbag: 'green', dartbarrels: 'steel', dartframe: 'pine', klonback: 'red', ...Object.assign({}, ...Games.all.map(g => g.first)) };
+const FIRST_LOOK = { felt: 'green', table: 'green', tablewood: 'oak', tray: 'mahogany', board: 'maple', frame: 'mahogany', dark: 'ebony', light: 'maple', mat: 'green', edge: 'mahogany', darkside: 'black', lightside: 'ivory', set: 'traditional', chequers: 'maple', surround: 'walnut', darkmen: 'ebony', lightmen: 'maple', grid: 'blue', stand: 'blue', ones: 'red', twos: 'yellow', pegboard: 'maple', pegs: 'red', bones: 'ivory', spots: 'black', gamfield: 'green', gampoints: 'brown', gamrail: 'mahogany', gamfirst: 'black', gamsecond: 'ivory', snakeboard: 'maple', snakeframe: 'mahogany', serpents: 'green', ladders: 'pine', snaketray: 'green', seagrid: 'paintblue', seaframe: 'walnut', ships: 'steel', hitpegs: 'red', misspegs: 'white', mahtiles: 'ivory', mahbacks: 'oak', mahfield: 'green', mahframe: 'mahogany', lettiles: 'maple', letracks: 'mahogany', letfield: 'paintcream', letframe: 'walnut', letbag: 'green', dartbarrels: 'steel', dartframe: 'pine', klonback: 'red', ...Object.assign({}, ...Games.all.map(g => g.first)) };
 // Which of them each game uses, in the order they're shown.
 const PARTS = Games.each(g => g.parts);
 // The card table that everything's played on. Its own measurements go from the middle of its top: how far across and down the middle of its edging is, half how

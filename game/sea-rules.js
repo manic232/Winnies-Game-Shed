@@ -1,12 +1,12 @@
 // The rules of Battle at Sea, and where its computer players decide to fire. Places are numbered 0 to 99, along each row from A1 to J10.
-// A fleet is a list of { at: the place nearest the top left, down: 1 if it lies up and down }, in the same order as FLEET.
+// A fleet is a list of { at: the place nearest the top left, down: 1 if it lies up and down, back: 1 if its bow is at the other end }, in the same order as FLEET.
 // A computer only knows what a person would: where it's fired, whether each was a hit, and which ship it was told it had sunk.
 const SeaRules = Thinking(() => {
   const FLEET = [{ name: 'Aircraft carrier', size: 5 }, { name: 'Dreadnought', size: 4 }, { name: 'Cruiser', size: 3 }, { name: 'Submarine', size: 3 }, { name: 'Destroyer', size: 2 }], N = 10;
   const cells = (size, at, down) => { const c = at % N, r = Math.floor(at / N); return (down ? r : c) + size > N || at < 0 || at >= N * N ? null : Array.from({ length: size }, (_, i) => at + i * (down ? N : 1)); };
   const cellsOf = (s, i) => s ? cells(FLEET[i].size, s.at, s.down) : [];
   const fits = (fleet, i, at, down) => { const mine = cells(FLEET[i].size, at, down); return !!mine && !fleet.some((s, k) => k !== i && cellsOf(s, k).some(c => mine.includes(c))); };
-  function anywhere() { const fleet = FLEET.map(() => null); FLEET.forEach((_, i) => { let at, down; do { at = Math.floor(Math.random() * N * N); down = Math.random() < 0.5 ? 1 : 0; } while (!fits(fleet, i, at, down)); fleet[i] = { at, down }; }); return fleet; }
+  function anywhere() { const fleet = FLEET.map(() => null); FLEET.forEach((_, i) => { let at, down; do { at = Math.floor(Math.random() * N * N); down = Math.random() < 0.5 ? 1 : 0; } while (!fits(fleet, i, at, down)); fleet[i] = { at, down, back: Math.random() < 0.5 ? 1 : 0 }; }); return fleet; }
   const shipAt = (fleet, c) => fleet.findIndex((s, i) => cellsOf(s, i).includes(c));
   function fire(fleet, shots, c) { // what happens: which ship it hits and whether that sinks it
     const i = shipAt(fleet, c), had = new Set(shots.map(s => s.c)); return { c, hit: i >= 0 ? 1 : 0, sunk: i >= 0 && cellsOf(fleet[i], i).every(x => x === c || had.has(x)) ? i : -1 };

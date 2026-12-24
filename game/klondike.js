@@ -24,13 +24,13 @@ const Klondike = app => {
   function show_() { const high = [], low = []; for (const k of order) (views[k].over ? high : low).push(views[k]); high.sort((a, b) => a.over - b.over); Closeup.show({ cards: [...low, ...high], spots: spots(), back: look.klonback }); }
   // Sends every card to where it should be now. `lead` are ones that go on top of everything on the way, and `late` how long each waits.
   let trips = 0;
-  function settle({ lead = [], ms = 210, late = () => 0, high = 0.05, pack = false } = {}) { // pack: they're coming off the top of the pack, so the first to go is the top one, and it isn't let down until it's clear of the rest
+  function settle({ lead = [], ms = 210, late = () => 0, high = 0.05, pack = false, shade = 1 } = {}) { // shade: how dark their shadows are on the way; pack: they're coming off the top of the pack, so the first to go is the top one, and it isn't let down until it's clear of the rest
     const { at, list } = places(); order = list; (pack ? [...lead].reverse() : lead).forEach(k => { views[k].over = ++trips; }); const all = [];
     for (const k of list) {
       const v = views[k], to = at[k], far = Math.hypot(v.p[0] - to.p[0], v.p[2] - to.p[2]), flip = Math.abs(v.up - to.up) > 0.01; if (v.job && same_(v.job.to, to)) continue; if (far < 1e-4 && !flip && Math.abs(v.p[1] - to.p[1]) < 0.02 && !v.over) { Object.assign(v, to); v.job = null; continue; }
       const a = { p: v.p, turn: v.turn, up: v.up, gap: v.gap }, job = v.job = { to }, wait_ = late(k), total = wait_ + (calm.matches ? 60 : ms); if (flip && !v.over) v.over = ++trips; const rise = lead.includes(k) && far > 0.02 ? high : flip ? 0.012 : 0, off = pack && lead.includes(k); let gone = false; // gone: it starts over the pack and the card after it, and finishes over the one before it
       all.push(Table3D.animate(total, t => {
-        if (v.job !== job) return; const u = Math.max(0, (t * total - wait_) / (total - wait_)), e = smooth(u), y = Math.sin(u * Math.PI) * rise; if (!u) return; if (off && !gone && u > 0.5) { gone = true; v.over = ++trips; } const fall = off ? smooth(Math.max(0, u * 2 - 1)) : e; v.p = a.p.map((q, i) => q + (to.p[i] - q) * (i === 1 ? fall : e) + (i === 1 ? y : 0)); v.turn = a.turn + (to.turn - a.turn) * e; v.up = a.up + (to.up - a.up) * (off ? smooth(Math.max(0, (u - 0.12) / 0.88)) : e); v.gap = a.gap + (to.gap - a.gap) * e + y; v.soft = to.soft;
+        if (v.job !== job) return; const u = Math.max(0, (t * total - wait_) / (total - wait_)), e = smooth(u), y = Math.sin(u * Math.PI) * rise; if (!u) return; if (off && !gone && u > 0.5) { gone = true; v.over = ++trips; } const fall = off ? smooth(Math.max(0, u * 2 - 1)) : e; v.p = a.p.map((q, i) => q + (to.p[i] - q) * (i === 1 ? fall : e) + (i === 1 ? y : 0)); v.turn = a.turn + (to.turn - a.turn) * e; v.up = a.up + (to.up - a.up) * (off ? smooth(Math.max(0, (u - 0.12) / 0.88)) : e); v.gap = a.gap + (to.gap - a.gap) * e + y; v.soft = u < 1 ? to.soft * shade : to.soft;
         if (u >= 1) { v.over = 0; v.job = null; } queue();
       }));
     }
@@ -144,6 +144,11 @@ const Klondike = app => {
     const pack = game.stock; settle({ lead: pack, ms: 420, high: 0.03 }); back(); refresh(); app.layout(); sound(0.6); await app.wait(460); if (here !== run) return; for (const v of views) { v.over = 0; v.job = null; } order = pack; show_(); sound(0.7, C.stock[0]); await app.wait(160); if (here !== run) return;
     dealt.forEach((k, i) => setTimeout(() => { if (here === run && active) sound(0.35, places().at[k].p[0]); }, i * 46 + 120)); await settle({ lead: dealt, ms: 210, high: 0.06, pack: true, late: k => Math.max(0, dealt.indexOf(k)) * 46 }); if (here !== run) return; busy = false; lay(); refresh(); check();
   }
+  // They come from their box on the windowsill the first time, and go wherever they were left.
+  async function fetch(from) { // from: where the box is, in the table's own units
+    if (!active) return; const { at, list } = places(), here = run; order = [...list]; views = at.map((v, k) => v && { ...v, k, p: from ? [from[0], from[1] + list.indexOf(k) * T, from[2]] : [v.p[0], 0.5, v.p[2] - 1.2], turn: 0, up: 0, glow: 0, job: null }); show_();
+    sound(0.5); for (let i = 1; i < 6; i++) setTimeout(() => { if (here === run) sound(0.35); }, i * 130); await settle({ lead: list, ms: 620, high: 0.16, shade: 0.12, late: k => 60 + list.indexOf(k) / list.length * 400 }); if (here === run) { lay(); refresh(); }
+  }
   function show() { active = true; run++; busy = false; note = ''; picked = hover = drag = null; stuck = false; lay(); refresh(); check(); }
   function hide() { active = false; run++; asked++; busy = false; picked = hover = drag = null; for (const { b } of buttons) b.hidden = true; }
   function forget(id) { data.games = data.games.filter(y => !y.ids.includes(id)); data.lineup = data.lineup.filter(y => y !== id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } } } // a player has been removed
@@ -168,6 +173,6 @@ const Klondike = app => {
   // What comes down when somebody wins: see bits.js.
   const bits = () => Array.from({ length: 20 }, () => { const k = Math.floor(Math.random() * 52), on = draw => (x, w, h) => { x.translate(w / 2, h / 2); x.scale(w / Cards.W, h / Cards.H); draw(x); }; return [Bits.block({ w: 0.92, h: 0.92 * Cards.H / Cards.W, d: 0.02, colour: Cards.EDGE, front: on(x => Cards.front(x, k)), back: on(x => Cards.back(x, LOOKS.klonback[look.klonback].hex)) })]; });
 
-  return { bits, name: 'Klondike', proper: true, solo: true, place: 'klondike', picks: 'how many cards to turn over', noun: 'cards', parts: [], rim: 'table', rules: 'klondikeRules', choices, data, start, again, show, hide, refresh, placeButtons, arrive: () => { refresh(); check(); }, forget, summary, results, inPlay, counter, disc,
+  return { bits, name: 'Klondike', proper: true, solo: true, place: 'klondike', picks: 'how many cards to turn over', noun: 'cards', parts: [], rim: 'table', rules: 'klondikeRules', choices, data, start, again, show, hide, fetch, refresh, placeButtons, arrive: () => { refresh(); check(); }, forget, summary, results, inPlay, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, choose, get picked() { return picked; } };
 };

@@ -5,7 +5,7 @@
 // Portable: players, scores and settings are kept in the "saves" folder beside the program, so the whole folder can be
 // moved or copied to another PC. While you play, Edge works in a temporary folder. When the window closes, the save is
 // copied back here and the temporary folder is deleted. If the PC goes off in the middle of a game, the next start picks up
-// from that folder. The size and place of the window are kept too, in "window.txt".
+// from that folder. The size and place of the window are kept too, in "window.txt", unless that's been turned off in the settings.
 //
 // It's built with the compiler that comes with Windows, which knows C# up to version 5. In this folder:
 //   C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /optimize /win32icon:icon.ico /win32manifest:launcher.manifest "/out:..\Winnie's Game Shed.exe" launcher.cs
@@ -89,16 +89,16 @@ static class Launcher
         page = Address(page);
         SetUpWindow(page);
         var watch = new Thread(Watch); watch.IsBackground = true; watch.Start();
-        var start = new ProcessStartInfo(edge, "--app=\"file:///" + page + "\" --user-data-dir=\"" + Work +
+        var start = new ProcessStartInfo(edge, "--app=\"file:///" + page + "#exe\" --user-data-dir=\"" + Work +
             "\" --no-first-run --no-default-browser-check --disable-sync --disable-component-update" +
             " --disable-background-networking --disable-background-mode --disable-features=HardwareMediaKeyHandling" + size);
         start.UseShellExecute = false;
         // Edge sometimes hands over to another copy of itself as it starts, and the first one ends. So this goes by the folder
         // being in use, and not only by the program that was started.
         bool seen = false;
-        using (Process game = Process.Start(start)) while (!game.WaitForExit(250)) seen = seen || InUse(Work);
+        using (Process game = Process.Start(start)) while (!game.WaitForExit(250)) { seen = seen || InUse(Work); Heed(); }
         for (int tries = 0; tries < 80 && !seen; tries++) { Thread.Sleep(250); seen = InUse(Work); }
-        while (InUse(Work)) { Thread.Sleep(250); if (!InUse(Work)) Thread.Sleep(500); }
+        while (InUse(Work)) { Heed(); Thread.Sleep(250); if (!InUse(Work)) Thread.Sleep(500); }
         return PutAway();
     }
 
@@ -109,17 +109,80 @@ static class Launcher
     static void Watch()
     {
         IntPtr hook = SetWinEventHook(ShowEvent, ShowEvent, IntPtr.Zero, shown, 0, 0, 0);
-        if (hook != IntPtr.Zero) Application.Run();
+        if (hook != IntPtr.Zero) Application.Run(new Edging());
     }
     static void Shown(IntPtr hook, uint what, IntPtr window, int thing, int part, uint thread, uint time)
     {
         if (window == IntPtr.Zero || thing != 0 || part != 0) return;
         IntPtr game = GetWindow(window, OwnerOf);
-        if (game == IntPtr.Zero || IsWindowEnabled(game) || Text(window, true) != "Chrome_WidgetWin_1" || Text(game, true) != "Chrome_WidgetWin_1") return;
-        string name = Text(game, false);
-        if (!name.StartsWith("Winnie") || name.EndsWith("Edge")) return; // someone may have it open in their browser as well
+        if (game == IntPtr.Zero || Text(window, true) != "Chrome_WidgetWin_1" || !Ours(game)) return;
+        if (IsWindowEnabled(game)) return;
         ShowWindow(window, 0);
         PostMessage(window, CloseMessage, IntPtr.Zero, IntPtr.Zero);
+    }
+    static bool Ours(IntPtr window)
+    {
+        if (Text(window, true) != "Chrome_WidgetWin_1") return false;
+        string name = Text(window, false);
+        return name.StartsWith("Winnie") && !name.EndsWith("Edge"); // someone may have it open in their browser as well
+    }
+    // When the mouse gets to the very top of a full screen, Edge shows a round X for leaving it, which looks as if it would close the
+    // game. The game has a button of its own there. So while it's in full screen, there's a strip along the top, a few dots high and too
+    // faint to see, that keeps the mouse from Edge. What the mouse does there is passed on to the game as if it were just below.
+    class Edging : ApplicationContext
+    {
+        readonly Strip strip = new Strip(); readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+        public Edging() { timer.Interval = 100; timer.Tick += delegate { strip.Follow(); }; timer.Start(); }
+    }
+    class Strip : Form
+    {
+        IntPtr game; bool here;
+        public Strip() { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; BackColor = System.Drawing.Color.Black; Text = ""; }
+        protected override bool ShowWithoutActivation { get { return true; } }
+        protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x80000 | 0x8000000 | 0x80 | 8; return p; } } // see-through, never in use, not in Alt+Tab, and on top
+        public void Follow()
+        {
+            IntPtr front = GetForegroundWindow(), found = IntPtr.Zero;
+            EnumWindows(delegate(IntPtr window, IntPtr nothing) { if (!Ours(window)) return true; found = window; return false; }, IntPtr.Zero);
+            Box all; bool full = found != IntPtr.Zero && (front == found || front == IntPtr.Zero) && (GetWindowLong(found, -16) & 0xC00000) != 0xC00000 && GetWindowRect(found, out all) && IsWindowVisible(found);
+            game = found; if (!full && found != IntPtr.Zero) KeepBig(found);
+            if (!full) { if (here) { here = false; ShowWindow(Handle, 0); } return; }
+            GetWindowRect(found, out all); int high = High;
+            if (!here) SetLayeredWindowAttributes(Handle, 0, 1, 2);
+            here = true; SetWindowPos(Handle, new IntPtr(-1), all.Left, all.Top, all.Right - all.Left, high, 0x50); // on top, shown, but not in use
+        }
+        // The whole shed always shows, so in a very small window you couldn't read anything. When you let go of a window that's too small, it goes back to the smallest that works.
+        static void KeepBig(IntPtr window)
+        {
+            Box now; if (IsZoomed(window) || IsIconic(window) || !IsWindowVisible(window) || GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0 || !GetWindowRect(window, out now)) return;
+            System.Drawing.Rectangle room = Screen.FromHandle(window).WorkingArea; float scale; using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96;
+            int wide = now.Right - now.Left, high = now.Bottom - now.Top, w = Math.Max(wide, Math.Min(room.Width, (int)(1280 * scale))), h = Math.Max(high, Math.Min(room.Height, (int)(720 * scale))); if (w == wide && h == high) return;
+            SetWindowPos(window, IntPtr.Zero, Math.Max(room.Left, Math.Min(now.Left, room.Right - w)), Math.Max(room.Top, Math.Min(now.Top, room.Bottom - h)), w, h, 0x14); // in the same place as far as possible, and still in front or behind
+        }
+        static int High { get { using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) return (int)Math.Ceiling(5 * g.DpiX / 96); } }
+        protected override void WndProc(ref Message m)
+        {
+            const int Move = 0x200, Down = 0x201, Up = 0x202, Use = 0x21;
+            if (m.Msg == Use) { m.Result = new IntPtr(3); return; } // clicking it doesn't take the game out of use
+            if ((m.Msg == Move || m.Msg == Down || m.Msg == Up) && game != IntPtr.Zero) { PostMessage(game, (uint)m.Msg, m.WParam, new IntPtr((m.LParam.ToInt64() & 0xFFFF) | (long)(High + 1) << 16)); return; }
+            base.WndProc(ref m);
+        }
+    }
+
+    // Whether to keep the window's size and place is one of the game's settings, which can't be read from here. So when that's off, the game
+    // puts a space with no width on the end of the window's name, and this makes a note of it in the temporary folder for KeepWindow.
+    static string Forget { get { return Path.Combine(Work, "forget-window"); } }
+    static void Heed()
+    {
+        EnumWindows(delegate(IntPtr window, IntPtr nothing)
+        {
+            if (!Ours(window)) return true;
+            bool forget = Text(window, false).EndsWith("\u200B", StringComparison.Ordinal);
+            try { if (forget != File.Exists(Forget)) { if (forget) File.WriteAllText(Forget, ""); else File.Delete(Forget); } }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return false;
+        }, IntPtr.Zero);
     }
     static string Text(IntPtr window, bool kind) { var text = new StringBuilder(200); if (kind) GetClassName(window, text, 200); else GetWindowText(window, text, 200); return text.ToString(); }
 
@@ -127,7 +190,19 @@ static class Launcher
     delegate void WinEventProc(IntPtr hook, uint what, IntPtr window, int thing, int part, uint thread, uint time);
     [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint first, uint last, IntPtr module, WinEventProc call, uint process, uint thread, uint flags);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint which);
+    delegate bool EachWindow(IntPtr window, IntPtr nothing);
+    [StructLayout(LayoutKind.Sequential)] struct Box { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow call, IntPtr nothing);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Box box);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window, int which);
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr window, uint colour, byte solid, uint how);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int wide, int high, uint how);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int how);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr a, IntPtr b);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int most);
@@ -226,6 +301,13 @@ static class Launcher
     // SetUpWindow to put under the right one.
     static void KeepWindow()
     {
+        if (File.Exists(Forget)) // or it's not to be kept, and the next one's the usual size
+        {
+            try { File.Delete(Path.Combine(Saves, "window.txt")); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return;
+        }
         string was = Placement(Path.Combine(Work, @"Default\Preferences"), "\"app_window_placement\":\\{.*?\"html\":(\\{\"bottom\":[^{}]*\\})");
         if (was == null) return;
         try { Directory.CreateDirectory(Saves); File.WriteAllText(Path.Combine(Saves, "window.txt"), was + "\r\n", new UTF8Encoding(false)); }

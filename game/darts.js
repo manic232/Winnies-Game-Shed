@@ -37,7 +37,7 @@ const Darts = app => {
   // Between one stroke and the next the chalk's lifted off the slate, and that counts as a HOP. `tip` is where the chalk is, for whatever's part of the way through being written: [across, down, how far off the slate].
   const HOP = 34; let tip = null;
   function chalk(text, px, py, h, { seed = '', k = 1, most = 1e4, thick = 7.5 } = {}) {
-    text = String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); const r = Hand.wobble(seed + ':' + text), parts = [...text].map(ch => Hand.can(ch) ? { d: Hand.strokes(ch), w: 62 } : ch === ' ' ? { d: [], w: 34 } : { ch, w: 52 }), wide = parts.reduce((a, p) => a + p.w, 0) - 4, z = Math.min(h / 100, most / wide);
+    const drawn = Array.isArray(text); if (!drawn) text = String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); const r = Hand.wobble(seed + ':' + (drawn ? 'picture' : text)), parts = drawn ? text : [...text].map(ch => Hand.can(ch) ? { d: Hand.strokes(ch), w: 62 } : ch === ' ' ? { d: [], w: 34 } : { ch, w: 52 }), wide = parts.reduce((a, p) => a + p.w, 0) - 4, z = Math.min(h / 100, most / wide);
     x.save(); x.translate(px - wide * z / 2, py + (h - 100 * z) / 2); x.rotate(r() * 0.016); x.scale(z, z); x.strokeStyle = x.fillStyle = WHITE(0.92); x.lineCap = x.lineJoin = 'round'; const all = parts.flatMap(p => p.d || []); let to = k >= 1 ? 1e9 : (all.reduce((a, d) => a + long(d), 0) + HOP * (all.length - 1)) * k, at = 0, was = null; const place = (d, l) => { const q = lines[d].getPointAtLength(l), m = x.getTransform(); return [m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f]; };
     for (const p of parts) {
       x.save(); x.translate(at + r() * 2, r() * 4); x.rotate(r() * 0.05); x.lineWidth = thick / Math.max(0.35, z) * (1 + r() * 0.06); if (p.ch && k >= 1) { x.font = '600 84px "Segoe Print", "Comic Sans MS", cursive'; x.fillText(p.ch, 0, 88); }
@@ -46,10 +46,16 @@ const Darts = app => {
     x.restore();
   }
   function stroke(a, b, seed, thick = 6, faint = 0.85, k = 1) { const r = Hand.wobble(seed); x.strokeStyle = WHITE(faint); x.lineWidth = thick; x.lineCap = 'round'; x.setLineDash([]); x.beginPath(); const p = [a[0] + r() * 3, a[1] + r() * 2], m = [(a[0] + b[0]) / 2 + r() * 5, (a[1] + b[1]) / 2 + r() * 4], q = [b[0] + r() * 3, b[1] + r() * 2], part = (u, v) => [0, 1].map(i => u[i] + (v[i] - u[i]) * k); x.moveTo(...p); if (k < 1) { const c = part(p, m), e = part(c, part(m, q)); x.quadraticCurveTo(...c, ...e); tip = [...e, 0]; } else x.quadraticCurveTo(...m, ...q); x.stroke(); }
+  // A turn of 180 is as good as it gets, so for a moment the slate says so instead of the scores, with a drawing of the three darts.
+  let boast = null; const DART = { w: 58, d: ['M27 0 L27 24', 'M22 24 L32 24 L33 54 L21 54 Z', 'M22 34 L32 34', 'M22 44 L32 44', 'M27 54 L27 70', 'M27 66 L12 78 L12 99 L27 89 L42 99 L42 78 Z', 'M27 68 L27 89'] }; // boast: { name, k }, whose it is and how much of it's been written
+  function wellDone() {
+    const { name, k } = boast, mid = CW / 2, at = (a, b) => Math.max(0, Math.min(1, (k - a) / (b - a))), say = (what, y, h, a, b, more) => { const p = at(a, b); if (p > 0) chalk(what, mid, y, h, { seed: 'boast' + y, k: p, most: CW - 110, ...more }); };
+    say('180!', 90, 290, 0, 0.26, { thick: 17 }); say([DART, DART, DART], 440, 270, 0.26, 0.66, { thick: 7 }); say('WELL DONE', 780, 104, 0.66, 0.88, { thick: 9 }); say(name, 925, 104, 0.88, 1, { thick: 9 });
+  }
   function drawSlate() {
     tip = null;
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, CW, CH);
-    if (g) {
+    if (boast) wellDone(); else if (g) {
       const n = g.ids.length, w = CW / n, seed = g.sheet, top = g.legs > 1 ? 166 : 124, pitch = 66, fits = Math.floor((948 - top) / pitch);
       g.ids.forEach((id, t) => {
         const mid = (t + 0.5) * w, now = !over && t === g.turn; chalk(player(id).name, mid, 34, 54, { seed: seed + 'n' + t, most: w - 44, thick: 6.5 }); stroke([mid - w / 2 + 26, 106], [mid + w / 2 - 26, 106], seed + 'u' + t, now ? 8 : 4); if (now) stroke([mid - w / 2 + 34, 117], [mid + w / 2 - 30, 116], seed + 'v' + t, 5); // two lines under whoever's turn it is
@@ -68,17 +74,17 @@ const Darts = app => {
   let flying = []; // ones being thrown or taken out, with any that are still in the board
   // The stick of chalk: it comes up from below, crosses out the last score, writes the new one and goes away again. `spot` is a place on the slate, like `tip`.
   let stick = null; const onSlate = ([a, b, off]) => [S.x + (a / CW - 0.5) * 2 * S.hx, (0.5 - b / CH) * 2 * S.hy, S.z + 0.004 + off], AWAY = p => [p[0] + 0.55, p[1] - 1.5, p[2] + 1.1], HOLD = unit([0.42, -0.62, 0.62]);
-  async function write(here, t) {
-    const seen = !calm.matches; writing = { t, k: 1e-4 }; drawSlate(); let at = tip ? onSlate(tip) : [S.x, 0, S.z], tick = 0; const from = AWAY(at), way = k => { const e = smooth(k); return from.map((v, i) => v + (at[i] - v) * e + (i === 2 ? Math.sin(e * Math.PI) * 0.12 : 0)); };
+  async function write(here, t) { // the score, or if there's a `boast`, that
+    const seen = !calm.matches, set_ = k => { if (boast) boast.k = k; else writing.k = k; }; if (!boast) writing = { t }; set_(1e-4); drawSlate(); let at = tip ? onSlate(tip) : [S.x, 0, S.z], then = 0; const from = AWAY(at), way = k => { const e = smooth(k); return from.map((v, i) => v + (at[i] - v) * e + (i === 2 ? Math.sin(e * Math.PI) * 0.12 : 0)); };
     if (seen) { stick = { p: from, u: HOLD }; await Table3D.animate(330, k => { if (here !== run) return; stick = { p: way(k), u: HOLD }; show_(); }); if (here !== run) return; }
-    await Table3D.animate(seen ? 1150 : 60, k => {
-      if (here !== run) return; writing.k = Math.max(1e-4, k); drawSlate(); const to = tip && onSlate(tip); if (to && seen) { const slow = k > 0.16 && k < 0.30 ? 0.35 : 1; at = at.map((v, i) => v + (to[i] - v) * slow); if (slow < 1) at[2] = S.z + 0.05; stick = { p: at, u: HOLD }; } if (tip && !tip[2] && k * 9 > tick) { tick++; Sound.chalk(0.6); } show_();
-    }); if (here !== run) return; writing = null; if (!seen) return;
+    await Table3D.animate(!seen ? 60 : boast ? 3000 : 1150, k => {
+      if (here !== run) return; set_(Math.max(1e-4, k)); drawSlate(); const to = tip && onSlate(tip); if (to && seen) { const slow = !boast && k > 0.16 && k < 0.30 ? 0.35 : 1; at = at.map((v, i) => v + (to[i] - v) * slow); if (slow < 1) at[2] = S.z + 0.05; stick = { p: at, u: HOLD }; } const now = performance.now(); if (seen && tip && !tip[2] && now - then > 74) { then = now; Sound.chalk(0.7); } show_();
+    }); if (here !== run) return; if (boast) boast.k = 1; else writing = null; if (!seen) return;
     const end = [...at], to = AWAY(end); Table3D.animate(360, k => { if (here !== run) return; const e = k * k; stick = k < 1 ? { p: end.map((v, i) => v + (to[i] - v) * e), u: HOLD } : null; show_(); });
   }
   function show_() { const all = flying.length ? [...flying] : stuck(); if (quiver && all[quiver.i]) all[quiver.i] = { ...all[quiver.i], u: quiver.u }; if (hand) all.push(hand); Closeup.show({ darts: all, chalk: slate, stick }); }
   async function pull(here) { // takes them all out
-    const out = stuck(), A = out.map(d => d.p); flying = out; if (!out.length) return; Sound.swish(0);
+    const out = stuck(), A = out.map(d => d.p); flying = out; if (!out.length) return; Sound.pull(0);
     await Table3D.animate(calm.matches ? 60 : 440, k => { if (here !== run) return; out.forEach((d, i) => { const e = smooth(Math.max(0, Math.min(1, k * 1.5 - i * 0.25))); d.p = [A[i][0] + e * 0.5, A[i][1] - e * e * 2.1, A[i][2] + e * 2.4]; }); show_(); });
   }
   // The dart in your hand. From where we are, its point is right over the place it's aimed at.
@@ -115,27 +121,28 @@ const Darts = app => {
   }
 
   // ---- a throw ---- It's settled and saved first, so closing the game can't undo a bad one.
-  function land([a, b]) { // where the dart ends up: in the board, in the wall, or on the floor if it hits the slate
+  function land(to) { // where the dart ends up: in the board, in the wall, or on the floor if it hits the slate or, now and then, one of the board's wires
+    let [a, b] = to;
     a = Math.max(-3.6, Math.min(2.4, a)); b = Math.max(-1.5, Math.min(1.35, b));
     for (let n = 0; n < 20; n++) { const o = g.darts.find(d => !d.fell && Math.hypot(d.p[0] - a, d.p[1] - b) < 0.024); if (!o) break; const r = Math.atan2(b - o.p[1], a - o.p[0]) + (n ? 0.5 : 0); a = o.p[0] + Math.cos(r) * 0.025; b = o.p[1] + Math.sin(r) * 0.025; } // not through one that's there already
-    const r = Math.hypot(a, b), slab = Math.abs(a - S.x) < S.hx + 0.065 && Math.abs(b) < S.hy + 0.065; return { p: [a, b, r <= R.EDGE ? FACE : slab ? 0.06 : 0], fell: r > R.EDGE && slab };
+    const r = Math.hypot(a, b), slab = Math.abs(a - S.x) < S.hx + 0.065 && Math.abs(b) < S.hy + 0.065, wire = R.bounces([a, b], to); return { p: [a, b, r <= R.EDGE ? FACE : slab ? 0.06 : 0], wire, fell: wire || r > R.EDGE && slab };
   }
   async function throwAt(to, ms = 260) {
-    if (busy || over || !g || g.done) return; const here = ++run, t = g.turn, there = stuck(), { p, fell } = land(to), h = fell ? { n: 0, m: 1 } : R.hit(p), r = R.take({ left: g.left[t], open: g.open[t] }, h, g.out, g.into), began = g.begin; Online.did(g, g.ids[t], ['throw', ...to]); busy = true; said = '';
+    if (busy || over || !g || g.done) return; const here = ++run, t = g.turn, there = stuck(), { p, fell, wire } = land(to), h = fell ? { n: 0, m: 1 } : R.hit(p), r = R.take({ left: g.left[t], open: g.open[t] }, h, g.out, g.into), began = g.begin; Online.did(g, g.ids[t], ['throw', ...to]); busy = true; said = '';
     const d = { p: round(p), u: round(tilted()), roll: Math.round(Math.random() * 157) / 100, n: h.n, m: h.m, fell }; g.darts.push(d); g.thrown[t]++;
     if (r.bust) { g.left[t] = began.left; g.open[t] = began.open; g.done = 'next'; } else { g.left[t] = r.left; g.open[t] = r.open; if (r.won) { g.won[t]++; g.done = g.won[t] >= g.legs ? 'game' : 'leg'; } else if (g.darts.length === 3) g.done = 'next'; }
     if (g.done) { const got = began.left - g.left[t]; g.rows[t].push(g.left[t]); g.points[t] += got; g.high[t] = Math.max(g.high[t], got); if (r.won) g.close[t] = Math.max(g.close[t], got); writing = { t, k: 0 }; } if (g.done === 'game') record(t); save();
-    const from = hand || { p: [0.9, -1.1, Closeup.eye()[2] - 2.8], u: unit([0.2, -0.3, 0.93]), colour: colour(t), roll: 0 }, A = from.p, U = from.u, one = { ...from, shadow: true }, flat = [d.u[0] * 0.4, d.u[1] * 0.4, d.u[2]]; hand = null; flying = [...there, one]; controls(); Sound.swish(A[0] * 0.3);
+    const from = hand || { p: [0.9, -1.1, Closeup.eye()[2] - 2.8], u: unit([0.2, -0.3, 0.93]), colour: colour(t), roll: 0 }, A = from.p, U = from.u, one = { ...from, shadow: true }, flat = [d.u[0] * 0.4, d.u[1] * 0.4, d.u[2]]; hand = null; flying = [...there, one]; controls();
     await Table3D.animate(calm.matches ? 60 : ms, k => { if (here !== run) return; const e = k * (0.86 + 0.14 * k), w = k < 0.8 ? flat : d.u; one.p = A.map((v, i) => v + (p[i] - v) * e + (i === 1 ? Math.sin(k * Math.PI) * 0.07 : 0)); one.u = unit(U.map((v, i) => v + (w[i] - v) * Math.min(1, k * 1.3))); one.roll = from.roll + (d.roll - from.roll) * k; show_(); }); if (here !== run) return;
     if (fell) {
-      Sound.dart(true, -0.4); const b = one.p, w = one.u; await Table3D.animate(calm.matches ? 60 : 430, k => { if (here !== run) return; one.p = [b[0] + k * 0.1, b[1] - 3.4 * k * k + 0.15 * k, 0.12 + k * 0.5]; one.u = unit([w[0] + k * 1.2, w[1] + k * 2.4, w[2]]); show_(); }); if (here !== run) return; Sound.piece('metal', 'table', 0.2, -3); flying = [];
+      wire ? Sound.wire(p[0] * 0.35) : Sound.dart(true, -0.4); const b = one.p, w = one.u, off = wire ? 1.1 : 0.5; await Table3D.animate(calm.matches ? 60 : 430, k => { if (here !== run) return; one.p = [b[0] + k * 0.1, b[1] - 3.4 * k * k + 0.15 * k, b[2] + 0.06 + k * off]; one.u = unit([w[0] + k * 1.2, w[1] + k * 2.4, w[2]]); show_(); }); if (here !== run) return; Sound.piece('metal', 'table', 0.2, -3); flying = [];
     } else {
       flying = []; Sound.dart(p[2] < 0.1, p[0] * 0.35); drawSlate(); show_(); if (!calm.matches) await Table3D.animate(260, k => { if (here !== run) return; const s = Math.sin(k * 22) * 0.10 * (1 - k) ** 2; quiver = k < 1 ? { i: there.length, u: unit([d.u[0] + s * 0.4, d.u[1] + s, d.u[2]]) } : null; show_(); }); if (here !== run) return; quiver = null; // it quivers a little
     }
-    said = told(t, h, r, fell, p); if (g.done) { refresh(); return endTurn(true); } busy = false; refresh(); idle(); computerTurn();
+    said = told(t, h, r, fell, p, wire); if (g.done) { refresh(); return endTurn(true); } busy = false; refresh(); idle(); computerTurn();
   }
-  function told(t, h, r, fell, p) {
-    const what = fell ? 'That hit the blackboard.' : !h.n ? Math.hypot(p[0], p[1]) > R.EDGE ? 'In the wall.' : 'Outside the double ring.' : `${R.named(h)[0].toUpperCase()}${R.named(h).slice(1)}.`;
+  function told(t, h, r, fell, p, wire) {
+    const what = wire ? 'It hit the wire and bounced out. No score.' : fell ? 'That hit the blackboard.' : !h.n ? Math.hypot(p[0], p[1]) > R.EDGE ? 'In the wall.' : 'Outside the double ring.' : `${R.named(h)[0].toUpperCase()}${R.named(h).slice(1)}.`;
     return r.won ? `${what} ${nameOf(t)} wins${g.legs > 1 ? g.done === 'game' ? ' the game' : ' the leg' : ''}!` : r.bust ? `${what} Bust! ${nameOf(t)} stays on ${g.left[t]}.` : `${what}${!r.open ? ' It takes a double to start.' : ''}`;
   }
 
@@ -143,6 +150,7 @@ const Darts = app => {
   async function endTurn(fresh) {
     const here = run, t = g.turn, done = g.done, pause = async ms => { await wait(ms); while (here === run && active && (document.querySelector('dialog[open]') || Shed.moving)) await wait(70); return here === run && active; }; busy = true; writing = { t, k: 0 }; if (!await pause(fresh ? 520 : 200)) return;
     await write(here, t); if (here !== run) return; refresh(); if (done === 'game') return finish();
+    if (g.begin.left - g.left[t] === 180 && await pause(700)) { boast = { name: player(g.ids[t]).name, k: 0 }; await write(here, t); if (here !== run || !await pause(2600)) return; boast = null; drawSlate(); show_(); }
     if (!await pause(done === 'leg' ? 1900 : isCpu(t) ? 1000 : 700)) return; await pull(here); if (here !== run) return; flying = [];
     if (done === 'leg') { g.first = (g.first + 1) % g.ids.length; newLeg(); } else { g.turn = (t + 1) % g.ids.length; g.darts = []; g.done = ''; begin(); } save(); said = ''; busy = false; refresh(); idle(); computerTurn();
   }
@@ -199,8 +207,8 @@ const Darts = app => {
     g = data.current = { ids, from: from(), into: !!set.dartIn, out: set.dartOut !== false, legs: legs(), won: none(), first: 0, turn: 0, thrown: none(), points: none(), high: none(), close: none(), sheet: 1 + Math.floor(Math.random() * 1e6) }; Online.begun('darts', g, { from: v => FROM.includes(v), into: v => typeof v === 'boolean', out: v => typeof v === 'boolean', legs: v => LEGS.includes(v) }); newLeg(); data.lineup = [...ids]; save(); busy = false; refresh(); app.layout();
     const cpu = ids.find(id => levelOf(player(id))); if (cpu && cpu !== ids[0] && !g.net) R.ponder(170, 3, 170, true, g.out, R.SPREAD[levelOf(player(cpu))]); computerTurn(); // it takes them a moment to work out what they like to aim at, so they can make a start
   }
-  function show() { active = true; run++; busy = false; stick = hold = hand = quiver = writing = null; flying = []; said = ''; if (g?.done && !over) { busy = true; writing = { t: g.turn, k: 0 }; } refresh(); if (busy) endTurn(); else computerTurn(); }
-  function hide() { active = false; run++; busy = false; stick = hold = hand = quiver = writing = null; flying = []; oche.hidden = true; drawSlate(); }
+  function show() { active = true; run++; busy = false; stick = hold = hand = quiver = writing = boast = null; flying = []; said = ''; if (g?.done && !over) { busy = true; writing = { t: g.turn, k: 0 }; } refresh(); if (busy) endTurn(); else computerTurn(); }
+  function hide() { active = false; run++; busy = false; stick = hold = hand = quiver = writing = boast = null; flying = []; oche.hidden = true; drawSlate(); }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
     const { [id]: gone, ...rest } = set.dartFlights; set.dartFlights = rest; delete data.arms[id]; if (!kept) data.games = data.games.filter(y => !y.ids.includes(id)); data.lineup = data.lineup.filter(y => y !== id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else drawSlate(); }
   }

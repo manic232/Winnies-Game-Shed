@@ -24,7 +24,7 @@ const Reversi = app => {
   // ---- where things go ----
   const YAW = a => Q.axis(0, 1, 0, a), facing = (up, a) => round(up === DARK ? YAW(a) : Q.mul(YAW(a), Q.axis(1, 0, 0, Math.PI)));
   function centre(sq) { // of a square, with the near player's side at the bottom
-    const f = g.near === LIGHT ? 1 : -1; return [BOARD.x + f * (ReversiRules.colOf(sq) - 3.5) * SQUARE, BOARD.z + f * (ReversiRules.rowOf(sq) - 3.5) * SQUARE];
+    const f = g?.near === LIGHT ? 1 : -1; return [BOARD.x + f * (ReversiRules.colOf(sq) - 3.5) * SQUARE, BOARD.z + f * (ReversiRules.rowOf(sq) - 3.5) * SQUARE];
   }
   const stray = k => (Math.random() + Math.random() + Math.random() - 1.5) * k; // nobody puts a disc down dead centre
   const spotOn = sq => { const [x, z] = centre(sq); return round([x + stray(0.08), DISC.h, z + stray(0.08)]); };
@@ -38,9 +38,17 @@ const Reversi = app => {
   };
   const made = up => LOOKS[PART[up]][look[PART[up]]], click = (up, power, x) => Sound.piece(made(up).sound, LOOKS.mat[look.mat].sound, power, x);
 
-  function heap() { g?.discs.forEach((d, i) => { if (views[i]) views[i].over = d.sq < 0 && d.slot % HIGH > 0; }); }
+  const fresh = near => { // the spares in their piles, and then the four in the middle
+    const first = ReversiRules.start(), home = [...first.keys()].filter(sq => first[sq]);
+    return Array.from({ length: 64 }, (_, i) => {
+      if (i >= PILES * 2) { const sq = home[i - PILES * 2]; return { sq, up: first[sq], from: first[sq] === near ? 1 : -1, slot: -1, p: spotOn(sq), o: facing(first[sq], rand(0, 6.28)), seed: i + 1 }; }
+      const from = i % 2 ? -1 : 1, slot = i >> 1, up = from * near; return { sq: -1, up, from, slot, p: pileSpot(from, slot), o: facing(up, rand(0, 6.28)), seed: i + 1 };
+    });
+  };
+  let laid = null; // until there's a game to play, it's set out ready for one
+  function heap() { (g ? g.discs : laid)?.forEach((d, i) => { if (views[i]) views[i].over = d.sq < 0 && d.slot % HIGH > 0; }); }
   function showDiscs() { // puts everything straight where it belongs
-    views = g ? g.discs.map(d => ({ p: [...d.p], q: d.o, seed: d.seed, glow: 0 })) : []; heap(); Table3D.setPieces(views);
+    views = (g ? g.discs : laid ??= fresh(DARK)).map(d => ({ p: [...d.p], q: d.o, seed: d.seed, glow: 0 })); heap(); Table3D.setPieces(views);
   }
   // Moves disc `i` to where it belongs, rising `lift` on the way. A later job for the same disc takes over.
   function carry(i, ms, lift) {
@@ -234,16 +242,12 @@ const Reversi = app => {
   // ---- starting ----
   async function start(ids) {
     if (Online.far(ids) && !await Online.agree('reversi', ids)) return; 
-    const here = ++run, old = views, cpu = ids.map(id => !!levelOf(player(id))); over = false; note = ''; hover = -1; busy = true;
+    const here = ++run, old = views, kept = g ? null : laid, cpu = ids.map(id => !!levelOf(player(id))); over = false; note = ''; hover = -1; busy = true;
     g = data.current = { ids: [...ids], near: cpu[0] && !cpu[1] ? LIGHT : DARK, turn: DARK, n: 0, discs: [], sheet: 1 + Math.floor(Math.random() * 1e6) }; // a person playing a computer sits nearest
-    Online.begun('reversi', g); const first = ReversiRules.start(), home = [...first.keys()].filter(sq => first[sq]);
-    g.discs = Array.from({ length: 64 }, (_, i) => {
-      if (i >= PILES * 2) { const sq = home[i - PILES * 2]; return { sq, up: first[sq], from: pileOf(first[sq]), slot: -1, p: spotOn(sq), o: facing(first[sq], rand(0, 6.28)), seed: i + 1 }; }
-      const from = i % 2 ? -1 : 1, slot = i >> 1, up = from * g.near; return { sq: -1, up, from, slot, p: pileSpot(from, slot), o: facing(up, rand(0, 6.28)), seed: i + 1 };
-    });
+    Online.begun('reversi', g); laid = null; g.discs = kept && g.near === DARK ? kept : fresh(g.near);
     data.lineup = [...ids]; save(); showDiscs(); refresh(); app.layout();
     // Set out by hand, from wherever the last game left them.
-    if (!calm.matches) {
+    if (!calm.matches && g.discs !== kept) {
       views.forEach((v, i) => { const was = old[i], d = g.discs[i]; if (was) { v.p = [...was.p]; v.q = was.q; } else v.p = [d.p[0] + rand(-1, 1), 1.2 + i * 0.01, d.p[2] > 0 ? 13 : -15]; v.over = false; });
       await Promise.all(views.map((v, i) => { const laid = i >= PILES * 2, at = laid ? PILES * 34 + 250 + (i - PILES * 2) * 210 : (i >> 1) * 34; return wait(at).then(() => here === run && carry(i, laid ? 480 : 560, 1.1)).then(() => { if (here === run && (laid || i % 3 === 0)) click(g.discs[i].up, laid ? 0.38 : rand(0.10, 0.20), g.discs[i].p[0]); }); }));
     }

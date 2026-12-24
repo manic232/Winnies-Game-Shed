@@ -61,7 +61,7 @@ const Link = (() => {
 })();
 
 const Online = (() => {
-  const V = 1, KEEP = 8, WIRE = { fivedive: 'dice' }, wire = name => WIRE[name] || name, local = name => Object.keys(WIRE).find(k => WIRE[k] === name) || name; // a game's called something else in the code of one copy
+  const V = 2, KEEP = 8, WIRE = { fivedive: 'dice' }, wire = name => WIRE[name] || name, local = name => Object.keys(WIRE).find(k => WIRE[k] === name) || name; // a game's called something else in the code of one copy
   const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join(''), shown = code => code.slice(0, 4) + ' ' + code.slice(4), clean = (x, n = 14) => typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e]/g, '').trim().slice(0, n) : '';
   let app = null, $ = null, net = null; // net: what's saved, as { uid, me, friends, games }. games: { key: { name, who, log, over } }, with everything done in each of the last few
   let mode = 'off', friend = null, code = '', secret = '', step = 0; // mode: 'off', 'code' (waiting for them to type it), 'joining', 'seeking' (someone you've played before) or 'on'

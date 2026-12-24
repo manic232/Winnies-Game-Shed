@@ -105,8 +105,8 @@ void main() {
   }
   function draw(v, sharp) {
     if (v) { cam = v; scale = sharp; } if (!cam || !Shed.near || Shed.near === 'out') return; if (!kit) init(); if (!gl || !kit || gl.isContextLost()) return; if (!ready(kit.flat) | !ready(kit.dart)) return redraw();
-    const dpr = Math.min(devicePixelRatio, Math.sqrt(9e6 / (cam.W * cam.H * 1e4))), w = Math.round(cam.W * 100 * dpr), h = Math.round(cam.H * 100 * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    const under = document.getElementById('shed').style; Object.assign(canvas.style, { top: under.top, width: under.width, height: under.height }); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const dpr = Math.min(devicePixelRatio * Shed.zoom, Math.sqrt(9e6 / (cam.W * cam.H * 1e4))), w = Math.round(cam.W * 100 * dpr), h = Math.round(cam.H * 100 * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const under = document.getElementById('shed').style; Object.assign(canvas.style, { left: under.left, width: under.width, height: under.height }); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const view = matrix(cam), use = g => { gl.useProgram(g.p); gl.uniformMatrix4fv(g.u.uView_, false, view); gl.uniform1f(g.u.uTall, h); gl.uniform1f(g.u.uStrong, Shed.near === 'darts' ? 1 : 0.92); Shed.lights(gl, g.u, cam, dpr); return g.u; };
     Shed.near === 'darts' ? board(use) : table(use); canvas.hidden = false;
   }
@@ -126,7 +126,7 @@ void main() {
   }
   const SUN = unit([0.62, -0.50, 0.70]), LAMP = unit([-0.40, -0.72, 0.86]), linear = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
   function table(use) {
-    const u = use(kit.flat), T = Shed.onTable, o = T([0, 0, 0]), s = T([1, 0, 0])[0] - o[0], L = unit(SUN.map((a, i) => a + (LAMP[i] - a) * Shed.evening)), need = Math.round(Math.max(700, Math.min(1500, cam.f / Math.abs(dot(cam.ahead, add(o, cam.c, -1))) * s * 100 * devicePixelRatio * 1.1)) / 100) * 100; gl.disable(gl.DEPTH_TEST);
+    const u = use(kit.flat), T = Shed.onTable, o = T([0, 0, 0]), s = T([1, 0, 0])[0] - o[0], L = unit(SUN.map((a, i) => a + (LAMP[i] - a) * Shed.evening)), need = Math.round(Math.max(700, Math.min(1500, cam.f / Math.abs(dot(cam.ahead, add(o, cam.c, -1))) * s * 100 * Shed.zoom * devicePixelRatio * 1.1)) / 100) * 100; gl.disable(gl.DEPTH_TEST);
     const key = scene.back + Shed.worn; if (sheet?.key !== key || !Shed.moving && (sheet.need < need || sheet.need > need + 400)) { const t = texture(Cards.sheet(need, LOOKS.klonback[scene.back].hex, Shed.worn), sheet?.t); sheet = { key, t, need }; } gl.bindVertexArray(kit.square); gl.bindTexture(gl.TEXTURE_2D, sheet.t);
     const { mug } = Shed.left; gl.uniform4f(u.uTable_, Shed.corner, s, o[2], 0); gl.uniform3f(u.uMug_, mug[0], mug[1], 1); gl.uniform2f(u.uHalf, Cards.W / 2, Cards.H / 2);
     const quad = (p, U, V) => { gl.uniform3f(u.uO, ...T(p)); gl.uniform3f(u.uU, U[0] * s, -U[1] * s, U[2] * s); gl.uniform3f(u.uV, V[0] * s, -V[1] * s, V[2] * s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
@@ -148,8 +148,8 @@ void main() {
   function show(to) { Object.assign(scene, to); redraw(); }
 
   // ---- between places and the screen ---- In pixels, from the top left of the window.
-  const point = (w, v = Shed.sight()) => { const p = add(w, v.c, -1), d = dot(v.ahead, p); return [(v.m[0] + v.f * dot(v.right, p) / d) * 100, (v.m[1] + v.f * dot(v.down, p) / d) * 100]; };
-  const ray = (x, y, v) => add(add(v.right.map(a => a * (x / 100 - v.m[0])), v.down, y / 100 - v.m[1]), v.ahead, v.f);
+  const point = (w, v = Shed.sight()) => { const p = add(w, v.c, -1), d = dot(v.ahead, p); return [v.m[0] + v.f * dot(v.right, p) / d, v.m[1] + v.f * dot(v.down, p) / d].map(k => k * 100 * Shed.zoom); };
+  const ray = (x, y, v) => add(add(v.right.map(a => a * (x / 100 / Shed.zoom - v.m[0])), v.down, y / 100 / Shed.zoom - v.m[1]), v.ahead, v.f);
   const onTable = p => point(Shed.onTable([p[0], CLOTH + p[1], p[2]])), onBoard = p => point(Shed.onBoard(p));
   function tableAt(x, y, up = 0) { const v = Shed.sight(), r = ray(x, y, v), o = Shed.onTable([0, CLOTH + up, 0]), s = Shed.onTable([1, 0, 0])[0] - Shed.onTable([0, 0, 0])[0], t = (o[1] - v.c[1]) / r[1]; return [(v.c[0] + r[0] * t - o[0]) / s, (v.c[2] + r[2] * t - o[2]) / s]; } // the place on the table, this high up, that's drawn here
   function boardAt(x, y, out = FACE) { const v = Shed.sight(), r = ray(x, y, v), o = Shed.onBoard([0, 0, out]), s = Shed.onBoard([1, 0, 0])[0] - Shed.onBoard([0, 0, 0])[0], t = (o[2] - v.c[2]) / r[2]; return [(v.c[0] + r[0] * t - o[0]) / s, -(v.c[1] + r[1] * t - o[1]) / s]; } // and the same for the board, this far out from the wall

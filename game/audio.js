@@ -134,13 +134,21 @@ const Sound = (() => {
   const fivedive = () => chime([523, 659, 784, 1047, 1319, 1568]);
   const win = () => chime([392, 523, 659, 784, 659, 784, 1047], 0.13);
 
-  // A dart going into the board, or into the wall beside it; a card sliding or being put down; and chalk on slate.
+  // A dart going into the board, or into the wall beside it, or off one of the wires; darts being pulled out; and a card sliding or being put down.
   function dart(wall, x = 0) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = 0.92 + Math.random() * 0.16; pan.pan.value = x; pan.connect(out); burst(t, pan, { type: 'lowpass', freq: (wall ? 1500 : 820) * j, gain: 0.85, decay: 0.06 }); tone(t, pan, (wall ? 205 : 128) * j, 0.55, 0.10); burst(t, pan, { freq: 2600 * j, q: 1.2, gain: wall ? 0.30 : 0.16, decay: 0.018 }); }
-  function swish(x = 0) { if (!start()) return; const pan = ctx.createStereoPanner(); pan.pan.value = x; pan.connect(out); burst(ctx.currentTime, pan, { freq: 1500, q: 0.7, gain: 0.06, decay: 0.13 }); }
+  function wire(x = 0) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = 0.95 + Math.random() * 0.1; pan.pan.value = x; pan.connect(out); tone(t, pan, 3350 * j, 0.20, 0.09); tone(t, pan, 5480 * j, 0.12, 0.06); tone(t, pan, 1720 * j, 0.09, 0.05); burst(t, pan, { freq: 4300, q: 1.4, gain: 0.30, decay: 0.012 }); burst(t, pan, { type: 'lowpass', freq: 700, gain: 0.20, decay: 0.030 }); }
+  function pull(x = 0) { if (!start()) return; const pan = ctx.createStereoPanner(); pan.pan.value = x; pan.connect(out); for (let i = 0; i < 3; i++) burst(ctx.currentTime + 0.03 + i * 0.085, pan, { type: 'lowpass', freq: 620, gain: 0.10, decay: 0.045 }); }
+  function chalk(fast) { if (!start()) return; const t = ctx.currentTime, j = 0.9 + Math.random() * 0.2; burst(t, out, { freq: 2300 * j, q: 1.1, gain: 0.035 + 0.05 * fast, decay: 0.05 }); if (Math.random() < 0.3) burst(t, out, { freq: 900, q: 2, gain: 0.09, decay: 0.012 }); } // one short scrape on the slate
   function card(power = 0.5, x = 0) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = 0.85 + Math.random() * 0.35; pan.pan.value = Math.max(-0.7, Math.min(0.7, x)); pan.connect(out); burst(t, pan, { freq: 2900 * j, q: 0.8, gain: 0.26 * power, decay: 0.035 }); burst(t + 0.012, pan, { type: 'lowpass', freq: 900 * j, gain: 0.42 * power, decay: 0.040 }); }
-  function chalk(fast) { if (!start()) return; const t = ctx.currentTime, j = 0.9 + Math.random() * 0.2; burst(t, out, { freq: 2300 * j, q: 1.1, gain: 0.035 + 0.05 * fast, decay: 0.05 }); if (Math.random() < 0.3) burst(t, out, { freq: 900, q: 2, gain: 0.09, decay: 0.012 }); }
+
+  // A cardboard box: 0 it's put down, 1 the lid comes off, 2 the bottom's slid away.
+  function box(what) {
+    if (!start()) return; const t = ctx.currentTime; if (what === 3) { burst(t, out, { type: 'lowpass', freq: 420, gain: 0.16, decay: 0.045 }); burst(t + 0.003, out, { type: 'bandpass', freq: 1500, gain: 0.07, decay: 0.022 }); return; } if (!what) { burst(t, out, { type: 'lowpass', freq: 210, gain: 0.75, decay: 0.11 }); burst(t + 0.006, out, { type: 'lowpass', freq: 900, gain: 0.16, decay: 0.05 }); return; }
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), long = what === 1 ? 0.30 : 0.42; s.buffer = noise; f.type = 'bandpass'; f.Q.value = 0.7; f.frequency.setValueAtTime(what === 1 ? 520 : 900, t); f.frequency.linearRampToValueAtTime(what === 1 ? 1300 : 480, t + long);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + long * 0.4); g.gain.linearRampToValueAtTime(0.0001, t + long); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + long + 0.02);
+  }
 
   function setSurfaces(rim, table) { surface.wood = rim; surface.table = table; }
 
-  return { dart, swish, card, chalk, hold, setVolume, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win };
+  return { dart, wire, pull, card, box, chalk, hold, setVolume, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win };
 })();
