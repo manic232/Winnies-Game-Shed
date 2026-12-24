@@ -13,7 +13,7 @@
 // The graphics driver has to build these shaders afresh each time the game starts, and it copies out every
 // function wherever it's called. So the big ones (timber, map) are called from one place each, which keeps it quick.
 const Shed = (() => {
-  let gl, canvas, room, lid, wall, things, paint, pictures, close_, chalk = null, pack, mat, papers, dial, litter, littered, view, painted, sill, cut, trimmings = null, evening = 0, wear = true, wet = 0, waiting = false;
+  let gl, canvas, room, lid, wall, things, paint, pictures, scrap = null, close_, chalk = null, pack, mat, papers, dial, litter, littered, view, painted, sill, cut, trimmings = null, evening = 0, wear = true, wet = 0, waiting = false;
   let near = null, moving = null, spot = null, stale = true, top = 0, pace = 1, cost = 0, glide = null, settling = 0; // near: what we've moved in to, as { name, region, tilt, wide }, or { name: 'out', view } for the games in table3d.js; moving: how far we've got, from 0 to 1; spot: where everything is; top: how far down the page the picture starts; pace: the picture's sharpness on the way, less than 1 so that the graphics can keep up; cost: how many milliseconds a million dots take to paint; glide: the view's changing, once we're there; settling: the window's just changed size
   const shown = { darts: null, chalk: null, game: null, barrels: 'steel', frame: 'pine', out: 'klondike', table: 'green', tablewood: 'mahogany', back: 'red' }; // out: which game is on the table
   let dealt_ = null, laid = null; // what's on the dartboard and the table, and what they're made of
@@ -331,7 +331,7 @@ void main() {
     build(); tick(); new ResizeObserver(() => { stale = true; if (canvas.width && room.offsetWidth && moving === null) { if (!settling) pace = paceFor(room.offsetWidth / UNIT, room.offsetHeight / UNIT); clearTimeout(settling); settling = setTimeout(() => { settling = 0; stale = true; redraw(); }, 160); } if (room.offsetWidth && moving === null) { survey(); turnPage(sight()); } redraw(); }).observe(room);
   }
   function build() {
-    wall = program(WALL); cut = program(CUT, STANDING); trimmings = null; greeting = null; toy = room.querySelector('#toys'); outKey = lightKey = ''; paint = gl.createTexture(); pictures = close_ = chalk = pack = mat = papers = dial = laid = view = sill = litter = littered = null; grain();
+    wall = program(WALL); cut = program(CUT, STANDING); trimmings = plant = null; greeting = null; toy = room.querySelector('#toys'); outKey = lightKey = ''; paint = gl.createTexture(); pictures = scrap = close_ = chalk = pack = mat = papers = dial = laid = view = sill = litter = littered = null; grain();
     things = Object.fromEntries(['darts', 'window', 'table', 'shelf', 'heater', 'bin', 'clock', 'lamp'].map(k => [k, program(COMMON + Furnishings[k])]));
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -399,7 +399,7 @@ void main() {
     const { darts: [dx, dy, big], z, s } = spot, corner = look.corner, size = el => { const p = flat(el); return [p[0] - p[2], p[1] - p[3]]; }, on = (x, y, z_) => [corner - (Furnishings.BACK - x) * s, look.floor - (y + Furnishings.TOP) * s, z + z_ * s];
     const b = all('#playDarts')[0], t = all('#playKlondike')[0];
     const r = 1.9 * big * UNIT / b.offsetWidth; turned(b, size(b), [dx - 0.95 * big, dy - 0.95 * big, 0.20 * big], [r, 0, 0], [0, r, 0], [0, 0, 1], v);
-    for (const [id, p] of [['#playPack', left_.sill], ['#playPad', left_.pad]]) { const d = all(id)[0], { hw, hh, hd, across: a, up, out } = p, w = spot.size * 2 * hw * UNIT / d.offsetWidth, h = spot.size * 2 * hh * UNIT / d.offsetHeight, room_ = ([x, y, z_], k) => [-z_ * k, -y * k, x * k]; turned(d, size(d), onSill(p, -hw, 2 * hh, 2 * hd), room_(a, w), room_(up, -h), room_(out, 1), v); }
+    for (const [id, p] of [['#playPack', left_.sill], ['#playPad', left_.pad], ['#playHanoi', left_.tower]]) { const d = all(id)[0]; if (p === left_.tower && (d.hidden = shown.out === 'hanoi')) continue; const { hw, hh, hd, across: a, up, out } = p, w = spot.size * 2 * hw * UNIT / d.offsetWidth, h = spot.size * 2 * hh * UNIT / d.offsetHeight, room_ = ([x, y, z_], k) => [-z_ * k, -y * k, x * k]; turned(d, size(d), onSill(p, -hw, 2 * hh, 2 * hd), room_(a, w), room_(up, -h), room_(out, 1), v); }
     const { hx, hz, half, rim } = CARDTABLE, X = hx + half, Z = hz + half; turned(t, size(t), on(-X, rim, -Z), [2 * X * s * UNIT / t.offsetWidth, 0, 0], [0, 0, 2 * Z * s * UNIT / t.offsetHeight], [0, -1, 0], v);
     // The game that's on it can be clicked as well, wherever it stands up above the table: that's the outline of its corners.
     const g = all('#playOut')[0], pts = !shown.out || shown.out === 'klondike' || near ? [] : Table3D.corners.flatMap(([x, y, z_]) => [[x, y, z_], [x, TABLE_Y, z_]]).map(p => seen(...fromGame(p), v)).filter(p => p[2] > 0.1).sort((a, b) => a[0] - b[0] || a[1] - b[1]); g.hidden = pts.length < 3; if (g.hidden) return;
@@ -425,7 +425,7 @@ void main() {
   // ---- what's where ---- Read off the page, and only done again when it changes.
   function survey() {
     arrange(); const { W, H, corner, wide } = look;
-    const cards = all('button.gameCard').slice(0, BOXES), boxes = cards.map(c => { const b = flat(c); b[0] += untidy.get(c.closest('.gameSlot')).shift; return b; }), cells = all('.gameSlot, .later:not(.alone)').map(flat), plaques = plaqued().map(flat), shelf = flat(all('.shelf')[0]), sign = flat(all('.sign')[0]), end = cells.at(-1), b = cells[0][2] * 2; // b: the room for a box, which they more or less fill
+    const cards = all('button.gameCard').slice(0, BOXES), boxes = cards.map(c => { const slot = c.closest('.gameSlot'), b = flat(slot), half = 0.88 * b[2]; return [b[0] + untidy.get(slot).shift, b[1] - b[3] + half, half, half]; }), cells = all('.gameSlot, .later:not(.alone)').map(flat), plaques = plaqued().map(flat), shelf = flat(all('.shelf')[0]), sign = flat(all('.sign')[0]), end = cells.at(-1), b = cells[0][2] * 2; // b: the room for a box, which they more or less fill
     // One shelf under each row of games.
     const rows = [...new Set(cells.map(c => Math.round((c[1] + c[3]) * 20)))].map(y => [shelf[0], y / 20 + 0.13, shelf[2] + 0.30, 0.13]).slice(0, MOST);
     // The window, on the side wall: as big as fits in what we can see of it.
@@ -449,18 +449,18 @@ void main() {
       size = Math.min(size, (look.floor - 1.52 * s - foot) / 1.37); win = [Math.max(win[0], far - 0.24 - 1.04 * size), Math.max(win[1], foot + 0.66 * size)]; clock.z = win[0]; // always over the middle of it
       for (let i = 0; i < 40 && seen(corner, 0, clock.z - clock.r)[0] < lamp.x + 1.12 * lamp.half; i++) hang(lamp.out - 0.025 * s); // if the lamp would be in front of the clock, it's hung a bit further along the table
     }
-    // The rug's at the bottom left, further along when there's a tree to make way for, and the walls have whatever there's room for.
-    const { RUG } = Pinups, rug = { w: RUG.w * metre / 2, h: RUG.h * metre / 2, turn: RUG.turn }; const xmas = wide && Daylight.special() === 'christmas', tree = xmas && [left + 0.37 * metre, 0.36 * metre]; rug.x = left + rug.w + (0.10 + RUG.x * (xmas ? 0.3 : 1) + (xmas ? 0.50 : 0)) * metre; rug.x = Math.min(rug.x, fire - 0.66 * wide_ - 0.06 * metre - rug.w); rug.z = rug.h + (0.10 + RUG.z) * metre;
-    // The basket's somewhere along the main wall, between the tree, if there's one, and the fire.
-    const from_ = left + (xmas ? 0.92 : 0.30) * metre, hot = fire - 0.95 * wide_ - 0.12 * metre, to_ = hot - 0.45 * metre, bin = wide && to_ > from_ - 0.12 * metre && { x: from_ + Math.max(0, to_ - from_) * left_.bin[0], z: (0.17 + left_.bin[1]) / 0.30, h: 0.30 * metre }; // nothing that burns goes near the fire
+    // The rug's at the bottom left, far enough along to make way for the tree (it's a plant when it isn't December), and the walls have whatever there's room for.
+    const { RUG } = Pinups, rug = { w: RUG.w * metre / 2, h: RUG.h * metre / 2, turn: RUG.turn }; const xmas = wide && Daylight.special() === 'christmas', tree = wide && [left + 0.37 * metre, 0.36 * metre]; rug.x = left + rug.w + (0.60 + RUG.x * 0.3) * metre; rug.x = Math.min(rug.x, fire - 0.66 * wide_ - 0.06 * metre - rug.w); rug.z = rug.h + (0.10 + RUG.z) * metre;
+    // The basket's somewhere along the main wall, between the tree and the fire.
+    const from_ = left + 0.92 * metre, hot = fire - 0.95 * wide_ - 0.12 * metre, to_ = hot - 0.45 * metre, bin = wide && to_ > from_ - 0.12 * metre && { x: from_ + Math.max(0, to_ - from_) * left_.bin[0], z: (0.17 + left_.bin[1]) / 0.30, h: 0.30 * metre }; // nothing that burns goes near the fire
     if (bin) { const missed = left_.bin[2 + 1]; bin.ball = bin.x + missed * bin.h > hot ? -Math.abs(missed) : missed; }
     let hung = []; if (wide) {
       const [dx, dy] = darts, top_ = x => look.c[1] - look.m[1] * seen(x, 0, 0)[2] / look.f + 0.08, boxTop = Math.min(...boxes.map(b => b[1] - b[3])) - 0.22, l = left + 0.10, sl = sign[0] - sign[2] - 0.16, sr = sign[0] + sign[2] + 0.18, post = corner - Number(POST) - 0.10, web = look.web[1], under = win[1] + 0.71 * size + 0.10, table = look.floor - 1.40 * s;
-      const bare = [{ l, r: sl, t: top_(l), b: boxTop }, { l, r: sl, t: top_(l), b: boxTop }, { l, r: rows[0][0] - rows[0][2] - 0.14, t: dy, b: xmas ? dy : look.floor - 0.25 * metre }, { l: sr, r: post, t: web + 1.45, b: boxTop }].map(z => ({ side: 0, ...z }));
+      const bare = [{ l, r: sl, t: top_(l), b: boxTop }, { l, r: sl, t: top_(l), b: boxTop }, { l, r: rows[0][0] - rows[0][2] - 0.14, t: dy, b: dy }, { l: sr, r: post, t: web + 1.45, b: boxTop }].map(z => ({ side: 0, ...z }));
       const sideOn = [{ l: Number(POST) + 0.14, r: Math.min(win[0] + 0.9 * size, far - 0.15), t: under, b: table + 0.02 * metre, most: 4 }].map(z => ({ side: 1, ...z }));
-      hung = Pinups.hang([...bare, ...sideOn, ...sideOn], [{ side: 0, l: dx - 1.02 * big, r: dx + 1.02 * big, t: dy - 1.02 * big, b: dy + 1.02 * big }, { side: 0, l: dx - 2.7 * big, r: dx - 1.08 * big, t: dy - 1.05 * big, b: dy + 1.05 * big }], metre, { side: 1, l: Number(POST) + 0.05, r: win[0] - 1.09 * size, t: win[1] - 0.52 * size, b: win[1] + 0.62 * size }); // the calendar's always on its hook to the left of the window
+      hung = Pinups.hang([...bare, ...sideOn, ...sideOn], [...plaques.map(p => ({ side: 0, l: p[0] - p[2] - 0.12, r: p[0] + p[2] + 0.16, t: p[1] - p[3] - 0.10, b: p[1] + p[3] + 0.16 })), { side: 0, l: dx - 1.02 * big, r: dx + 1.02 * big, t: dy - 1.02 * big, b: dy + 1.02 * big }, { side: 0, l: dx - 2.7 * big, r: dx - 1.08 * big, t: dy - 1.05 * big, b: dy + 1.05 * big }], metre, { side: 1, l: Number(POST) + 0.05, r: win[0] - 1.09 * size, t: win[1] - 0.52 * size, b: win[1] + 0.62 * size }, !near); // the calendar's always on its hook to the left of the window
     }
-    spot = { lamp, clock, rug, bin, tree, hung, boxes, cells, plaques, shelf, sign, end, rows, size, win, darts, s, metre, wide_, off, fire, z, sides: cards.flatMap(c => getComputedStyle(c).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(v => (v / 255) ** 2.2)) }; stale = false;
+    spot = { lamp, clock, rug, bin, tree, xmas, hung, boxes, cells, plaques, shelf, sign, end, rows, size, win, darts, s, metre, wide_, off, fire, z, sides: cards.flatMap(c => getComputedStyle(c).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(v => (v / 255) ** 2.2)) }; stale = false;
   }
 
   // ---- moving in ----
@@ -473,7 +473,7 @@ void main() {
     if (name === 'darts') { // 10.04 is the proper 2.37 m from the face of the board, as the outside of the double ring, 0.72 from the middle, is really 170 mm
       const [x, y, big] = spot.darts, l = -2.62 * big, w = 3.66 * big, d = Math.max(v.f / Math.min(r.w / w, r.h / (2.10 * big)), 10.04 * big), k = v.f / d; v.c = [x - 0.4 * big, y, 0.2 * big + d]; v.m = [r.x + r.w / 2 - k * (l + w / 2 + 0.4 * big), r.y + r.h / 2]; return facing(v);
     }
-    v.pitch = 1.10 - 0.30 * tilt; facing(v); const mid = onTable([0, 0.04, 0]), pts = [[-0.91, -0.73], [0.89, -0.73], [-0.91, 0.64], [0.89, 0.64]].map(([x, z]) => onTable([x * (1 + 0.42 * wide), 0.04, z + (z < 0 ? -0.36 : 0.44) * wide]));
+    v.pitch = 1.10 - 0.30 * tilt; facing(v); const mid = onTable([0, 0.04, 0]), pts = [[-0.90, -0.66], [0.90, -0.66], [-0.90, 0.775], [0.90, 0.775]].map(([x, z]) => onTable([x * (1 + 0.42 * wide), 0.04, z + (z < 0 ? -0.36 : 0.44) * wide]));
     const from = d => { v.c = mid.map((k, i) => k - v.ahead[i] * d); const p = pts.map(q => seen(...q, v)), [l, t] = [0, 1].map(i => Math.min(...p.map(q => q[i]))), [a, b] = [0, 1].map(i => Math.max(...p.map(q => q[i]))); return [a - l, b - t, (l + a) / 2, (t + b) / 2]; };
     let lo = spot.s * 1.2, hi = spot.s * 60; for (let i = 0; i < 40; i++) { const d = (lo + hi) / 2, b = from(d); if (b[0] <= r.w && b[1] <= r.h) hi = d; else lo = d; }
     const b = from(hi); v.m = [r.x + r.w / 2 - b[2], r.y + r.h / 2 - b[3]]; return v;
@@ -498,7 +498,7 @@ void main() {
   }
   // What's on the table goes in a picture of its own, in front of the shelves and everything on them. While you're playing a game, table3d.js shows it itself, and beside the cards there's only the cradle.
   function setOut(cam, scale, only) {
-    const { K, cloth, z: mid } = CARDTABLE, [x, z] = left_.cradleToo, tall = Table3D.tall, ends = [0, 1, 2, 3, 4, 5, 6, 7].map(i => seen(...onTable(only === 'cards' ? [x + (i & 1 ? 0.24 : -0.36), i & 2 ? 0.30 : cloth, z + (i & 4 ? 0.30 : -0.36)] : [i & 1 ? 1.1 : -1.1, i & 2 ? tall : cloth, i & 4 ? 0.96 : -0.96]), cam)); if (ends.some(e => e[2] < 0.05)) return;
+    const { K, cloth, z: mid } = CARDTABLE, [x, z] = left_.cradle, tall = Table3D.tall, ends = [0, 1, 2, 3, 4, 5, 6, 7].map(i => seen(...onTable(only === 'cards' ? [x + (i & 1 ? 0.60 : -0.60), i & 2 ? 0.34 : cloth, z + (i & 4 ? 0.34 : -0.34)] : [i & 1 ? 1.1 : -1.1, i & 2 ? tall : cloth, i & 4 ? 0.96 : -0.96]), cam)); if (ends.some(e => e[2] < 0.05)) return;
     const [l, t] = [0, 1].map(k => Math.max(0, Math.min(...ends.map(e => e[k])))), r = Math.min(cam.W, Math.max(...ends.map(e => e[0]))), b = Math.min(cam.H, Math.max(...ends.map(e => e[1]))); if (r - l < 0.1 || b - t < 0.1) return;
     const w = Math.round((r - l) * UNIT * scale), h = Math.round((b - t) * UNIT * scale), key = [w, h, lightKey, wear, Table3D.changes, only, l, t, ...cam.c, cam.yaw, cam.pitch].join(); toy.hidden = false; if (outKey === key) return;
     const m = Closeup.matrix(cam), k = spot.s / K, o = onTable([0, cloth - TABLE_Y / K, -mid / K]), room_ = [m.slice(0, 4).map(v => v * k), m.slice(4, 8).map(v => -v * k), m.slice(8, 12).map(v => v * k), [0, 1, 2, 3].map(i => m[i] * o[0] + m[4 + i] * o[1] + m[8 + i] * o[2] + m[12 + i])];
@@ -524,6 +524,13 @@ void main() {
 }`;
   function stand(set, t, half, from, across, down_, shadow) { // shadow: where that falls, and how dark it is
     gl.bindTexture(gl.TEXTURE_2D, t); set('uHalf', half); for (const [at, dim] of [...shadow ? [[shadow.at, shadow.dim]] : [], [from, 0]]) { set('uFrom_', ...at); set('uAcross', ...across); set('uDown', ...down_); set('uDim', dim); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  }
+  // The plant that's there for the rest of the year.
+  let plant = null;
+  function pot(common) {
+    if (!check(cut)) return false; const { tree: [x, z], metre } = spot, set = common(cut), { w, h } = Festive.PLANT, W = w * metre, H = h * metre;
+    if (plant?.wear !== wear) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); load(plant ??= gl.createTexture(), Festive.plant(wear)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); plant.wear = wear; const sharp = gl.getExtension('EXT_texture_filter_anisotropic'); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8); }
+    const across = [look.cos * W, 0, look.sin * W], from = [x + 0.02 * metre - across[0] / 2, look.floor - 0.985 * H, z - across[2] / 2]; stand(set, plant, 1, from, across, [0, H, 0], { at: [from[0] - 0.13 * metre, from[1] + 0.01 * metre, 0.02], dim: 0.42 }); return true;
   }
   // The tree and the tinsel, in December.
   function trim(common, side) { // true once they're there. The window's tinsel goes on after the window
@@ -574,7 +581,7 @@ void main() {
     const date = Daylight.now().toDateString(); if (mat && mat.wear === wear && mat.date !== date) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); load(papers, Pinups.papers(wear)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); mat.date = date; gl.bindTexture(gl.TEXTURE_2D, paint); } // a new day on the calendar
     if (!mat || mat.wear !== wear) { const sharp = gl.getExtension('EXT_texture_filter_anisotropic'); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); for (const [t, c] of [[mat ??= gl.createTexture(), Pinups.rug(wear)], [papers ??= gl.createTexture(), Pinups.papers(wear)]]) { load(t, c); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 12); } gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); load(dial ??= gl.createTexture(), Pinups.dial(wear)); mat.wear = wear; mat.date = date; gl.bindTexture(gl.TEXTURE_2D, paint); }
     for (const [n, unit_, t] of [['uMat', 4, mat], ['uPins', 5, papers]]) { gl.uniform1i(wall.u[n], unit_); gl.activeTexture(gl.TEXTURE0 + unit_); gl.bindTexture(gl.TEXTURE_2D, t); } gl.activeTexture(gl.TEXTURE0);
-    const { hung, rug, lamp } = spot; gl.uniform1i(wall.u.uPapers, look.wide ? hung.length : 0); list('uPaper', hung.map(p => [p.x, p.y, p.hw, p.hh])); list('uHung', hung.map(p => [p.c, p.s, p.tile, p.side])); set('uRug', look.wide ? rug.x : -99, rug.z, Math.cos(rug.turn), Math.sin(rug.turn)); set('uRugSize', rug.w, rug.h); { const { tree, fire, wide_, metre } = spot; set('uCord', ...(tree ? [tree[0], tree[1], fire - 1.28 * wide_, wide_] : [0, 0, -99, 1])); }
+    const { hung, rug, lamp } = spot; gl.uniform1i(wall.u.uPapers, look.wide ? hung.length : 0); list('uPaper', hung.map(p => [p.x, p.y, p.hw, p.hh])); list('uHung', hung.map(p => [p.c, p.s, p.tile, p.side])); set('uRug', look.wide ? rug.x : -99, rug.z, Math.cos(rug.turn), Math.sin(rug.turn)); set('uRugSize', rug.w, rug.h); { const { tree, xmas, fire, wide_, metre } = spot; set('uCord', ...(xmas ? [tree[0], tree[1], fire - 1.28 * wide_, wide_] : [0, 0, -99, 1])); }
     set('uDarts', ...(look.wide ? darts : [-99, -99, 1])); gl.uniform1i(wall.u.uLitter, 1); gl.activeTexture(gl.TEXTURE1);
     const where_ = look.wide ? [look.W, look.H, corner, look.floor].map(v => v.toFixed(2)).join() : 'none'; if (littered !== where_) { // it's laid out to suit how much floor we can see
       const c = look.wide ? Litter.paint(onFloor) : document.createElement('canvas'), sharp = gl.getExtension('EXT_texture_filter_anisotropic'); littered = where_;
@@ -586,11 +593,12 @@ void main() {
     room.classList.add('painted');
     // ---- the things hanging up and standing about ----
     const atBoard = near?.name === 'darts', atTable = near?.name === 'klondike', cards = shown.out === 'klondike' || atTable, empty = atTable || !cards, over = near?.name === 'out';
+    if (!scrap) load(scrap = gl.createTexture(), Furnishings.crumple());
     if (!pictures || pictures.wear !== wear) { load(pictures ??= gl.createTexture(), Furnishings.art(wear)); pictures.wear = wear; }
     if (atBoard) boardUp();
     if (look.wide) { // the cards are only in this picture when we're not sitting at the table
-      const back = LOOKS.klonback[shown.back].hex, game = shown.game || (dealt_ ??= Furnishings.dealt()), key = empty ? 'bare' + (atTable || cards) + back : JSON.stringify([game, back, wear]);
-      if (laid !== key) { laid = key; const c = Furnishings.patience(empty ? null : game, back, atTable || cards, wear), sharp = gl.getExtension('EXT_texture_filter_anisotropic'); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); load(pack ??= gl.createTexture(), c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 16); }
+      const back = LOOKS.klonback[shown.back].hex, game = shown.game || (dealt_ ??= Furnishings.dealt()), key = empty ? 'bare' : JSON.stringify([game, back, wear]);
+      if (laid !== key) { laid = key; const c = Furnishings.patience(empty ? null : game, back, wear), sharp = gl.getExtension('EXT_texture_filter_anisotropic'); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); load(pack ??= gl.createTexture(), c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 16); }
     }
     if (look.wide && (!view || painted !== now + Daylight.special())) { load(view ??= gl.createTexture(), Village.paint(now)); painted = now + Daylight.special(); } // what's outside
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -600,30 +608,31 @@ void main() {
       const g = things[name]; if (!check(g)) { all_ = false; return; }
       const ends = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = x + area[i & 1 ? 2 : 0] * size, v = y + area[i & 2 ? 3 : 1] * size, o = (i & 4 ? area[4] : area[5] || 0) * size; return side ? seen(corner - o, v, a, cam) : seen(a, v, o, cam); }), behind = ends.filter(e => e[2] < 0.05).length; if (behind === 8) return;
       const [l, r] = behind ? [0, W] : [Math.min, Math.max].map(f => f(...ends.map(e => e[0]))), t = behind ? 0 : Math.max(0, Math.min(...ends.map(e => e[1]))), e = behind ? H : Math.min(H, Math.max(...ends.map(e => e[1]))); if (e <= t || r <= 0 || l >= W) return;
-      const set = common(g), n = Math.ceil((e - t) / 1.2); gl.bindTexture(gl.TEXTURE_2D, name === 'window' ? view : name === 'table' ? pack : name === 'clock' ? dial : name === 'darts' && atBoard ? close_ : pictures); set('uAt', x, y, size); set('uFrom', area[4]); set('uStand', { shelf: 0.85, table: 5, heater: 5 }[name] || 0); gl.uniform1i(g.u.uSideOn, side ? 1 : 0); more?.(set, g.u);
+      const set = common(g), n = Math.ceil((e - t) / 1.2); gl.bindTexture(gl.TEXTURE_2D, name === 'window' ? view : name === 'table' ? pack : name === 'clock' ? dial : name === 'darts' && atBoard ? close_ : name === 'bin' ? scrap : pictures); set('uAt', x, y, size); set('uFrom', area[4]); set('uStand', { shelf: 0.85, table: 5, heater: 5, bin: 1.75 }[name] || 0); gl.uniform1i(g.u.uSideOn, side ? 1 : 0); more?.(set, g.u);
       for (let k = 0; k < n; k++) { gl.uniform4f(g.u.uArea, Math.max(0, l), t + (e - t) * k / n, Math.min(W, r), t + (e - t) * (k + 1) / n); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } // a piece at a time, to go easy on slower graphics
     };
-    if (spot.tree && !trim(common, false)) all_ = false;
+    if (spot.tree && !(spot.xmas ? trim(common, false) : pot(common))) all_ = false;
     if (!all('.later')[0].matches('.alone')) place('shelf', false, end[0], end[1] + end[3], Math.min(1.15, end[2] / 1.36), [-1.8, -0.95, 1.5, 0.05, 0.85], set => { set('uCube', ...left_.cube); set('uLedge', 0); });
     if (!look.wide || near) Weather.place(null);
     // The big things are sized against the game boxes, as if those were about 38 cm wide, and run off the edge of the picture if need be.
     if (look.wide) {
       if (!sill || sill.of !== shown.back) { const c = document.createElement('canvas'); c.width = 512; c.height = 358; Furnishings.onSill(c, LOOKS.klonback[shown.back].hex); load(sill ??= gl.createTexture(), c); sill.of = shown.back; }
       let outlook; place('window', true, ...win, size, [-1.09, -0.67, 1.09, 0.69, 0.22], (set, u) => {
-        const { at, across, up, out, hw, hh, hd } = lifted('sill'); set('uDeck', ...at); set('uDeckSize', hw, hh, hd); gl.uniformMatrix3fv(u.uDeckWay, false, [...across, ...up, ...out]); const pad = lifted('pad'); set('uPad', ...pad.at); set('uPadSize', pad.hw, pad.hh, pad.hd); set('uPencil', ...pad.pencil); gl.uniformMatrix3fv(u.uPadWay, false, [...pad.across, ...pad.up, ...pad.out]); set('uBack', ...hex(LOOKS.klonback[shown.back].hex)); gl.uniform1i(u.uLid, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, sill); gl.activeTexture(gl.TEXTURE0);
+        const { at, across, up, out, hw, hh, hd } = lifted('sill'); set('uDeck', ...at); set('uDeckSize', hw, hh, hd); gl.uniformMatrix3fv(u.uDeckWay, false, [...across, ...up, ...out]); const pad = lifted('pad'); set('uPad', ...pad.at); set('uPadSize', pad.hw, pad.hh, pad.hd); const tower = lifted('tower'), [discs, others, posts] = shown.tower || ['#d8b27a', '#6b2f1c', '#5c4030']; set('uTower', ...(shown.out === 'hanoi' ? [0, 40, 0] : tower.at)); gl.uniformMatrix3fv(u.uTowerWay, false, [...tower.across, ...tower.up, ...tower.out]); set('uTowerA', ...hex(discs)); set('uTowerB', ...hex(others)); set('uTowerC', ...hex(posts)); set('uPencil', ...pad.pencil); gl.uniformMatrix3fv(u.uPadWay, false, [...pad.across, ...pad.up, ...pad.out]); set('uBack', ...hex(LOOKS.klonback[shown.back].hex)); gl.uniform1i(u.uLid, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, sill); gl.activeTexture(gl.TEXTURE0);
         const g = [[-0.81, -0.41], [0.81, -0.41], [-0.81, 0.41], [0.81, 0.41]].map(([a, v]) => seen(corner + 0.15 * size, win[1] + v * size, win[0] + a * size, cam)), x = g.map(p => p[0]), y = g.map(p => p[1]), l = Math.min(...x), r = Math.max(...x), t = Math.min(...y), e = Math.max(...y);
-        const k = Math.min(740 / (e - t), 1180 / (r - l)), start = Math.min(105, 1190 - k * (r - l)); outlook = { x: (l - start / k) * UNIT, y: (e - 752 / k) * UNIT, k: UNIT / k }; set('uView', l - start / k, e - 752 / k, k / 1200, k / 760); // the village is a long way off, so it isn't slanted like the glass is
+        const k = Math.min(740 / (e - t), 1180 / (r - l)), start = Math.min(105, 1190 - k * (r - l)), level = v => { const q = v.f * Math.tan(v.pitch), g = [-1, 1].map(i => seen(corner, win[1] + 0.41 * i * size, win[0], v)); return (v.m[1] - q - g[1][1]) / (g[1][1] - g[0][1]); }, Y = e - 752 / k + Math.min(0, level(cam) - level(look)) * (e - t); outlook = { x: (l - start / k) * UNIT, y: Y * UNIT, k: UNIT / k }; set('uView', l - start / k, Y, k / 1200, k / 760); // the village is a long way off, so it isn't slanted like the glass is, and it goes up out of sight when we come closer and look down
+        set('uLawn', (look.floor - win[1]) / size + 0.10, ...(Village.season() === 'winter' ? [0.86, 0.90, 0.95] : Village.season() === 'autumn' ? [0.46, 0.44, 0.20] : [0.36, 0.47, 0.16]));
       });
       const ledge = all('.later')[0].matches('.alone') && !card(), LK = 0.27, back_ = 0.115, on = (x, z, hw, hh, turn) => { const c = Math.cos(turn), s = Math.sin(turn); return { at: [left_.ledge + (x + 0.215) * LK - s * hw, -0.464, z * LK - back_ - c * hw], hw, hh, hd: hw, across: [c, 0, -s], up: [0, 1, 0], out: [s, 0, c] }; }; // with the shelf full, the cube and the draughts pieces live on the sill
       if (ledge) place('shelf', true, win[0] + (left_.ledge + 0.215 * LK) * size, win[1] + 0.464 * size, LK * size, [-1.8, -0.95, 1.5, 0.05, 0.90, -0.60], set => { set('uCorner', corner + back_ * size); set('uStand', 0.95); set('uCube', ...left_.cube); set('uLedge', 1); });
-      if (!near) Weather.place([[0.802, 0.402, -0.149], [0.868, 0.468, 0.058]].map(([a, v, out_]) => [[-a, -v], [a, -v], [a, v], [-a, v]].map(([a, v]) => seen(corner - out_ * size, win[1] + v * size, win[0] + a * size).slice(0, 2).map(n => n * UNIT))), [lifted('sill'), lifted('pad'), ...(card() ? [CARD] : []), ...(ledge ? [on(left_.cube[0], left_.cube[1], 0.0675, 0.0675, -left_.cube[2]), on(-0.17, 0.36, 0.050, 0.068, 0)] : [])].flatMap(p => [0, 2 * p.hd].map(z => [[-1, 0], [1, 0], [1, 2], [-1, 2]].map(([x, y]) => seen(...onSill(p, x * p.hw, y * p.hh, z)).slice(0, 2).map(n => n * UNIT)))), outlook); // none of it falls on what's leaning there
+      if (!near) Weather.place([[0.802, 0.402, -0.149], [0.868, 0.468, 0.058]].map(([a, v, out_]) => [[-a, -v], [a, -v], [a, v], [-a, v]].map(([a, v]) => seen(corner - out_ * size, win[1] + v * size, win[0] + a * size).slice(0, 2).map(n => n * UNIT))), [lifted('sill'), lifted('pad'), ...(shown.out === 'hanoi' ? [] : towerParts()), ...(card() ? [CARD] : []), ...(ledge ? [on(left_.cube[0], left_.cube[1], 0.0675, 0.0675, -left_.cube[2]), on(-0.17, 0.40, 0.034, 0.043, 0)] : [])].flatMap(p => [0, 2 * p.hd].map(z => [[-1, 0], [1, 0], [1, 2], [-1, 2]].map(([x, y]) => seen(...onSill(p, x * p.hw, y * p.hh, z)).slice(0, 2).map(n => n * UNIT)))), outlook); // none of it falls on what's leaning there
       if (card() && !putCard(common)) all_ = false;
-      if (spot.tree && !trim(common, true)) all_ = false;
+      if (spot.xmas && !trim(common, true)) all_ = false;
       place('clock', true, spot.clock.z, spot.clock.y, spot.clock.r, CLOCK, set => { const t = Daylight.now(), m = t.getMinutes() * Math.PI / 30; set('uTime', (t.getHours() % 12) * Math.PI / 6 + m / 12, m); });
-      place('heater', false, fire, look.floor, wide_, [spot.tree ? -1.32 : -1.12, -1.05, 0.80, 0.10, 1.20], set => { set('uFire', off, left_.heater[1], cold); set('uTree', spot.tree ? 1 : 0); });
+      place('heater', false, fire, look.floor, wide_, [spot.xmas ? -1.32 : -1.12, -1.05, 0.80, 0.10, 1.20], set => { set('uFire', off, left_.heater[1], cold); set('uTree', spot.xmas ? 1 : 0); });
       if (bin) place('bin', false, bin.x, look.floor, bin.h, [-1.55, -1.15, 1.55, 0.06, 1.75], set => set('uBin', bin.z, left_.bin[2], bin.ball, left_.bin[4]));
       place('table', true, z, look.floor, s, [-1.76, -1.75, 1.84, 0.05, 2.45], set => {
-        const pack = shown.game || dealt_; set('uMug', ...(atTable || cards ? left_.mug : left_.aside)); set('uPack', ...left_.pack); set('uCase', ...(atTable || cards ? left_.box : [0, 40, 0])); set('uStool', ...(atTable || over ? [0, 40, 0] : left_.stool)); set('uStool2', ...left_.stool2); // the stool's under you
+        const pack = shown.game || dealt_; set('uMug', ...left_.mug); set('uPack', ...left_.pack); set('uStool', ...(atTable || over ? [0, 40, 0] : left_.stool)); set('uStool2', ...left_.stool2); // the stool's under you
         set('uCards', empty || !pack ? 0 : pack.stock.length * Cards.THICK / 2); made(set, shown.tablewood); if (!LOOKS.felt[shown.table]) { const [pale, dark, kind] = Furnishings.MADE[shown.table]; set('uTopPale', ...pale); set('uTopDark', ...dark); set('uTopKind', kind); } const dye = LOOKS.felt[shown.table]?.rgb; set('uCloth', dye ? 1 : 0); if (dye) set('uBaize', ...dye.map((v, i) => v * [1, 0.767, 0.682][i])); set('uBack', ...hex(LOOKS.klonback[shown.back].hex));
       });
       if (!patch) lightTable(); if (patch) ; else if (!near || over && moving !== null || atTable) setOut(cam, scale, cards ? 'cards' : shown.out ? '' : 'nothing'); else toy.hidden = true;
@@ -651,7 +660,9 @@ void main() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), PULL = 0.34, pulls = new Map(); // PULL: how far a box comes out. pulls: how far each of them has, from 0 to 1, and how far it's going
   let held = null, reaching = false, typed = false;
   const pulled = el => { const t = pulls.get(el)?.at || 0; return t * t * (3 - 2 * t); };
-  function lifted(what) { const p = left_[what], k = pulled(room.querySelector(what === 'pad' ? '#playPad' : '#playPack')); return k ? { ...p, at: [p.at[0], p.at[1] + 0.050 * k, p.at[2] + 0.055 * k] } : p; }
+  const ON_SILL = { sill: '#playPack', pad: '#playPad', tower: '#playHanoi' };
+  const towerParts = () => { const t = lifted('tower'), bit = (x, y, hw, hh, hd) => ({ ...t, at: t.at.map((v, i) => v + t.across[i] * x + t.up[i] * y + t.out[i] * (t.hd - hd)), hw, hh, hd }); return [bit(0, 0, 0.200, 0.0063, 0.069), bit(-0.1296, 0.0125, 0.045, 0.043, 0.03), ...[-1, 0, 1].map(i => bit(i * 0.1296, 0, 0.0043, 0.0600, 0.004))]; }; // what the rain and snow mustn't show in front of
+  function lifted(what) { const p = left_[what], k = pulled(room.querySelector(ON_SILL[what])); return k ? { ...p, at: [p.at[0], p.at[1] + 0.050 * k, p.at[2] + 0.055 * k] } : p; }
   function hold(el) { // or nothing
     if (held?.el === el) return; const r = el?.getBoundingClientRect(); if (held) pulls.get(held.el).to = 0; held = el && { el, r }; if (el) pulls.set(el, { at: pulls.get(el)?.at || 0, to: 1 });
     if (!reaching && pulls.size) { reaching = true; let last = performance.now(); requestAnimationFrame(function step(now) {
@@ -663,11 +674,11 @@ void main() {
   function around(el, i) { // the part of the picture it's in
     const { win, size, boxes } = spot, { W, H } = look; let p;
     if (i >= 0) { const [x, y, hw, hh] = boxes[i], out = look.out[i][0] + PULL; p = [-1, 1].flatMap(a => [-1, 1].flatMap(b => [0, out + 0.06].map(z => seen(x + a * (hw + 0.14), y + b * (hh + 0.10), z)))); }
-    else { const t = left_[el.id === 'playPad' ? 'pad' : 'sill']; p = [-1, 1].flatMap(a => [-0.05, 2 * t.hh + 0.14].flatMap(y => [-0.02, 0.24].map(z => { const q = [t.at[0] + a * (t.hw + 0.09), t.at[1] + y, t.at[2] + z]; return seen(look.corner - q[2] * size, win[1] - q[1] * size, win[0] + q[0] * size); }))); }
+    else { const t = left_[Object.keys(ON_SILL).find(k => ON_SILL[k] === '#' + el.id)]; p = [-1, 1].flatMap(a => [-0.05, 2 * t.hh + 0.14].flatMap(y => [-0.02, 0.24].map(z => { const q = [t.at[0] + a * (t.hw + 0.09), t.at[1] + y, t.at[2] + z]; return seen(look.corner - q[2] * size, win[1] - q[1] * size, win[0] + q[0] * size); }))); }
     const x = p.map(q => q[0]), y = p.map(q => q[1]); return [Math.max(0, Math.min(...x)), Math.max(0, Math.min(...y)), Math.min(W, Math.max(...x)), Math.min(H, Math.max(...y))];
   }
   function reach() {
-    const thing = t => t.closest?.('button.gameCard, #playPack, #playPad') || null;
+    const thing = t => t.closest?.('button.gameCard, #playPack, #playPad, #playHanoi') || null;
     room.addEventListener('pointermove', e => { typed = false; if (e.pointerType === 'touch' || near) return; const on = thing(e.target); if (!on && held && e.clientX >= held.r.left && e.clientX <= held.r.right && e.clientY >= held.r.top && e.clientY <= held.r.bottom) return; hold(on); }); // it's moved out from under the mouse, perhaps, but it's still the one you mean
     room.addEventListener('pointerleave', () => hold(null)); addEventListener('keydown', () => { typed = true; }, true); addEventListener('pointerdown', () => { typed = false; }, true);
     room.addEventListener('focusin', e => { if (typed && !near) hold(thing(e.target)); }); room.addEventListener('focusout', () => { if (typed) hold(null); });
@@ -686,7 +697,7 @@ void main() {
     moving = null; settle(host); stale = true; draw();
   }
   async function leave(host) { // and back to where you can see the shelves. The window should be open already
-    settle(host); const walk = !calm.matches && gl && roomy(host); if (!near) return inert(false); if (near.name !== 'darts') left_.stool = Furnishings.pushed(1); // you never put it back in quite the same place
+    settle(host); const walk = !calm.matches && gl && roomy(host); if (!near) return inert(false);
     if (walk) { survey(); moving = 1; pace = paceFor(look.W, look.H); for (let i = 0; i < 4; i++) { waiting = false; draw(); await new Promise(requestAnimationFrame); } await travel(1, 0, 900); } moving = null; near = null; Closeup.clear(); inert(false); draw(); // the first few pictures are to wake the graphics card up, as it'll have dozed off during the game
   }
   function inert(on) { room.classList.toggle('near', on); for (const c of room.children) if (c.tagName !== 'CANVAS') c.inert = on; }

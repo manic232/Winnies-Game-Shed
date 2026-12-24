@@ -5,10 +5,11 @@ Games.add('sea', {
   table: [0, 'seagrid', 'seaframe'], scene: () => SeaBoard,
   facts: ['2', '7+', '20'],
   parts: ['seagrid', 'seaframe', 'ships', 'hitpegs', 'misspegs', 'table', 'tablewood'], styles: { seagrid: 'Sea', seaframe: 'Board frame', ships: 'Ships', hitpegs: 'Hits', misspegs: 'Misses' },
-  defaults: { seaHide: true, seaAnother: false, seaClear: true },
+  defaults: { seaHide: true, seaAnother: false, seaClear: true, seaFlag: false },
   options: [
     { id: 'setSeaHide', key: 'seaHide', then: 'showIfOut' },
     { id: 'setSeaClear', key: 'seaClear', then: 'showIfOut' },
+    { id: 'setSeaFlag', key: 'seaFlag', then: 'showIfOut' },
   ],
   css: `
 [data-box=sea] { --side: #1d4567; }
@@ -25,6 +26,7 @@ Games.add('sea', {
   settings: `
   <label class="setting"><input type="checkbox" id="setSeaHide"><span><b>Hide ships between turns</b>When two people are playing, your ships stay out of sight until you ask to see them.</span></label>
   <label class="setting"><input type="checkbox" id="setSeaClear"><span><b>Take sunk ships off the board</b>When a ship is sunk, it’s lifted out with its pegs and put beside the board, as the printed rules say. That goes for yours and the other player’s. When off, yours stay where they were and theirs stay hidden.</span></label>
+  <label class="setting"><input type="checkbox" id="setSeaFlag"><span><b>Grey out where ships were sunk</b>When you sink a ship, the places it covered are greyed out on the upright part of your board, so that you can tell you’ve already fired there.</span></label>
   <p class="note">Whether a hit gets another shot is under <b>New game</b>.</p>
   `,
   rules: `

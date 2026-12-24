@@ -1,5 +1,5 @@
 // The Game Shed itself, with its players, settings and saved scores, and the game of Five Dice.
-// Draughts is in draughts.js, Reversi in reversi.js, Chess in chess.js, 4 In Line in four.js, Peg Solitaire in peg.js, Dominoes in dominoes.js, Dots and Boxes in dots.js, Backgammon in gammon.js, Snakes and Ladders in snakes.js, Battle at Sea in sea.js, Mahjong in mahjong.js and Letter Grid in letters.js. Darts in darts.js and Klondike in klondike.js are played on the dartboard and the card table in the shed.
+// Draughts is in draughts.js, Reversi in reversi.js, Chess in chess.js, 4 In Line in four.js, Peg Solitaire in peg.js, Dominoes in dominoes.js, Dots and Boxes in dots.js, Backgammon in gammon.js, Snakes and Ladders in snakes.js, Battle at Sea in sea.js, Mahjong in mahjong.js and Letter Grid in letters.js. Darts in darts.js and Klondike in klondike.js are played on the dartboard and the card table in the shed. Tower of Hanoi, from the windowsill, is in hanoi.js.
 (() => {
   const $ = id => document.getElementById(id);
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -17,7 +17,7 @@
     ivory: { name: 'Ivory', hex: '#f1e8d2', pip: '#17171b', clear: 0.12 },
     black: { name: 'Black', hex: '#191a20', pip: '#ffffff', clear: 0.3 },
   };
-  const MAX_PLAYERS = 6, VERSION = 'v1.0 RC1';
+  const MAX_PLAYERS = 6, VERSION = 'v1.0 RC2';
 
   // ---- saved data ----
   const KEY = 'fivedive.v1';
@@ -50,7 +50,7 @@
   let picked = null;          // box chosen but not written yet
   let moves = [];             // dice being moved to or from the keep tray
   let playing = 'fivedive';    // the game that's out on the table
-  let boards = {};            // the games for two, played on a board: { draughts, reversi, chess, four, gammon, sea }, peg and mahjong, which are for one, dominoes, dots and letters, which are for up to four, and snakes, for up to six. Darts, for up to four, and klondike have a `place` in the shed
+  let boards = {};            // the games for two, played on a board: { draughts, reversi, chess, four, gammon, sea }, peg, mahjong and hanoi, which are for one, dominoes, dots and letters, which are for up to four, and snakes, for up to six. Darts, for up to four, and klondike have a `place` in the shed
   const rival = () => boards[playing], anyBoard = fn => Object.values(boards).some(fn); // the one that's out, if it is one of those
 
   const everyone = () => [...store.players, ...store.online.friends, ...Computer.OPPONENTS]; // the people who play, then friends at other computers, then the computer opponents
@@ -740,7 +740,7 @@
   // Which game is set out on the table in the shed: the last one that was played there. Until there's been one, it's the cards.
   const onTable = () => { if (playing !== 'darts' && (rival() ? rival().game : game)) store.table = playing; return GAMES[store.table] && store.table !== 'darts' ? store.table : ''; }; // which game's out on the table, or none before you've played anything
   Table3D.setSheet(all => boards.dots.onTable(all));
-  const showShed = (out = onTable()) => { const of = (part, k) => LOOKS[part][look[part]] && look[part]; Shed.show({ barrels: look.dartbarrels, frame: look.dartframe, out, table: look.table, tablewood: look.tablewood, back: look.klonback, darts: boards.darts?.stuck || null, chalk: boards.darts?.slate || null, game: boards.klondike?.game || null }); Closeup.show({ barrels: look.dartbarrels, back: look.klonback }); };
+  const showShed = (out = onTable()) => { const of = (part, k) => LOOKS[part][look[part]] && look[part]; Shed.show({ barrels: look.dartbarrels, frame: look.dartframe, out, table: look.table, tablewood: look.tablewood, back: look.klonback, tower: ['hanoidiscs', 'hanoiothers', 'hanoibase'].map(k => LOOKS[k][look[k]].hex), darts: boards.darts?.stuck || null, chalk: boards.darts?.slate || null, game: boards.klondike?.game || null }); Closeup.show({ barrels: look.dartbarrels, back: look.klonback }); };
   // Evening light: 'off', 'on', or 'auto' to follow the sun outside. The score sheet and windows are lit by
   // the same lamp as the table, so their colours change with it. `eve` runs from 0, full day, to 1.
   if (typeof store.settings.evening === 'boolean') store.settings.evening = store.settings.evening ? 'on' : 'off'; // saves from before 'auto'
@@ -829,7 +829,17 @@
     n.replaceChildren(...[...n.dataset.dice].map(v => face(+v, 'die', '#fffdf6', '#1c2750', '#1c2750')));
     if (score) n.append(Hand.number(score, 'rule' + i));
   });
-  $('openRules').onclick = () => { const d = $(rival()?.rules || 'rulesDialog'); RulePics.open(d); d.showModal(); d.scrollTop = 0; };
+  // The rules and the settings are as wide as they need to be, in as many columns, for all of it to be seen without scrolling.
+  // If the window's too small for that, they take what there is and scroll.
+  let widest = null; const GAP = 34, EDGES = 52;
+  function widen(d, box, keep) { // keep: only ever add more
+    for (const b of box.querySelectorAll('.beside')) b.classList.toggle('big', (b.querySelector('figure :is(svg, canvas)')?.getBoundingClientRect().width || 0) > 240); // too big a picture to have words beside it in a column
+    widest = { d, box }; const COLUMN = d.id === 'settingsDialog' ? 390 : 420, most = Math.max(1, Math.floor((innerWidth - 24 - EDGES + GAP) / (COLUMN + GAP))), from = keep ? +box.dataset.columns || 1 : 1;
+    for (let n = Math.min(from, most); n <= most; n++) { box.dataset.columns = n; box.style.columnCount = n > 1 ? n : ''; d.style.width = n > 1 ? `min(${n * COLUMN + (n - 1) * GAP + EDGES}px, calc(100vw - 24px))` : ''; d.classList.remove('whole'); if (d.scrollHeight <= d.clientHeight + 1) { d.classList.add('whole'); break; } } // with all of it in sight, there's nothing to jump to
+  }
+  addEventListener('resize', () => { if (widest?.d.open) widen(widest.d, widest.box); });
+  $('settingsDialog').addEventListener('toggle', e => { if (e.target.matches('details') && widest?.d.open) widen(widest.d, widest.box, true); }, true);
+  $('openRules').onclick = () => { const d = $(rival()?.rules || 'rulesDialog'); RulePics.open(d); d.showModal(); widen(d, d.querySelector('.bits')); d.scrollTop = 0; };
   $('openAbout').onclick = () => {
     $('aboutDialog').showModal(); $('aboutDice').hidden = !hasGL;
     if (hasGL) Table3D.showcase($('aboutDice'), ['blue', 'ivory', 'red', 'purple', 'teal'].map(k => [COLOURS[k].hex, COLOURS[k].pip, COLOURS[k].clear]), () => $('aboutDialog').open);
@@ -877,7 +887,7 @@
   const GAMES = Games.each(g => g.title);
   function enter(name) {
     playing = store.playing = name; save(); turnNo++;
-    root.dataset.game = name; for (const n of document.querySelectorAll('#controls .actions')) n.classList.toggle('on', n.dataset.for === name); $('gameTitle').textContent = GAMES[name]; $('openScores').textContent = rival() ? 'Results' : 'High scores';
+    root.dataset.game = name; for (const n of document.querySelectorAll('#controls .actions')) n.classList.toggle('on', n.dataset.for === name); $('gameTitle').textContent = GAMES[name]; for (const n of document.querySelectorAll('.spotName')) n.textContent = Games.by[name]?.place || 'table'; $('openScores').textContent = rival() ? 'Results' : 'High scores';
     $('openStats').hidden = $('diceButtons').hidden = name !== 'fivedive';
     for (const b of Object.values(boards)) b.hide(); Table3D.setPieces([]); Table3D.setStage(name); Table3D.rest(true); wide = store.settings.zoom === 'out'; Table3D.setWide(wide); drawView(); useLook();
     drawNet(); if (rival()) { layout(); rival().show(); layout(); } else showGame(); // once for the camera, and again when the slip and the buttons are there
@@ -941,8 +951,12 @@
     // A normal browser tab may refuse to close itself.
     setTimeout(() => { leaving = false; $('status').textContent = 'Everything is saved. You can close this window now.'; }, 600);
   };
-  // The window's own close button: the browser shows its standard question.
-  addEventListener('beforeunload', e => { asked = Date.now(); if (store.settings.confirmExit && !leaving) { e.preventDefault(); e.returnValue = ''; } });
+  // The window's own close button. The browser has a question of its own that can't be changed, and it holds everything up
+  // until it's answered. The .exe says no to it straight away, much faster than anybody could, and then this one is asked instead.
+  addEventListener('beforeunload', e => {
+    asked = Date.now(); if (!store.settings.confirmExit || leaving) return; e.preventDefault(); e.returnValue = '';
+    const at = performance.now(); setTimeout(() => { if (performance.now() - at < 700 && !leaving && !$('askDialog').open) $('exit').click(); });
+  });
 
   $('openPlayers').onclick = () => whenStill(openPlayers);
   $('openScores').onclick = openScores;
@@ -970,7 +984,7 @@
     const locked = !!inPlay();
     $('setUndo').disabled = locked; $('undoRow').classList.toggle('locked', locked);
     $('undoNote').textContent = locked ? 'Locked while a game is being played. You can change it before the first roll of a new game.' : '';
-    if (part === 'shared') drawTables(); remember('settingsDialog'); $('settingsDialog').showModal(); $('settingsDialog').scrollTop = 0;
+    if (part === 'shared') drawTables(); remember('settingsDialog'); $('settingsDialog').showModal(); widen($('settingsDialog'), $('settingsDialog').querySelector(`section[data-for="${part}"]`)); $('settingsDialog').scrollTop = 0;
   }
   $('overScores').onclick = () => { $('overDialog').close(); openScores(); };
   for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { $('overDialog').close(); whenStill(b.dataset.go === 'shed' ? openHome : openPlayers); };
@@ -1001,7 +1015,7 @@
   for (const g of [...Games.all]) if (g.make) Games.safely(g, () => { boards[g.name] = g.make(app); }); for (const k of Object.keys(GAMES)) if (!Games.by[k]) delete GAMES[k];
   Table3D.setView(store.settings.view); Table3D.setWide(wide = store.settings.zoom === 'out'); Table3D.setWear(store.settings.wear); Table3D.onView(Shed.follow);
   Cradle.init($('cradle'), { // where a ball is in the window, and how big. There's no cradle by the dartboard
-    at: (i, a) => { if (!hasGL || playing === 'darts' || root.dataset.effect) return null; const cards = inShed(); if (cards && (!Shed.near || Shed.moving)) return null; const p = Table3D.ballAt(i, a, cards); if (cards) { const [x, y, k] = Shed.screen(p); return [x, y, k * 0.29]; } const [x, y] = Table3D.toScreen(p), [x2] = Table3D.toScreen([p[0] + 0.29, p[1], p[2]]); return [x, y, Math.abs(x2 - x)]; },
+    at: (i, a) => { if (!hasGL || playing === 'darts' || root.dataset.effect) return null; const cards = inShed(); if (cards && (!Shed.near || Shed.moving)) return null; const p = Table3D.ballAt(i, a); if (cards) { const [x, y, k] = Shed.screen(p); return [x, y, k * 0.29]; } const [x, y] = Table3D.toScreen(p), [x2] = Table3D.toScreen([p[0] + 0.29, p[1], p[2]]); return [x, y, Math.abs(x2 - x)]; },
     moved: Shed.swung, clack: Sound.clack,
   });
   Online.init(onlineApp); enter(GAMES[store.playing] ? store.playing : 'fivedive'); findBack();

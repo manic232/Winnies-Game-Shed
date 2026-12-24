@@ -3,7 +3,7 @@ Games.add('darts', {
   title: 'Darts', files: ['darts.js', 'darts-rules.js', 'dartset.js'],
   make: app => Darts(app),
   table: [0, 'mahfield', 'mahframe'], scene: () => DartSet,
-  way: '#playDarts',
+  way: '#playDarts', place: 'board',
   parts: ['dartbarrels', 'dartframe'], styles: { dartbarrels: 'Dart barrels', dartframe: 'Blackboard frame' },
   defaults: { dartFrom: 501, dartLegs: 1, dartIn: false, dartOut: true, dartHand: 'natural', dartWays: false, dartFlights: {} },
   options: [

@@ -25,18 +25,18 @@ const Letters = app => {
   const lifted = to => ({ ...to, p: [to.p[0], to.p[1] + 0.20, to.p[2] - 0.12] });
   const show_ = () => Table3D.setPieces([...B.board(seats()), ...views.filter(v => v.out), ...(ghost ? [ghost] : [])]), wear = (id, face) => { views[id].print = B.printOf(face); };
   function put() { sel = -1; swapping = null; ghost = null; bright = []; B.around = seats(); const at = poses(); views = at.map((to, id) => ({ ...B.tileAt(to.p, to.face, id, to.q), out: !to.bag })); show_(); } // everything straight where it belongs
-  // Moves a letter: up, across and down if there's a `high`, or straight there. A later job for the same one takes over.
+  // Moves a letter: up, across and down if there's a `high`, or straight there. In and out of the bag it slides through the opening first. A later job for the same one takes over.
   function carry(id, to, ms, high) {
-    const v = views[id], p = v.p, q = v.q, job = v.job = {}; if (high !== undefined) high = Math.max(high, p[1], to.p[1]); v.home = to; if (!v.out) { v.out = true; show_(); } if (to.face) wear(id, to.face);
-    return Table3D.animate(calm.matches ? 40 : ms, u => {
-      if (v.job !== job) return; const along = high === undefined ? smooth(u) : smooth((u - 0.10) / 0.72), up = smooth(u / 0.30), down = smooth((u - 0.70) / 0.30);
-      v.p = [p[0] + (to.p[0] - p[0]) * along, high === undefined ? p[1] + (to.p[1] - p[1]) * along : u < 0.70 ? p[1] + (high - p[1]) * up : high + (to.p[1] - high) * down, p[2] + (to.p[2] - p[2]) * along]; v.q = u < 1 ? Q.slerp(q, to.q, along) : to.q; if (u === 1) { v.p = to.p; wear(id, to.face); if (to.bag) { v.out = false; show_(); } }
+    const v = views[id], q = v.q, job = v.job = {}, by = B.byBag(), out = high !== undefined && !v.out, back = high !== undefined && to.bag, a = v.p, p = out ? by : a, end = back ? by : to.p; if (high !== undefined) high = Math.max(high, p[1], end[1]); v.home = to; if (!v.out) { v.out = true; show_(); } if (to.face) wear(id, to.face);
+    return Table3D.animate(calm.matches ? 40 : ms, t => {
+      if (v.job !== job) return; const T = 0.24, u = out ? Math.max(0, (t - T) / (1 - T)) : back ? Math.min(1, t / (1 - T)) : t, slip = out && t < T ? [a, by, t / T] : back && t > 1 - T ? [by, to.p, (t - 1 + T) / T] : null; if (slip) { v.p = slip[0].map((x, k) => x + (slip[1][k] - x) * slip[2]); if (t === 1) { v.p = to.p; v.q = to.q; v.out = false; show_(); } return; } const along = high === undefined ? smooth(u) : smooth((u - 0.10) / 0.72), up = smooth(u / 0.30), down = smooth((u - 0.70) / 0.30);
+      v.p = [p[0] + (end[0] - p[0]) * along, high === undefined ? p[1] + (end[1] - p[1]) * along : u < 0.70 ? p[1] + (high - p[1]) * up : high + (end[1] - high) * down, p[2] + (end[2] - p[2]) * along]; v.q = u < 1 ? Q.slerp(q, to.q, along) : to.q; if (t === 1) { v.p = to.p; wear(id, to.face); if (to.bag) { v.out = false; show_(); } }
     });
   }
   const off = (id, to) => views[id].out !== !to.bag || !to.bag && (Math.hypot(...to.p.map((x, k) => x - views[id].p[k])) > 0.002 || Math.abs(Q.dot(views[id].q, to.q)) < 0.99999);
   async function settle(ms = 260, not = []) { // everything that isn't where it should be goes there: on and off the racks, and in and out of the bag one at a time
     const at = poses(), here = run, go = at.map((to, id) => id).filter(id => !not.includes(id) && id !== drag?.id && off(id, at[id])); at.forEach((to, id) => { if (views[id].out && !to.bag && !go.includes(id)) wear(id, to.face); }); let n = 0;
-    await Promise.all(go.map(async id => { const to = at[id], bag = to.bag || !views[id].out, far = Math.hypot(to.p[0] - views[id].p[0], to.p[2] - views[id].p[2]) > 1.2; if (!bag) return carry(id, to, far ? ms + 160 : ms, far ? HELD : undefined); await wait(calm.matches ? 0 : n++ * 95); if (here !== run) return; await carry(id, to, 430, 1.75); if (here === run) tap(to.bag ? 0.07 : 0.16, to.p[0], !to.bag); })); Table3D.redraw();
+    await Promise.all(go.map(async id => { const to = at[id], bag = to.bag || !views[id].out, far = Math.hypot(to.p[0] - views[id].p[0], to.p[2] - views[id].p[2]) > 1.2; if (!bag) return carry(id, to, far ? ms + 160 : ms, far ? HELD : undefined); await wait(calm.matches ? 0 : n++ * 95); if (here !== run) return; await carry(id, to, 540, 1.75); if (here === run) tap(to.bag ? 0.07 : 0.16, to.p[0], !to.bag); })); Table3D.redraw();
   }
 
   // ---- the game going round ----

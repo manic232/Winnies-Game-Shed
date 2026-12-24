@@ -3,27 +3,38 @@
 // starts by itself.
 const Cradle = (() => {
   // ---- how it swings ----
-  // Five steel balls on strings, worked out in very short steps: they swing, and where they touch they push each other apart,
-  // very hard and very briefly. Everything else follows from that, just as it does on a real one: as many come out at the far
-  // side as went in, the ones in the middle give a little at every knock, and after a while all five sway together.
-  const { ball: R, drop: L } = Props.CRADLE, N = 5, STEP = 0.0001, // seconds
-    PULL = 68, // how hard they swing back: a full swing takes about 0.78 seconds
-    STIFF = 6e6, LOSS = 0.003, AIR = 0.08, RUB = 0.030, REACH = 1.05; // LOSS: how much of a knock is lost. AIR and RUB: what slows them down in between. REACH: as far as one can be pulled out
+  // Matched to films of Michael's own cradle, one frame at a time, with one, two and three balls let go. Between knocks each
+  // ball swings on its own string. A knock is passed along the row one ball at a time, so as many come out at the far side as
+  // went in, and each knock loses a little: hardly anything from a hard one, and nearly all of a gentle one, so gentle ones
+  // stick together. The balls hang very slightly too close and lean on each other, which slowly sets the middle ones swaying.
+  // After about 25 seconds all five are swaying together, and they go on doing that for a good while.
+  const { drop: L } = Props.CRADLE, N = 5, STEP = 0.0005, // seconds
+    PULL = 73.4, // how hard they swing back: a full swing takes about three quarters of a second
+    AIR = 0.0567, DRAG = 0.0095, STICK = 0.75, LEAN = 0.0022, SPREAD = 0.034, REACH = 1.05; // AIR and DRAG: what slows them down in between. STICK: a knock gentler than this doesn't bounce. LEAN: how far each one is pushed from where it would hang by itself. SPREAD: how much a hard knock opens up the ones that stay together. REACH: as far as one can be pulled out
   function make() {
-    const a = new Float64Array(N), w = new Float64Array(N), push = new Float64Array(N), touching = [], size = Array.from({ length: N }, () => R * (0.9994 - Math.random() * 0.0016)); // no two are quite alike, so there's a hair's breadth between them
-    let hand = null, knock = 0; // hand: { i, to }, the ball that's being held and where the pointer wants it; knock: the hardest since it was last asked
+    const a = new Float64Array(N), w = new Float64Array(N), hang = Float64Array.from({ length: N }, (_, i) => (2 - i) * LEAN);
+    let hand = null, knock = 0, wait = 0; // hand: { i, to }, the ball that's being held and where the pointer wants it; knock: the hardest since it was last asked
+    const free = i => hand?.i === i ? 0 : 1, pulled = i => hand && (hand.to > 0 ? i >= hand.i : i <= hand.i); // one that's in your fingers can't be knocked out of them, and neither do the ones it's carrying bounce
     function step() {
-      push.fill(0);
-      for (let i = 0; i < N - 1; i++) {
-        const s1 = Math.sin(a[i]), c1 = Math.cos(a[i]), s2 = Math.sin(a[i + 1]), c2 = Math.cos(a[i + 1]), x = 2 * R + L * (s2 - s1), y = L * (c1 - c2), d = Math.hypot(x, y), deep = size[i] + size[i + 1] - d; if (deep <= 0) { touching[i] = false; continue; }
-        const nx = x / d, ny = y / d, t1 = nx * c1 + ny * s1, t2 = nx * c2 + ny * s2, closing = L * (w[i] * t1 - w[i + 1] * t2); // how each one's own way of moving lies along the line between them
-        if (!touching[i]) { touching[i] = true; if (closing > knock) knock = closing; }
-        const soft = hand && (i >= hand.i ? hand.to > 0 : hand.to < 0) ? 0.25 : LOSS, f = Math.max(0, STIFF * deep * Math.sqrt(deep) * (1 + soft * closing)); push[i] -= f * t1; push[i + 1] += f * t2; // fingers take the bounce out of the ones they're holding
-      }
+      let big = 0; for (let i = 0; i < N; i++) big = Math.max(big, Math.abs(a[i]), Math.abs(w[i]) / 8.6);
+      const slow = big < 0.04 ? 0.18 : AIR; // the last little sway fades a bit sooner than a real one's, which goes on for minutes
       for (let i = 0; i < N; i++) {
-        if (hand?.i === i) { w[i] = Math.max(-6, Math.min(6, (hand.to - a[i]) * 24)); a[i] += w[i] * STEP; continue; }
-        const slow = hand ? 2.5 : AIR; w[i] += (-PULL * Math.sin(a[i]) + push[i] / L - slow * w[i]) * STEP; const rub = RUB * STEP; w[i] = Math.abs(w[i]) > rub ? w[i] - Math.sign(w[i]) * rub : 0; a[i] += w[i] * STEP; if (Math.abs(a[i]) > REACH) { a[i] = Math.sign(a[i]) * REACH; w[i] = 0; } // however hard it's flung
+        w[i] = hand?.i === i ? Math.max(-6, Math.min(6, (hand.to - a[i]) * 24)) : w[i] - (PULL * Math.sin(a[i] - hang[i]) + (pulled(i) ? 2.5 : slow) * w[i] + DRAG * w[i] * Math.abs(w[i])) * STEP;
+        a[i] += w[i] * STEP; if (Math.abs(a[i]) > REACH) { a[i] = Math.sign(a[i]) * REACH; w[i] = 0; } // however hard it's flung
       }
+      let hard = 0; for (let pass = 0, hit = true; hit && pass < 12; pass++) { // along the row and back again, until nothing's pushing into anything
+        hit = false;
+        for (let j = 0; j < N - 1; j++) {
+          const i = pass & 1 ? N - 2 - j : j, into = w[i] - w[i + 1]; if (a[i] < a[i + 1] - 1e-9 || into <= 1e-6) continue;
+          const v = into * L, back = pulled(i) && pulled(i + 1) ? 0 : Math.sqrt(Math.max(0, 1 - (STICK / v) ** 2.5)), f = free(i), g = free(i + 1), give = (1 + back) * into / (f + g);
+          if (v > hard) hard = v; w[i] -= f * give; w[i + 1] += g * give; hit = true;
+        }
+      }
+      if (hard > knock) knock = hard; wait -= STEP;
+      if (hard > 1 && wait <= 0 && !hand) { // the ones left touching each other come apart by a hair, evenly either way from their middle
+        wait = 0.12; for (let i = 0, j; i < N; i = j + 1) { for (j = i; j < N - 1 && a[j + 1] - a[j] < 0.004 && Math.abs(w[j + 1] - w[j]) < hard * 0.1; j++); for (let k = i; k <= j; k++) w[k] += SPREAD * hard / L * (k - (i + j) / 2); }
+      }
+      for (let pass = hand ? 4 : 1; pass > 0; pass--) for (let i = 0; i < N - 1; i++) if (a[i] > a[i + 1]) { const f = free(i), g = free(i + 1), over = (a[i] - a[i + 1]) / (f + g); a[i] -= f * over; a[i + 1] += g * over; } // never inside each other
     }
     return {
       a, go(s) { for (let n = Math.round(s / STEP); n > 0; n--) step(); }, hit() { const k = knock; knock = 0; return k; }, get hand() { return hand; },

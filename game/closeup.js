@@ -7,9 +7,9 @@
 const Closeup = (() => {
   const FACE = 0.20, CLOTH = 0.034; // how far out the front of the dartboard is, and how high the cloth is above the middle of the table's top
   let gl = null, canvas = null, kit = null, cam = null, scale = 1, waiting = false, sheet = null;
-  const scene = { cards: [], spots: [], darts: [], chalk: null, barrels: 'steel', back: 'red', mug: true };
+  const scene = { cards: [], spots: [], darts: [], chalk: null, stick: null, barrels: 'steel', back: 'red', mug: true };
   // cards: { p, turn, k, up (0 is face down, 1 is face up, and it's turning over in between), gap (how far above whatever's under it), glow }, in the order they lie on each other;
-  // spots: empty places, { p, glow }; darts: { p (where the point is), u (which way the rest of it goes), colour, size }; chalk: a canvas the size of the blackboard, where `changed` goes up whenever it's written on
+  // spots: empty places, { p, glow }; darts: { p (where the point is), u (which way the rest of it goes), colour, size }; chalk: a canvas the size of the blackboard, where `changed` goes up whenever it's written on; stick: the piece that's writing on it, { p, u } like a dart
 
   // ---- the programs ----
   const VIEW = `uniform mat4 uView_;`;
@@ -29,11 +29,11 @@ vec3 done(vec3 c) { vec2 v = (vec2(gl_FragCoord.x, uTall - gl_FragCoord.y) / (uP
 layout(location = 0) in vec2 aAt; ${VIEW} uniform vec3 uO, uU, uV; out vec2 vAt; out vec3 vW;
 void main() { vAt = aAt; vW = uO + uU * aAt.x + uV * aAt.y; gl_Position = uView_ * vec4(vW, 1.0); }`, `${HEAD}
 in vec2 vAt; in vec3 vW; uniform sampler2D uSheet; uniform int uWhat; uniform vec2 uHalf, uCell; uniform vec3 uN; uniform vec4 uMore; // uWhat: 0 card, 1 shadow, 2 empty place, 3 chalk; uMore: glow, blur, how strong, edge
-uniform vec4 uTable_; uniform vec3 uMug_, uCase_;
+uniform vec4 uTable_; uniform vec3 uMug_;
 float box(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
-float things(vec3 w) { // the shadows of the mug and the card box
+float things(vec3 w) { // the shadow of the mug
   if (uMug_.z < 0.5) return 1.0; vec3 L = normalize(mix(SUN, LAMP, uEve)); vec2 p = vec2(${Furnishings.BACK} - (uTable_.x - w.x) / uTable_.y, (w.z - uTable_.z) / uTable_.y), go = L.xz / -L.y; float d = 9.0;
-  for (int i = 0; i < 7; i++) { float h = float(i) / 6.0; vec2 a = p + go * h * 0.29 - uMug_.xy, b = p + go * h * 0.07 - uCase_.xy; float c = cos(uCase_.z), s = sin(uCase_.z); d = min(d, min(length(a) - 0.122, box(mat2(c, s, -s, c) * b, vec2(0.113, 0.158), 0.005)) / (0.35 + h)); }
+  for (int i = 0; i < 7; i++) { float h = float(i) / 6.0; vec2 a = p + go * h * 0.29 - uMug_.xy; d = min(d, (length(a) - 0.122) / (0.35 + h)); }
   return smoothstep(-0.015, 0.030, d);
 }
 void main() {
@@ -53,7 +53,8 @@ uniform vec4 uOnto; uniform vec3 uSlant; // for a shadow: the wall it falls on, 
 void main() { vAt = aAt; vN = uTurn * aN; vW = uO + uTurn * aAt * uBig; if (uOnto.w > 0.5) vW += uSlant * (vW.z - uOnto.z) / -uSlant.z; gl_Position = uView_ * vec4(vW, 1.0); if (uOnto.w > 0.5) gl_Position.z = uOnto.x * gl_Position.w; }`, `${HEAD}
 in vec3 vAt, vN, vW; uniform vec4 uOnto, uBarrel_; uniform vec3 uFlight_, uBoard; uniform float uSoft, uPlain;
 void main() {
-  if (uOnto.w > 0.5) { float l = length(vW.xy - uBoard.xy) / uBoard.z; if ((l > 0.95) != (uOnto.y > 0.5)) discard; o = vec4(0.0, 0.0, 0.0, dark(vW, 0.0) * uSoft); return; }
+  if (uOnto.w > 0.5) { float l = length(vW.xy - uBoard.xy) / uBoard.z; if (uPlain < 1.5 && (l > 0.95) != (uOnto.y > 0.5)) discard; o = vec4(0.0, 0.0, 0.0, dark(vW, 0.0) * uSoft); return; }
+  if (uPlain > 1.5) { vec3 m = normalize(vN); o = vec4(done(shade(vec3(0.80, 0.79, 0.75) * (0.90 + 0.10 * noise(vAt.xz * 90.0)), m, vW, 0.05, 8.0, 1.0, 0.0)), 1.0); return; } // a stick of chalk
   float t = vAt.z, sh = 1.0; bool flight = t > 0.419 && abs(vAt.x) + abs(vAt.y) > 0.013 || t > 0.53, mid = t > 0.10 && t < 0.32; vec3 n = normalize(vN); if (dot(n, vW - uCam) > 0.0) n = -n;
   vec3 base = flight ? uFlight_ : mid ? uBarrel_.rgb : t < 0.10 ? vec3(0.34) : vec3(0.05);
   if (mid && uPlain < 0.5) { float g = fract(t * 34.0); base *= 1.0 - 0.45 * smoothstep(0.30, 0.45, g) * smoothstep(0.98, 0.85, g); }
@@ -74,6 +75,12 @@ void main() {
     return new Float32Array(v);
   }
 
+  function stickShape() { // a stick of chalk, which points along z like a dart, with its tip worn down
+    const v = [], N = 24, prof = [[0, 0], [0.002, 0.010], [0.012, 0.018], [0.030, 0.0225], [0.36, 0.0265], [0.372, 0.0235], [0.374, 0]];
+    for (let i = 0; i < prof.length - 1; i++) { const [a, r] = prof[i], [b, s] = prof[i + 1], l = Math.hypot(b - a, s - r), nz = -(s - r) / l, nr = (b - a) / l; for (let j = 0; j < N; j++) for (const [o, t, q] of [[0, a, r], [1, a, r], [0, b, s], [1, a, r], [1, b, s], [0, b, s]]) { const w = (j + o) / N * Math.PI * 2; v.push(Math.cos(w) * q, Math.sin(w) * q, t, Math.cos(w) * nr, Math.sin(w) * nr, nz); } }
+    return new Float32Array(v);
+  }
+
   // ---- getting ready ----
   function make([vs, fs]) {
     const p = gl.createProgram(); for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, Shed.COMMON + fs.replace(/void main\(\)/, END + 'void main()')]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); p.parts = [...(p.parts || []), s]; }
@@ -86,7 +93,7 @@ void main() {
   }
   function build() {
     kit = { flat: make(FLAT), dart: make(DART) }; sheet = null; scene.chalkAt = null; const buffer = (data, sizes) => { const a = gl.createVertexArray(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); const all = sizes.reduce((x, y) => x + y, 0); sizes.reduce((off, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, all * 4, off * 4); return off + n; }, 0); return a; };
-    kit.square = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), [2]); const d = dartShape(); kit.shape = buffer(d, [3, 3]); kit.n = d.length / 6; gl.bindVertexArray(null);
+    kit.square = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), [2]); const d = dartShape(); kit.shape = buffer(d, [3, 3]); kit.n = d.length / 6; const s = stickShape(); kit.stick = buffer(s, [3, 3]); kit.sticks = s.length / 6; gl.bindVertexArray(null);
   }
   const texture = (c, t = gl.createTexture()) => { gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); const sharp = gl.getExtension('EXT_texture_filter_anisotropic'); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], ...(sharp ? [[sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8]] : [])]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
 
@@ -108,17 +115,20 @@ void main() {
     if (scene.chalk) {
       if (!scene.chalkAt || scene.chalkAt.changed !== scene.chalk.changed) { scene.chalkAt = texture(scene.chalk, scene.chalkAt || undefined); scene.chalkAt.changed = scene.chalk.changed; } gl.bindVertexArray(kit.square); gl.bindTexture(gl.TEXTURE_2D, scene.chalkAt); gl.uniform1i(u.uWhat, 3); gl.uniform3f(u.uO, ...B([S.x, 0, S.z + 0.002])); gl.uniform3f(u.uU, S.hx * big, 0, 0); gl.uniform3f(u.uV, 0, S.hy * big, 0); gl.uniform3f(u.uMug_, 0, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
-    if (!scene.darts.length) return; const d = use(kit.dart), L = unit(SUN.map((a, i) => a + (LAMP[i] - a) * Shed.evening)), mid = B([0, 0, 0]); gl.bindVertexArray(kit.shape); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); const [pale, , kind] = Furnishings.MADE[scene.barrels]; gl.uniform4f(d.uBarrel_, ...pale, kind === 4 ? 1 : 0.15); gl.uniform1f(d.uPlain, kind === 0 ? 1 : 0); gl.uniform3f(d.uBoard, mid[0], mid[1], big);
+    if (!scene.darts.length && !scene.stick) return; const d = use(kit.dart), L = unit(SUN.map((a, i) => a + (LAMP[i] - a) * Shed.evening)), mid = B([0, 0, 0]); gl.bindVertexArray(kit.shape); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); const [pale, , kind] = Furnishings.MADE[scene.barrels]; gl.uniform4f(d.uBarrel_, ...pale, kind === 4 ? 1 : 0.15); gl.uniform1f(d.uPlain, kind === 0 ? 1 : 0); gl.uniform3f(d.uBoard, mid[0], mid[1], big);
     const put = x => { const z = unit([x.u[0], -x.u[1], x.u[2]]), a = unit(cross(z, [0.2, -1, 0])), b = cross(a, z), c = Math.cos(x.roll || 0), s = Math.sin(x.roll || 0), p = a.map((v, i) => v * c + b[i] * s), q = b.map((v, i) => v * c - a[i] * s); gl.uniformMatrix3fv(d.uTurn, false, [...p, ...q, ...z]); gl.uniform3f(d.uO, ...B(x.p)); gl.uniform1f(d.uBig, big * (x.size || 1)); };
     // Soft shadows: each dart's drawn flat on the board a dozen times, with the light moved a little each time. Every go is at a depth of its own, so that nothing's darkened twice in one.
     const N = 12; gl.uniform1f(d.uSoft, 1 / N * 1.15); for (const x of scene.darts) { if (x.shadow === false) continue; put(x); for (let wall = 0; wall < 2; wall++) { gl.clear(gl.DEPTH_BUFFER_BIT); for (let i = 0; i < N; i++) { const a = i * 2.4, r = 0.075 * Math.sqrt((i + 0.5) / N), l = unit([L[0] + Math.cos(a) * r, L[1] + Math.sin(a) * r, L[2]]); gl.uniform4f(d.uOnto, 0.9 - i * 0.1, wall, B([0, 0, wall ? 0.004 : FACE + 0.001])[2], 1); gl.uniform3f(d.uSlant, -l[0], -l[1], -l[2]); gl.drawArrays(gl.TRIANGLES, 0, kit.n); } } }
     gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniform4f(d.uOnto, 0, 0, 0, 0); for (const x of scene.darts) { put(x); gl.uniform3f(d.uFlight_, ...linear(x.colour)); gl.drawArrays(gl.TRIANGLES, 0, kit.n); }
+    if (!scene.stick) return; const w = Furnishings.SLATE.z + 0.001; gl.uniform1f(d.uPlain, 2); gl.bindVertexArray(kit.stick); put(scene.stick); // the chalk, and its shadow on the slate
+    gl.clear(gl.DEPTH_BUFFER_BIT); for (let i = 0; i < N; i++) { const a = i * 2.4, r = 0.075 * Math.sqrt((i + 0.5) / N), l = unit([L[0] + Math.cos(a) * r, L[1] + Math.sin(a) * r, L[2]]); gl.uniform4f(d.uOnto, 0.9 - i * 0.1, 0, B([0, 0, w])[2], 1); gl.uniform3f(d.uSlant, -l[0], -l[1], -l[2]); gl.drawArrays(gl.TRIANGLES, 0, kit.sticks); }
+    gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniform4f(d.uOnto, 0, 0, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, kit.sticks);
   }
   const SUN = unit([0.62, -0.50, 0.70]), LAMP = unit([-0.40, -0.72, 0.86]), linear = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
   function table(use) {
     const u = use(kit.flat), T = Shed.onTable, o = T([0, 0, 0]), s = T([1, 0, 0])[0] - o[0], L = unit(SUN.map((a, i) => a + (LAMP[i] - a) * Shed.evening)), need = Math.round(Math.max(700, Math.min(1500, cam.f / Math.abs(dot(cam.ahead, add(o, cam.c, -1))) * s * 100 * devicePixelRatio * 1.1)) / 100) * 100; gl.disable(gl.DEPTH_TEST);
     const key = scene.back + Shed.worn; if (sheet?.key !== key || !Shed.moving && (sheet.need < need || sheet.need > need + 400)) { const t = texture(Cards.sheet(need, LOOKS.klonback[scene.back].hex, Shed.worn), sheet?.t); sheet = { key, t, need }; } gl.bindVertexArray(kit.square); gl.bindTexture(gl.TEXTURE_2D, sheet.t);
-    const { mug, box } = Shed.left; gl.uniform4f(u.uTable_, Shed.corner, s, o[2], 0); gl.uniform3f(u.uMug_, mug[0], mug[1], 1); gl.uniform3f(u.uCase_, ...box); gl.uniform2f(u.uHalf, Cards.W / 2, Cards.H / 2);
+    const { mug } = Shed.left; gl.uniform4f(u.uTable_, Shed.corner, s, o[2], 0); gl.uniform3f(u.uMug_, mug[0], mug[1], 1); gl.uniform2f(u.uHalf, Cards.W / 2, Cards.H / 2);
     const quad = (p, U, V) => { gl.uniform3f(u.uO, ...T(p)); gl.uniform3f(u.uU, U[0] * s, -U[1] * s, U[2] * s); gl.uniform3f(u.uV, V[0] * s, -V[1] * s, V[2] * s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     gl.uniform1i(u.uWhat, 2); for (const x of scene.spots) { gl.uniform4f(u.uMore, x.glow || 0, 0, 0, 0); quad([x.p[0], CLOTH, x.p[1]], [Cards.W / 2, 0, 0], [0, 0, Cards.H / 2]); }
     for (const x of scene.cards) {

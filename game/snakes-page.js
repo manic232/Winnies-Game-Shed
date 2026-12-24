@@ -50,7 +50,7 @@ Games.add('snakes', {
   <h3>In this game</h3>
   <ul>
     <li>Click the square your counter should go to, or drag it there. If you count wrong, you’re asked to count again.</li>
-    <li>The snakes and ladders are laid out in new places for every game.</li>
+    <li>There’s a different board for every game, with the snakes and ladders in new places.</li>
     <li>If you’d rather not count, turn on <b>Move counters for me</b> in Settings.</li>
   </ul>
   <footer><button type="button" class="main" data-close>Done</button></footer>

@@ -62,6 +62,7 @@ const SeaBoard = (() => {
   const deckOf = i => i === 3 ? 0.212 : i === 4 ? 0.12 : DECK, PAINT = [0.62, 0.60, 0.52], DARK = [0.010, 0.011, 0.013];
   const poseOf = (side, i, at, down, y = 0) => { const k = (FLEET[i].size - 1) / 2, [x, z] = spot(at % 10 + (down ? 0 : k), Math.floor(at / 10) + (down ? k : 0)); return pose(side, x, y, z, Q.axis(0, 1, 0, down ? -Math.PI / 2 : 0)); };
   const waiting = (i, side = 1) => side < 0 ? (({ p, q }) => ({ p: behind(p), q: Q.mul(ROUND, q) }))(waiting(i)) : ({ p: [-size.hx - 0.45 - FLEET[i].size * U / 2 - [0.10, 0.32, 0.06, 0.24, 0.15][i], TABLE_Y, near - 5.6 + i * 1.05], q: Q.axis(0, 1, 0, [0.03, -0.05, 0.04, -0.02, 0.07][i]) }); // on the table beside the board, before it's put out. The other player's are the other way round
+  const away = (i, at, down) => { const { p, q } = poseOf(1, i, at, down); return { p: behind(p), q: Q.mul(ROUND, q) }; }; // where the other player's ship really is: on the flat part of their side, behind the upright one
   const shipAt = (pose, i) => ({ ...pose, shape: ship(i), side: 'ships', back: DARK, seed: i * 3 + 2, glow: 0, over: true });
 
   // A peg: a round head on a pin, which goes down into the hole.
@@ -74,6 +75,9 @@ const SeaBoard = (() => {
   }
   const LEAN = 0.29, loose = (side, [x, z, turn], hit, seed) => ({ p: side > 0 ? [x, TABLE_Y + 0.062, z] : behind([x, TABLE_Y + 0.062, z]), q: Q.mul(Q.axis(0, 1, 0, turn + (side > 0 ? 0 : Math.PI)), Q.axis(0, 0, 1, LEAN - Math.PI / 2)), shape: peg(), side: hit ? 'hitpegs' : 'misspegs', seed, glow: 0, over: true }); // lying on its side, on its head and the end of its pin
   const mark = () => once('mark', () => { const m = Solid.shape(), a = U / 2 - 0.02, b = a - 0.055; for (const [x0, z0, x1, z1] of [[-a, -a, a, -b], [-a, b, a, a], [-a, -b, -b, b], [b, -b, a, b]]) Solid.flat(m, 0.006, x0, z0, x1, z1); return m; });
+  // A place where part of a ship was sunk, greyed out all round its hole.
+  const grey = () => once('grey', () => { const m = Solid.shape(), a = U / 2 - 0.012, n = 32, edge = t => { const c = Math.cos(t), s = Math.sin(t), k = a / Math.max(Math.abs(c), Math.abs(s)); return [c * k, s * k]; }; for (let i = 0; i < n; i++) { const t = i / n * 2 * Math.PI, u = (i + 1) / n * 2 * Math.PI; Solid.face(m, 24, ...[edge(u), edge(t), [Math.cos(t) * 0.068, Math.sin(t) * 0.068], [Math.cos(u) * 0.068, Math.sin(u) * 0.068]].map(([x, z]) => [x, 0.004, z, 0, 1, 0])); } return m; });
+  const greyAt = (side, at) => { const [x, z] = spot(at % 10, Math.floor(at / 10)); return { ...pose(side, x, 0, z), shape: grey(), ink: [0.105, 0.115, 0.125], glow: 0, seed: 1, over: true }; };
   const markAt = (side, at) => { const [x, z] = spot(at % 10, Math.floor(at / 10)); return { ...pose(side, x, 0, z), shape: mark(), ink: [1.0, 0.55, 0.10], glow: 1, seed: 1, over: true }; };
 
   // ---- pictures ----
@@ -82,5 +86,5 @@ const SeaBoard = (() => {
   const front = () => ({ list: [...board(), ...fleet(), ...[41, 42, 13, 58, 68].map(c => pegAt(1, c, true, DECK)), ...[33, 52, 64, 5, 36, 80].map(c => pegAt(1, c, false)), ...[34, 35, 36, 71, 81].map(c => pegAt(-1, c, true)), ...[12, 27, 48, 55, 63, 88, 19, 90].map(c => pegAt(-1, c, false))], eye: [5.4, 8.2, 14.6], at: [-0.25, 1.75, 2.6], fov: 0.36 });
   let room = false; // whether there has to be room beside it for ships that are waiting
   const corners = () => [-1, 1].flatMap(s => [[s * size.hx, high + 0.55, MID], [s * size.hx, TABLE_Y, near + 0.45], ...(room ? [[s * (size.hx + 4.0), TABLE_Y, near - 1]] : [])]);
-  return { size, U, pitch: [0.74, 0.50], upright: true, corners, sample, front, board, under, square, ship, shipAt, poseOf, waiting, strewn, loose, pegAt, markAt, deckOf, near, high, MID, FRONT: front_, set room(v) { room = v; }, get room() { return room; } };
+  return { size, U, pitch: [0.74, 0.50], upright: true, corners, sample, front, board, under, square, ship, shipAt, poseOf, waiting, away, strewn, loose, pegAt, markAt, greyAt, deckOf, near, high, MID, FRONT: front_, set room(v) { room = v; }, get room() { return room; } };
 })();

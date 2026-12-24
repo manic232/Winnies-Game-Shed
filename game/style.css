@@ -313,7 +313,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .sign { transform: translateZ(13px); }
 .lid nav button { transform: translateZ(7px); }
 .box { transform: translate3d(var(--shift, 0), 0, var(--front, 0)) rotateY(var(--askew, 0)); }
-.ticket { transform: translateZ(var(--lip, 0)); }
+.ticket { transform: translateZ(var(--lip, 0)) rotate(calc(var(--lean, 0deg) * var(--lean2, 1))); transform-origin: 50% 5px; }
 .later { transform: translateZ(2px); }
 /* Until it's painted: the two walls, the post between them and a bit of floor. */
 .turned { background: linear-gradient(#0000 95%, #0005 95.2%), linear-gradient(90deg, #0000 64.8%, #0009 65%, #0007 67.2%, #0006 67.4%, #0003 85%), linear-gradient(#7a5738, #5d4129); }
@@ -340,33 +340,45 @@ legend { padding: 0; margin-bottom: 6px; }
 .turned .shelf:has(> :nth-child(5)) { grid-template-columns: repeat(4, 1fr); }
 .turned .shelf:has(> :nth-child(10)) { grid-template-columns: repeat(5, 1fr); column-gap: 18px; }
 .turned .shelf:has(> :nth-child(12)) { grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 14px; }
-@media (max-width: 1700px) { .turned .shelf:has(> :nth-child(12)) .ticket { flex-direction: column; align-items: stretch; gap: 3px; padding: 4px 5px 5px 7px; font-size: 11.5px; } .turned .shelf:has(> :nth-child(12)) .ticket span { flex: none; -webkit-line-clamp: 3; } .turned .shelf:has(> :nth-child(12)) .gameSettings { min-height: 24px; font-size: 12px; } }
+@media (max-width: 1700px) { .turned .shelf:has(> :nth-child(12)) .ticket { flex-direction: column; align-items: stretch; gap: 3px; padding: 10px 6px 5px 8px; font-size: 11.5px; } .turned .shelf:has(> :nth-child(12)) .ticket span { flex: none; -webkit-line-clamp: 3; } .turned .shelf:has(> :nth-child(12)) .gameSettings { min-height: 24px; font-size: 12px; } }
 @media (max-width: 1400px) { .turned .shelf:has(> :nth-child(12)) { --box: auto; } .turned .shelf:has(> :nth-child(n+10)) { grid-template-columns: repeat(4, 1fr); column-gap: 26px; } }
 @media (max-width: 1200px) { .turned .shelf:has(> :nth-child(n+5)) { grid-template-columns: repeat(3, 1fr); } }
 /* A game's box, standing up with its front to us. The edge of the lid shows along the top. */
-.box { position: relative; container-type: inline-size; filter: brightness(calc(1 - .07 * var(--eve, 0))) sepia(calc(.16 * var(--eve, 0))); }
+.box { position: relative; container-type: inline-size; } /* no filter here: a browser draws anything with one at its size on the page, so the boxes would be blurred when we're close to them */
+.box::after { content: ""; position: absolute; inset: 0; border-radius: 3px; background: #4a2c08; opacity: calc(.13 * var(--eve, 0)); pointer-events: none; } /* the lamp's yellower than the sun */
 .painted .box::before { display: none; } /* shed.js paints the sides */
 .box::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 13px; clip-path: polygon(1.5% 0, 98.5% 0, 100% 100%, 0 100%); background: linear-gradient(#0000 0 4px, #0007 4px 5px, #fff3 5px 6px, #0000 6px), var(--side); }
 /* Every box is the same size, and square. */
 .gameSlot .box { width: 88%; margin: 0 auto; }
-.gameCard { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border-radius: 3px; background: var(--side); color: #fff; box-shadow: 0 0 0 1px #0006 inset, 0 2px 3px #0009; }
+/* When we're sitting at the table or standing at the dartboard, the boxes can be nearer than usual. A browser draws them at their size on the page and then enlarges that, so they're laid out --k times bigger and shrunk again. */
+.near .gameSlot { --k: 2.5; } .near .gameSlot::before { content: ""; display: block; padding-top: 88%; }
+.near .gameSlot .box { position: absolute; left: 6%; top: 0; width: calc(88% * var(--k)); margin: 0; transform-origin: 0 0; transform: translate3d(var(--shift, 0), 0, var(--front, 0)) translateX(calc(50% / var(--k))) rotateY(var(--askew, 0)) translateX(calc(-50% / var(--k))) scale(calc(1 / var(--k))); }
+.gameCard { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border-radius: calc(3px * var(--k, 1)); background: var(--side); color: #fff; box-shadow: 0 0 0 1px #0006 inset, 0 2px 3px #0009; }
 .gameCard canvas { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 14cqw); object-fit: cover; }
 .gameCard::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 1px 0 #ffffff80 inset, 1px 0 0 #ffffff40 inset, -1px -1px 0 #00000059 inset; background: linear-gradient(112deg, #ffffff38, #ffffff12 24%, #fff0 25%, #fff0 62%, #ffffff0f 63%, #fff0 82%); }
 /* Corners and edges rubbed back to the card. */
 .gameCard canvas.wear { display: none; height: 100%; } .worn .gameCard canvas.wear { display: block; } .worn .gameCard { clip-path: var(--knocked); }
-.worn .gameCard::after { background: radial-gradient(circle at 0 0, #d9c8a4b3 1.5px, #0000 4px), radial-gradient(circle at 100% 0, #d9c8a499 1px, #0000 3.5px), radial-gradient(circle at 100% 100%, #d9c8a4cc 2px, #0000 5.5px), radial-gradient(circle at 0 100%, #d9c8a499 1px, #0000 4px), radial-gradient(ellipse 9px 2px at 34% 0, #d9c8a480, #0000), radial-gradient(ellipse 2px 12px at 100% 61%, #d9c8a473, #0000), linear-gradient(112deg, #ffffff38, #ffffff12 24%, #fff0 25%, #fff0 62%, #ffffff0f 63%, #fff0 82%); }
+.worn .gameCard::after { background: radial-gradient(circle at 0 0, #d9c8a4b3 .9cqw, #0000 2.4cqw), radial-gradient(circle at 100% 0, #d9c8a499 .6cqw, #0000 2.1cqw), radial-gradient(circle at 100% 100%, #d9c8a4cc 1.2cqw, #0000 3.3cqw), radial-gradient(circle at 0 100%, #d9c8a499 .6cqw, #0000 2.4cqw), radial-gradient(ellipse 5.4cqw 1.2cqw at 34% 0, #d9c8a480, #0000), radial-gradient(ellipse 1.2cqw 7cqw at 100% 61%, #d9c8a473, #0000), linear-gradient(112deg, #ffffff38, #ffffff12 24%, #fff0 25%, #fff0 62%, #ffffff0f 63%, #fff0 82%); }
 .gameCard:focus-visible { outline-color: #ffd257; } .worn .gameCard:focus-visible::after { box-shadow: 0 0 0 4px #ffd257 inset; } /* the outline's cut off with the corners */
 .gameCard b { position: absolute; left: 0; right: 0; top: 5cqw; text-align: center; line-height: 1; }
-.facts { position: absolute; left: 0; right: 0; bottom: 0; height: 15.6cqw; display: flex; align-items: center; justify-content: space-evenly; background: var(--side); border-top: .9cqw solid #f2d27a; font-size: max(10.5px, 4.5cqw); white-space: nowrap; }
+.facts { position: absolute; left: 0; right: 0; bottom: 0; height: 15.6cqw; display: flex; align-items: center; justify-content: space-evenly; background: var(--side); border-top: .9cqw solid #f2d27a; font-size: max(calc(10.5px * var(--k, 1)), 4.5cqw); white-space: nowrap; }
 .facts strong { font-size: 1.35em; }
-@media (max-width: 1400px) { .turned .facts { font-size: max(8.5px, 4.5cqw); } }
-/* A card pinned to the edge of the shelf: how the game's going, and its settings. */
-.ticket { position: absolute; left: 4%; right: 4%; top: calc(100% + 13px); min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 4px 5px 4px 12px; border-radius: 2px; background: var(--fibre), var(--paper); color: var(--ink); box-shadow: 1px 3px 5px #000a; font-size: 13.5px; line-height: 1.25; }
+@media (max-width: 1400px) { .turned .facts { font-size: max(calc(8.5px * var(--k, 1)), 4.5cqw); } }
+/* A slip of paper pinned to the edge of the shelf: how the game's going, and its settings. The paper itself is ::before, so that it can have torn edges, and the pin's ::after. */
+.ticket { position: absolute; left: 4%; right: 4%; top: calc(100% + 13px); min-height: 46px; display: flex; align-items: center; gap: 8px; padding: 9px 5px 5px 12px; color: #2a2f45; font-size: 13.5px; line-height: 1.2; font-family: var(--hand); font-weight: 600; }
+.ticket::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, #0000 48%, #00000012 49.5%, #ffffff50 50.5%, #0000 53%), linear-gradient(178deg, #0000 60%, #5a4a2a30), repeating-linear-gradient(#0000 0 15px, #6f9ac440 15px 16px), var(--fibre), #fbf8ee; box-shadow: 1px 3px 5px #000a; border-radius: 1px 1px 7px 1px / 1px 1px 3px 1px; }
+.ticket::after { content: ""; position: absolute; left: calc(50% - 4.5px); top: 1px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff9 0 12%, #0000 34%), radial-gradient(circle at 42% 40%, var(--pin, #c4302b) 38%, #0006 100%), var(--pin, #c4302b); box-shadow: 1.5px 2.5px 2px #0008; }
+.gameSlot:nth-child(4n+2) .ticket { --pin: #2558a8; } .gameSlot:nth-child(4n+3) .ticket { --pin: #2f7d46; } .gameSlot:nth-child(4n) .ticket { --pin: #d9a420; }
+.gameSlot:nth-child(3n+1) .ticket { --lean: -.8deg; } .gameSlot:nth-child(3n+2) .ticket { --lean: .7deg; } .gameSlot:nth-child(5n) .ticket { --lean: 1.2deg; }
+/* It's been there for years: gone yellow, torn, folded and stained. */
+.worn .ticket { --lean2: 1.5; }
+.worn .ticket::before { background: linear-gradient(100deg, #0000 47%, #5a3c1438 49.4%, #fff6 50.4%, #0000 53%), radial-gradient(circle at 50% 5px, #7a3c1470, #0000 13px), radial-gradient(ellipse 30px 17px at 17% 96%, #8a5a1e50 60%, #7a4a1470 86%, #0000), linear-gradient(90deg, #7a4a1445, #0000 9% 91%, #7a4a1450), linear-gradient(#0000 55%, #6b3d1440), repeating-linear-gradient(#0000 0 15px, #6f8aa430 15px 16px), var(--fibre), #ecdcb2; clip-path: polygon(0 3%, 9% 0, 27% 2%, 41% 0, 63% 1%, 79% 0, 100% 2%, 99% 30%, 100% 54%, 98.5% 78%, 95% 97%, 81% 99%, 74% 95%, 70% 100%, 49% 98%, 31% 100%, 26% 93%, 23% 99%, 8% 98%, 1% 100%, 0 71%, 1.5% 47%, 0 28%); }
+.worn .gameSlot:nth-child(even) .ticket::before { transform: scaleX(-1); }
 .ticket span { flex: 1; text-wrap: balance; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.gameSettings { flex: none; min-height: 34px; padding: 0 10px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--rule); font-weight: 600; }
+.gameSettings { flex: none; min-height: 32px; padding: 0 9px; border: 1.6px solid #3a4468cc; border-radius: 14px 5px 12px 4px / 5px 13px 4px 12px; font: inherit; font-weight: 700; } /* a box somebody's drawn round the word */
 .gameSettings:hover { background: #1c275018; }
 /* A note pinned above the empty end of the shelf. */
-.turned .shelf:has(> :nth-child(10)) .facts { font-size: max(8px, 4.2cqw); padding: 0 1cqw; gap: 2cqw; justify-content: space-between; }
+.turned .shelf:has(> :nth-child(10)) .facts { font-size: max(calc(8px * var(--k, 1)), 4.2cqw); padding: 0 1cqw; gap: 2cqw; justify-content: space-between; }
 .turned .shelf:has(> :nth-child(10)) .ticket { left: 1%; right: 1%; font-size: 12px; padding-left: 8px; } .turned .shelf:has(> :nth-child(10)) .ticket span { -webkit-line-clamp: 4; } .turned .shelf:has(> :nth-child(10)) .gameSettings { padding: 0 6px; }
 .later { align-self: stretch; display: flex; justify-content: center; align-items: flex-start; min-height: 220px; margin: 0; }
 .later.alone { display: none; }
@@ -385,8 +397,8 @@ legend { padding: 0; margin-bottom: 6px; }
 #close { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .place { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: opacity .3s; }
 .place { width: 300px; height: 300px; background: none; }
-.room:has(#playOut:hover) #playKlondike { box-shadow: 0 0 22px 4px #ffcf7a55; } #playDarts { border-radius: 50%; } #playKlondike { border-radius: 14px; } #playPack, #playPad { border-radius: 6px; }
-.place:not(#playPack, #playPad):hover, .place:focus-visible { box-shadow: 0 0 22px 4px #ffcf7a55; outline: none; } /* the pack and the pad lift up instead: see shed.js */
+.room:has(#playOut:hover) #playKlondike { box-shadow: 0 0 22px 4px #ffcf7a55; } #playDarts { border-radius: 50%; } #playKlondike { border-radius: 14px; } #playPack, #playPad, #playHanoi { border-radius: 6px; }
+.place:not(#playPack, #playPad, #playHanoi):hover, .place:focus-visible { box-shadow: 0 0 22px 4px #ffcf7a55; outline: none; } /* the things on the windowsill lift up instead: see shed.js */
 .place:focus-visible { box-shadow: 0 0 0 5px #4aa3ff, 0 0 26px 8px #4aa3ff99; }
 .room:not(.turned) > .place, .place[hidden] { display: none; }
 .near > .place { opacity: 0; }
@@ -435,7 +447,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .looks canvas { display: block; width: 100%; aspect-ratio: 112 / 66; border-radius: 6px; background: #5a4636; }
 .looks input:checked + canvas { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
 .looks input:focus-visible + canvas { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px #4aa3ff; }
-.looks span { display: block; margin-top: 5px; }
+.looks span { display: block; margin-top: 5px; } .looks .spotName { display: inline; margin: 0; }
 .looks input:disabled { cursor: default; }
 .looks input:disabled ~ * { opacity: .35; }
 #styleDialog legend { font-weight: 700; font-size: 17px; }
@@ -444,6 +456,8 @@ legend { padding: 0; margin-bottom: 6px; }
 #letterDialog { width: min(420px, calc(100vw - 24px)); } #letterPick { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; } #letterPick button { aspect-ratio: 1; border-radius: 5px; background: linear-gradient(#eedcb4, #dcc293); color: #1d1713; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #0007; font: 600 24px/1 "Gill Sans MT", "Trebuchet MS", sans-serif; } #letterPick button:hover { background: #ffe08a; }
 .worths { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 3px 14px; margin: 0 0 12px; } .worths span { display: flex; align-items: center; gap: 7px; } .worths svg { width: 25px; flex: none; }
 #rulesDialog, dialog[id$="Rules"] { width: min(680px, calc(100vw - 24px)); }
+.bits, #settingsDialog > section { column-gap: 34px; } :is(.bits, #settingsDialog > section)[data-columns]:not([data-columns="1"]) { column-rule: 1px solid var(--rule); }
+.whole .jump { display: none; } .bits[data-columns]:not([data-columns="1"]) .beside.big { display: block; } .bits > section > :first-child { margin-top: 0; } .bits > section { margin-bottom: 20px; } .bits :is(h3, .rules thead) { break-after: avoid; } .bits :is(p, li, figure, tr, .rules.games, .beside:not(.big)), #settingsDialog :is(.setting, .recording, details) { break-inside: avoid; } #settingsDialog h3 { break-after: avoid; } #settingsDialog > section > h3:first-child { margin-top: 0; } .bits .pics { break-inside: avoid; } /* or its heading could be left behind at the foot of a column */
 dialog:is(#rulesDialog, [id$="Rules"]) :is(ul, ol) { margin: 0 0 12px; padding-left: 22px; }
 dialog:is(#rulesDialog, [id$="Rules"]) li { margin-bottom: 5px; }
 #rulesDialog, dialog[id$="Rules"], #aboutDialog { font-size: 16px; line-height: 1.45; }
@@ -465,7 +479,7 @@ figcaption b { color: var(--ink); }
 .rules + .note { margin-top: 8px; }
 .rules thead th { padding-top: 0; font-size: 14px; color: var(--ink-soft); }
 .rules.games td:last-child { text-align: left; } .rules.games :is(td, th) { padding: 6px 12px 6px 0; }
-.rules.sums { width: auto; margin: 0 0 12px; font-variant-numeric: tabular-nums; } .rules.sums td, .rules.sums td:last-child { padding: 5px 9px; text-align: center; }
+.bits[data-columns]:not([data-columns="1"]) .rules.sums td { padding: 5px 7px; } .rules.sums { width: auto; margin: 0 0 12px; font-variant-numeric: tabular-nums; } .rules.sums td, .rules.sums td:last-child { padding: 5px 9px; text-align: center; }
 .rules { width: 100%; border-collapse: collapse; }
 .rules th, .rules td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: middle; }
 .rules th { white-space: nowrap; }
@@ -488,7 +502,7 @@ figcaption b { color: var(--ink); }
 .scores .pts .hand, #overList .hand { height: 25px; }
 .wide { overflow-x: auto; }
 
-#overDialog .looks { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 16px 0 0; } #overDialog .looks button { min-height: 36px; padding: 0 14px; font-weight: 500; }
+#overDialog .looks { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 16px 0 0; } #overDialog .looks button { white-space: nowrap; min-height: 36px; padding: 0 14px; font-weight: 500; }
 #pauseDialog, #promoteDialog { width: min(440px, calc(100vw - 24px)); text-align: center; }
 #pauseDialog footer, #promoteDialog footer { justify-content: center; }
 #promoteDialog { width: min(600px, calc(100vw - 24px)); }

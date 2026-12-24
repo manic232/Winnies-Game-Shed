@@ -1,6 +1,6 @@
-// The board for Snakes and Ladders: where everything goes, and the shapes of the snakes, ladders and counters for table3d.js to draw.
-// Units are the same as the dice in Five Dice, and a square is 1 across. The board's top is at height 0. The snakes and ladders are
-// separate pieces that lie on the board, which is why they can go somewhere new every game.
+// The board for Snakes and Ladders: where everything goes, the picture that's printed on it, and the shapes for table3d.js to draw.
+// Units are the same as the dice in Five Dice, and a square is 1 across. The board's top is at height 0. The snakes and ladders are printed
+// on it, so counters can stand anywhere, and there's a new board for every game.
 const SnakesBoard = (() => {
   const size = { x: 0, z: 0.35, hx: 5.36, hz: 5.36 }, tray = { x: 7.35, z: 3.55, hx: 1.50, hz: 1.75 }, RIM_ = 0.36, DIE = 0.68, WALL = 0.20, R = SnakesRules, MAN = { r: 0.20, tall: 0.66 };
   const place = ([x, y]) => [x - 5, size.z + 5 - y], square = n => place(R.at(n)); // from squares to where it is on the table
@@ -13,37 +13,42 @@ const SnakesBoard = (() => {
   // The squares, in a few lots of each colour so the grain isn't the same all over.
   const squares = (dark, lot) => once(`s${dark}${lot}`, () => { const m = Solid.shape(); for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) if ((r + c) % 2 === (dark ? 0 : 1) && (r * 7 + c * 3 + (r * c) % 5) % 3 === lot) { const [x, z] = place([c, r]); Solid.flat(m, 0, x, z - 1, x + 1, z); } return m; });
 
-  // The numbers, in the corner of each square. The ink is dark on pale squares and pale on dark ones.
-  const DARK = '#2a1c12', PALE = '#efe2c2';
-  function numbers(style) {
-    const red = style.snakeboard === 'red'; return { key: 'snakes' + red, w: 2560, h: 2560, box: [-5, size.z - 5, 10, 10], top: -1, draw: x => {
-      x.scale(256, 256); x.textBaseline = 'alphabetic'; for (let n = 1; n <= 100; n++) { const [a, b] = R.at(n), c = a - 0.5, r = b - 0.5; x.fillStyle = (r + c) % 2 && !red ? DARK : PALE; x.font = '600 0.205px Bahnschrift, "Trebuchet MS", sans-serif'; x.textAlign = 'left'; x.fillText(String(n), c + 0.065, 9 - r + 0.225);
-        if (n === 1 || n === 100) { x.font = '600 0.155px Bahnschrift, "Trebuchet MS", sans-serif'; x.textAlign = 'center'; x.fillText(n === 1 ? 'START' : 'FINISH', c + 0.5, 9 - r + 0.94); } }
-    } };
+  // ---- what's printed on it ---- Drawn a square at a time, with the numbers last so that they can always be read. The ink for those is dark on pale squares and pale on dark ones.
+  const DARK = '#2a1c12', PALE = '#efe2c2', rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), blend = (hex, to, k) => { const a = rgb(hex), b = rgb(to); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join()})`; }, bright = hex => rgb(hex).reduce((a, v, i) => a + v * [0.3, 0.59, 0.11][i], 0);
+  const flatten = pts => pts.map(([a, b]) => [a, 10 - b]), along = P => { const len = [0]; for (let i = 1; i < P.length; i++) len.push(len[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = len.at(-1); return { L, at(s) { s = Math.max(0, Math.min(L, s)); let i = 1; while (i < P.length - 1 && len[i] < s) i++; const t = (s - len[i - 1]) / (len[i] - len[i - 1] || 1); return [0, 1].map(k => P[i - 1][k] + (P[i][k] - P[i - 1][k]) * t); } }; };
+  const HEAD = 0.44, FAT = 0.165; // how long a snake's head is, and half how wide the snake is
+  function drawSnake(x, spine, hex, mark) {
+    const { L, at } = along(flatten(spine)), pale = bright(hex) > 120, ink = pale ? blend(hex, '#120a04', 0.80) : blend(hex, '#000000', 0.72), side = s => { const a = at(s - 0.04), b = at(s + 0.04), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+    const wide = s => s < HEAD ? 0.10 + 0.105 * Math.sin(Math.PI * Math.min(1, (s + 0.06) / 0.52)) ** 0.75 : (FAT * (0.62 + 0.38 * Solid.smooth((s - HEAD) / 0.6))) * Math.pow(Math.max(0, Math.min(1, (L - s) / (L * 0.42 + 0.35))), 0.72) + 0.006;
+    const band = (from, to, start, end) => { const n = Math.ceil((end - start) * 26) + 2; x.beginPath(); for (const [f, back] of [[from, 0], [to, 1]]) for (let i = 0; i <= n; i++) { const s = start + (end - start) * (back ? n - i : i) / n, [a, b] = at(s), o = side(s), w = f(s); x.lineTo(a + o[0] * w, b + o[1] * w); } x.closePath(); };
+    x.lineCap = x.lineJoin = 'round';
+    { const [a, b] = at(0), c = at(0.12), l = Math.hypot(a - c[0], b - c[1]), u = [(a - c[0]) / l, (b - c[1]) / l], v = [-u[1], u[0]], to = (p, q) => [a + u[0] * p + v[0] * q, b + u[1] * p + v[1] * q]; for (const [colour, w] of [['#4a0d0a', 0.050], ['#d2281e', 0.026]]) { x.strokeStyle = colour; x.lineWidth = w; x.beginPath(); x.moveTo(...to(-0.05, 0)); x.quadraticCurveTo(...to(0.09, 0.02), ...to(0.15, 0)); for (const q of [-1, 1]) { x.moveTo(...to(0.15, 0)); x.quadraticCurveTo(...to(0.20, q * 0.01), ...to(0.245, q * 0.065)); } x.stroke(); } } // its tongue
+    band(s => wide(s), s => -wide(s), 0, L); x.strokeStyle = ink; x.lineWidth = 0.058; x.stroke(); x.fillStyle = hex; x.fill(); x.save(); x.clip();
+    x.fillStyle = blend(hex, '#000000', 0.26); band(s => wide(s), s => wide(s) * 0.52, 0, L); x.fill(); band(s => -wide(s), s => -wide(s) * 0.74, 0, L); x.fill(); // rounder, by being darker at the sides
+    for (let s = HEAD + 0.30, i = 0; s < L - 0.16; s += 0.40, i++) { // a row of diamonds down its back, and spots between them
+      const k = Math.min(1, wide(s) / FAT), d = 0.165 * (0.5 + 0.5 * k), q = [at(s - d), at(s), at(s + d)], o = side(s), w = wide(s) * 0.72, shape = g => { x.beginPath(); x.moveTo(q[1][0] + (q[0][0] - q[1][0]) * g, q[1][1] + (q[0][1] - q[1][1]) * g); x.quadraticCurveTo(q[1][0] + o[0] * w * g * 0.5 + (q[0][0] - q[1][0]) * g * 0.3, q[1][1] + o[1] * w * g * 0.5 + (q[0][1] - q[1][1]) * g * 0.3, q[1][0] + o[0] * w * g, q[1][1] + o[1] * w * g); x.lineTo(q[1][0] + (q[2][0] - q[1][0]) * g, q[1][1] + (q[2][1] - q[1][1]) * g); x.lineTo(q[1][0] - o[0] * w * g, q[1][1] - o[1] * w * g); x.closePath(); };
+      shape(1); x.fillStyle = mark; x.fill(); x.strokeStyle = ink; x.lineWidth = 0.014; x.stroke(); shape(0.45); x.fillStyle = blend(hex, '#ffffff', 0.22); x.fill(); const m = s + 0.20; if (m < L - 0.35) { const [a, b] = at(m), e = side(m); x.fillStyle = mark; for (const f of [-1, 1]) { x.beginPath(); x.arc(a + e[0] * f * wide(m) * 0.68, b + e[1] * f * wide(m) * 0.68, 0.026 * k, 0, 7); x.fill(); } }
+    }
+    x.fillStyle = 'rgba(255,255,255,0.30)'; band(s => -wide(s) * 0.40, s => -wide(s) * 0.56, HEAD * 0.75, L * 0.92); x.fill(); x.restore(); // the light along one side of it
+    for (const f of [-1, 1]) { const [a, b] = at(0.215), o = side(0.215), e = [a + o[0] * f * 0.088, b + o[1] * f * 0.088]; for (const [c, r] of [[ink, 0.060], ['#fbf6e6', 0.047], ['#0c0805', 0.025]]) { x.fillStyle = c; x.beginPath(); x.arc(...e, r, 0, 7); x.fill(); } const [n, m] = at(0.055), v = side(0.055); x.fillStyle = ink; x.beginPath(); x.arc(n + v[0] * f * 0.040, m + v[1] * f * 0.040, 0.012, 0, 7); x.fill(); } // eyes and nostrils
   }
-
-  // ---- the snakes ----
-  // A tube along `pts`, which lie on the board, with a row of diamonds down its back.
-  function snake(pts) {
-    const m = Solid.shape(), P = pts.map(place), n = P.length, len = [0]; for (let i = 1; i < n; i++) len.push(len[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = len[n - 1];
-    const at = s => { s = Math.max(0, Math.min(L, s)); let i = 1; while (i < n - 1 && len[i] < s) i++; const t = (s - len[i - 1]) / (len[i] - len[i - 1] || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; };
-    const rings = Math.ceil(L * 34), fat = 0.135, wide = s => s < 0.36 ? 0.085 + 0.075 * Math.sin(Math.PI * Math.min(1, (s + 0.10) / 0.46)) ** 0.8 : fat * (0.63 + 0.37 * Solid.smooth((s - 0.36) / 0.5)) * Math.pow(Math.max(0, Math.min(1, (L - s) / (L * 0.45 + 0.3))), 0.75) + 0.008, tall = s => wide(s) * (s < 0.36 ? 0.62 + 0.2 * s : 0.80), UP = 0.5; // the head is flatter than the rest of it
-    const row = []; for (let i = 0; i <= rings; i++) { const s = i / rings * L, a = at(s - 0.03), b = at(s + 0.03), c = at(s), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, wave = Math.abs(((s * 2.6) % 1) - 0.5) * 2; row.push({ s, c, side: [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], w: s < 0.42 ? 0.04 : 0.10 + 0.78 * wave * Math.min(1, (s - 0.42) * 3) }); }
-    const nose = row[0].s + 0.10, strip = (kind, from, to, steps) => { const s0 = m.v.length / 9; for (const r of row) { const snout = r.s < nose ? Math.sqrt(Math.max(0.0, 1 - ((nose - r.s) / nose) ** 2)) * 0.98 + 0.02 : 1, w = wide(r.s) * snout, h = tall(r.s) * (0.45 + 0.55 * snout), cy = tall(r.s) * 0.92, a = from(r), b = to(r);
-      for (let j = 0; j <= steps; j++) { const t = a + (b - a) * j / steps, x = Math.sin(t), y = Math.cos(t), nl = Math.hypot(x / w, y / h); m.v.push(r.c[0] + r.side[0] * x * w, cy + y * h, r.c[1] + r.side[1] * x * w, r.side[0] * x / w / nl, y / h / nl, r.side[1] * x / w / nl, kind, 0, 0.45 + 0.55 * Math.max(0, y * 0.5 + 0.5)); } }
-      for (let i = 0; i < rings; i++) for (let j = 0; j < steps; j++) { const p = s0 + i * (steps + 1) + j, q = p + steps + 1; m.idx.push(p, q, p + 1, q, q + 1, p + 1); } };
-    strip(24, r => -Math.PI, r => -r.w, 9); strip(25, r => -r.w, r => r.w, 6); strip(24, r => r.w, r => Math.PI, 9); m.once = true;
-    // Its eyes, and its tongue, which is in a second colour.
-    const e = Solid.shape(), c = at(0.15), d = at(0.22), f = [c[0] - d[0], c[1] - d[1]], fl = Math.hypot(...f), w = [f[0] / fl, f[1] / fl], o = [-w[1], w[0]], to = (a, b) => [c[0] + w[0] * a + o[0] * b, c[1] + w[1] * a + o[1] * b]; for (const s of [-1, 1]) { const [x, z] = to(0, s * 0.085); Solid.ball(e, 24, [x, 0.165, z], 0.026); }
-    const nib = at(0), fork = (p, q, r, t) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), k = [-(q[1] - p[1]) / l * r, (q[0] - p[0]) / l * r], j = k.map(v => v * t); Solid.face(e, 25, ...[[p[0] - k[0], p[1] - k[1]], [q[0] - j[0], q[1] - j[1]], [q[0] + j[0], q[1] + j[1]], [p[0] + k[0], p[1] + k[1]]].reverse().map(([x, z]) => [x, 0.045, z, 0, 1, 0])); }, ahead = (a, b) => [nib[0] + w[0] * a + o[0] * b, nib[1] + w[1] * a + o[1] * b];
-    fork(ahead(-0.03, 0), ahead(0.10, 0), 0.012, 1); for (const s of [-1, 1]) fork(ahead(0.095, 0), ahead(0.165, s * 0.045), 0.011, 0.35); e.once = true;
-    return { body: m, face: e, length: L, at };
+  // It goes a little past the middle of the squares at its ends, so that it's clear which ones they are.
+  const PAST = 0.16;
+  function drawLadder(x, spine, hex) {
+    const [a, b] = flatten(spine), l = Math.hypot(b[0] - a[0], b[1] - a[1]), ink = blend(hex, '#0a0603', bright(hex) > 70 ? 0.78 : 0.55), n = Math.round((l + 0.04) / 0.34), gap = (l - 0.02) / n, w = 0.175; x.save(); x.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); x.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); x.lineCap = 'butt';
+    const bar = (x1, y1, x2, y2, t) => { for (const [c, k, d] of [[ink, t + 0.030, 0.015], [hex, t, 0], ['rgba(255,255,255,0.30)', t * 0.24, 0]]) { const u = [(x2 - x1), (y2 - y1)], z = Math.hypot(...u), e = [u[0] / z * d, u[1] / z * d], o = k === t * 0.24 ? [-u[1] / z * t * 0.24, -Math.abs(u[0]) / z * t * 0.24] : [0, 0]; x.strokeStyle = c; x.lineWidth = k; x.beginPath(); x.moveTo(x1 - e[0] + o[0], y1 - e[1] + o[1]); x.lineTo(x2 + e[0] + o[0], y2 + e[1] + o[1]); x.stroke(); } };
+    for (let i = 0; i <= n; i++) { const p = -l / 2 + 0.01 + i * gap; bar(p, -w, p, w, 0.058); } for (const s of [-1, 1]) { bar(-l / 2 - PAST, s * w, l / 2 + PAST, s * w, 0.078); x.fillStyle = ink; for (let i = 0; i <= n; i++) { x.beginPath(); x.arc(-l / 2 + 0.01 + i * gap, s * w, 0.013, 0, 7); x.fill(); } } x.restore(); // and the pegs that hold it together
   }
-
-  // ---- the ladders ---- Each is made lying along z, with its foot at the near end and its middle at 0. It only just goes past the middle
-  // of the squares at its ends, which leaves room there for a counter to stand.
-  const PAST = 0.10, RAIL = 0.234, ON = { snake: 0.210, ladder: 0.112 }; // ON: how high the top of each is
-  const ladder = l => once('l' + l.toFixed(2), () => { const m = Solid.shape(), h = l / 2 + PAST, w = 0.18, n = Math.round((l + 0.04) / 0.36), gap = (l - 0.04) / n; for (const s of [-1, 1]) Solid.rod(m, 24, [s * w, 0.058, h], [s * w, 0.058, -h], 0.052, 12); for (let i = 0; i <= n; i++) Solid.rod(m, 24, [-w, 0.062, (l - 0.04) / 2 - i * gap], [w, 0.062, (l - 0.04) / 2 - i * gap], 0.034, 10); return m; });
+  // Each snake has its own markings, so that you can tell them apart: dark ones on a pale snake, and the other way round.
+  const MARKS = [['#5a1f12', '#1f3d2b', '#8a4a10', '#232a55'], ['#f0dfae', '#f2a93b', '#e9e4da', '#d9853b']];
+  const printed = {}, printOf = layout => { const id = JSON.stringify(layout.map(l => [l.from, l.to, l.bend])); if (printed.id === id) return printed.fn; const made_ = {}; printed.id = id; return printed.fn = style => made_[`${style.snakeboard === 'red'},${style.serpents},${style.ladders}`] ??= picture(layout, id, style.snakeboard === 'red', LOOKS.serpents[style.serpents].hex, LOOKS.ladders[style.ladders].hex); };
+  const picture = (layout, id, red, skin, wood) => ({ key: ['snakes', red, skin, wood, id].join(), w: 2560, h: 2560, box: [-5, size.z - 5, 10, 10], top: -1, draw: x => {
+    x.scale(256, 256); const lines = layout.map(l => R.spine(l)); layout.forEach((l, i) => { if (l.kind === 'ladder') drawLadder(x, lines[i], wood); }); layout.forEach((l, i) => { if (l.kind === 'snake') drawSnake(x, lines[i], skin, MARKS[bright(skin) > 120 ? 0 : 1][i % 4]); });
+    x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; for (let n = 1; n <= 100; n++) {
+      const [a, b] = R.at(n), c = a - 0.5, r = b - 0.5, dark = (r + c) % 2 && !red, words_ = [[String(n), c + 0.065, 9 - r + 0.225, '600 0.205px', 'left'], ...(n === 1 || n === 100 ? [[n === 1 ? 'START' : 'FINISH', c + 0.5, 9 - r + 0.94, '600 0.155px', 'center']] : [])];
+      for (const [t, u, v, font, side_] of words_) { x.font = font + ' Bahnschrift, "Trebuchet MS", sans-serif'; x.textAlign = side_; const mid = [u + (side_ === 'left' ? 0.07 * t.length : 0), 10 - v + 0.07]; if (lines.some(s => R.toSpine(mid, s) < 0.36)) { x.strokeStyle = dark ? 'rgba(244,234,208,0.92)' : 'rgba(34,20,12,0.85)'; x.lineWidth = 0.075; x.strokeText(t, u, v); } x.fillStyle = dark ? DARK : PALE; x.fillText(t, u, v); } // with an edge round it where there's something underneath
+    }
+  } });
 
   // A counter, like a pawn: a round foot, a tapering body and a ball on top.
   const man = () => once('man', () => {
@@ -53,36 +58,26 @@ const SnakesBoard = (() => {
 
   // ---- what's on the board ----
   const pair = n => style => { const m = LOOKS.snakeboard[style.snakeboard]; return { id: m.ids[n], rgb: m.ink?.[n] }; }, lining = style => { const m = LOOKS.snaketray[style.snaketray]; return { id: m.ids[0], rgb: m.ink?.[0] }; }, HERE = { p: [0, 0, 0], q: [0, 0, 0, 1], over: true };
-  const board = () => [{ ...HERE, shape: body(), side: 'snakeframe', seed: 3 }, { ...HERE, shape: trayBody(), side: 'snakeframe', seed: 5 }, { ...HERE, shape: trayField(), of: lining, seed: 4 }, ...[0, 1].flatMap(d => [0, 1, 2].map(lot => ({ ...HERE, shape: squares(d, lot), of: pair(d), seed: d * 5 + lot * 3 + 1, print: numbers })))];
-  // Each snake has its own markings, so that you can tell them apart.
-  const MARKS = [[0.62, 0.50, 0.28], [0.030, 0.026, 0.020], [0.60, 0.30, 0.030], [0.34, 0.040, 0.020], [0.50, 0.50, 0.46], [0.015, 0.060, 0.045], [0.42, 0.20, 0.06], [0.012, 0.030, 0.090]], PALES = { white: 1, ivory: 1, yellow: 1, pine: 1, maple: 1, marble: 1, steel: 1, oak: 1, granite: 1 }; // dark ones on a pale snake, and the other way round
-  const marking = i => style => ({ id: 20, rgb: PALES[style.serpents] ? MARKS[[1, 3, 5, 7][i % 4]] : MARKS[[0, 2, 4, 6][i % 4]] });
-  function pieceFor(x, i) { // everything that's drawn for one of them, and how to find your way along it
-    if (x.kind === 'snake') { const s = snake(R.spine(x)), seed = i % 17 + 1; return { x, at: s.at, length: s.length, parts: [{ ...HERE, shape: s.body, side: 'serpents', under: marking(x.to), seed }, { ...HERE, shape: s.face, ink: [0.008, 0.008, 0.008], back: [0.50, 0.012, 0.020], seed }] }; }
-    const a = square(x.from), b = square(x.to), l = Math.hypot(b[0] - a[0], b[1] - a[1]), turn = Math.atan2(a[0] - b[0], a[1] - b[1]), mid = [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2];
-    return { x, length: l, at: s => [a[0] + (b[0] - a[0]) * s / l, a[1] + (b[1] - a[1]) * s / l], parts: [{ p: mid, q: Q.axis(0, 1, 0, turn), over: true, shape: ladder(l), side: 'ladders', seed: i % 17 + 1 }] };
-  }
+  // `high` is how far up it still is when it's being put down on the table, from 1 to 0.
+  const board = (layout = [], high = 0) => { const here = { ...HERE, p: [0, high * 6, high * -3] }, print = printOf(layout); return [{ ...here, shape: body(), side: 'snakeframe', seed: 3 }, ...[0, 1].flatMap(d => [0, 1, 2].map(lot => ({ ...here, shape: squares(d, lot), of: pair(d), seed: d * 5 + lot * 3 + 1, print }))), { ...HERE, shape: trayBody(), side: 'snakeframe', seed: 5 }, { ...HERE, shape: trayField(), of: lining, seed: 4 }]; };
+  const pieceFor = x => { const { L, at } = along(R.spine(x)); return { x, length: L, at: s => place(at(s)) }; }; // how to find your way along one of them
   const counterAt = (p, key, seed, big = 1) => ({ p: [...p], q: Q.axis(0, 1, 0, seed), shape: man(), of: () => LOOKS.serpents[key], seed: seed % 17 + 1, size: big, foot: MAN.r * big, glow: 0 });
 
-  // Where counters stand in a square: clear of any snake or ladder that's in the way, and of each other. In a crowded square there
-  // may not be room for everyone on the board itself, and then somebody stands on top of the snake or the ladder, never inside it.
-  const lying = layout => layout.map(x => { const s = R.spine(x), a = s[0], b = s.at(-1), l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return { top: ON[x.kind], gap: x.kind === 'snake' ? p => R.toSpine(p, s) - R.WIDE.snake : p => { const dx = p[0] - (a[0] + b[0]) / 2, dy = p[1] - (a[1] + b[1]) / 2; return Math.hypot(Math.max(0, Math.abs(dx * u[0] + dy * u[1]) - l / 2 - PAST), Math.max(0, Math.abs(dx * u[1] - dy * u[0]) - RAIL)); } }; });
-  const topAt = (layout, r) => { const lines = lying(layout); return ([x, z]) => Math.max(0, ...lines.filter(l => l.gap([x + 5, size.z + 5 - z]) < r + 0.004).map(l => l.top)); }; // how high a counter has to be there, on its way past
-  function standing(layout, r) {
-    const lines = lying(layout), known = {};
-    return n => known[n] ??= (() => {
-      const mid = R.at(n), spots = [], STEP = 0.04; for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) { const p = [mid[0] + i * STEP, mid[1] + j * STEP], under = lines.filter(l => l.gap(p) < r + 0.004); spots.push({ p, y: Math.max(0, ...under.map(l => l.top)), out: Math.max(0, Math.abs(i * STEP) + r - 0.5) + Math.max(0, Math.abs(j * STEP) + r - 0.5), off: Math.hypot(i, j) * STEP }); }
-      const got = []; while (got.length < 6) { let best = null, most = -99; for (const s of spots) { const near = Math.min(0.02, ...got.map(o => Math.hypot(o.p[0] - s.p[0], o.p[1] - s.p[1]) - r * 2)), v = near * 40 - (s.y ? 0.8 : 0) - s.out * 1.5 - s.off * (got.length ? 0.05 : 0.5); if (v > most) { most = v; best = s; } } got.push(best); }
-      return got.map(({ p, y }) => { const [x, z] = place(p); return [x, y, z]; });
+  // Where counters stand in a square: in the middle, and then wherever there's most room next to the others.
+  function standing(r) {
+    const known = {}; return n => known[n] ??= (() => {
+      const mid = R.at(n), spots = [], STEP = 0.04; for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) spots.push({ p: [mid[0] + i * STEP, mid[1] + j * STEP], out: Math.max(0, Math.abs(i * STEP) + r - 0.5) + Math.max(0, Math.abs(j * STEP) + r - 0.5), off: Math.hypot(i, j) * STEP });
+      const got = []; while (got.length < 6) { let best = null, most = -99; for (const s of spots) { const near = Math.min(0.02, ...got.map(o => Math.hypot(o.p[0] - s.p[0], o.p[1] - s.p[1]) - r * 2)), v = near * 40 - s.out * 1.5 - s.off * (got.length ? 0.05 : 0.5); if (v > most) { most = v; best = s; } } got.push(best); }
+      return got.map(({ p }) => { const [x, z] = place(p); return [x, 0, z]; });
     })();
   }
 
   // ---- pictures ----
-  const SHOW = [{ kind: 'snake', from: 47, to: 13, bend: 0.30, start: 0.2 }, { kind: 'ladder', from: 8, to: 33 }, { kind: 'snake', from: 38, to: 4, bend: -0.28, start: 0 }, { kind: 'ladder', from: 15, to: 45 }, { kind: 'snake', from: 62, to: 21, bend: 0.26, start: 0.3 }, { kind: 'ladder', from: 50, to: 70 }, { kind: 'snake', from: 97, to: 56, bend: 0.3, start: 0 }, { kind: 'ladder', from: 64, to: 84 }]; let shown = null;
-  const turnUp = (v, spin) => Q.mul(Q.axis(0, 1, 0, spin), CUBE_TURNS.find(q => Q.rot(q, FACE[v])[1] > 0.9)), scene = () => [...board(), ...(shown ??= SHOW.map(pieceFor)).flatMap(x => x.parts)], on = (n, dx, dz) => { const [x, z] = square(n); return [x + dx, 0, z + dz]; };
+  const SHOW = [{ kind: 'snake', from: 47, to: 13, bend: 0.30, start: 0.2 }, { kind: 'ladder', from: 8, to: 33 }, { kind: 'snake', from: 38, to: 4, bend: -0.28, start: 0 }, { kind: 'ladder', from: 15, to: 45 }, { kind: 'snake', from: 62, to: 21, bend: 0.26, start: 0.3 }, { kind: 'ladder', from: 50, to: 70 }, { kind: 'snake', from: 97, to: 56, bend: 0.3, start: 0 }, { kind: 'ladder', from: 64, to: 84 }];
+  const turnUp = (v, spin) => Q.mul(Q.axis(0, 1, 0, spin), CUBE_TURNS.find(q => Q.rot(q, FACE[v])[1] > 0.9)), scene = () => board(SHOW), on = (n, dx, dz) => { const [x, z] = square(n); return [x + dx, 0, z + dz]; };
   const sample = () => ({ list: [...scene(), counterAt(on(17, -0.1, 0.1), 'red', 3, 1), counterAt(on(26, 0.2, 0.1), 'blue', 5, 1)], eye: [-3.4, 4.6, 8.6], at: [-2.65, 0, 3.05], fov: 0.46 });
   const front = () => ({ list: [...scene(), counterAt(on(17, -0.12, 0.14), 'red', 3), counterAt(on(25, 0.22, 0.1), 'blue', 5), counterAt(on(31, -0.1, 0.2), 'yellow', 9)], eye: [-1.9, 5.3, 8.6], at: [-1.35, 0.0, 2.1], fov: 0.60, dice: [{ p: [on(10, -0.6, 0.0)[0], DIE / 2, on(10, 0, -0.05)[2]], q: turnUp(5, 0.5), size: DIE, tints: ['#f1e8d2', '#17171b', 0.12] }] });
   const corners = () => [[-size.hx, 0.4, size.z - size.hz], [size.hx, 0.4, size.z - size.hz], [-6.95, TABLE_Y, size.z + 4.9], [tray.x + tray.hx, TABLE_Y, tray.z + tray.hz], [-size.hx, TABLE_Y, size.z + size.hz + 0.12]];
 
-  return { size, tray, pitch: [1.08, 0.72], corners, sample, front, board, pieceFor, counterAt, standing, topAt, square, waiting, turnUp, DIE, MAN, inner: { hx: tray.hx - WALL, hz: tray.hz - WALL, floor: TABLE_Y + 0.05 }, under: (x, z) => { const c = Math.floor(x + 5), r = Math.floor(size.z + 5 - z); return c < 0 || r < 0 || c > 9 || r > 9 ? -1 : R.numberAt(c, r); } };
+  return { size, tray, pitch: [1.08, 0.72], corners, sample, front, board, pieceFor, counterAt, standing, square, waiting, turnUp, DIE, MAN, inner: { hx: tray.hx - WALL, hz: tray.hz - WALL, floor: TABLE_Y + 0.05 }, under: (x, z) => { const c = Math.floor(x + 5), r = Math.floor(size.z + 5 - z); return c < 0 || r < 0 || c > 9 || r > 9 ? -1 : R.numberAt(c, r); } };
 })();

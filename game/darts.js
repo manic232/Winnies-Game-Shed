@@ -32,27 +32,30 @@ const Darts = app => {
     const c = document.createElement('canvas'), y = c.getContext('2d'); c.width = c.height = 256; const d = y.createImageData(256, 256); let s = 5;
     for (let i = 0; i < 65536; i++) { s = s * 48271 % 2147483647; const v = s / 2147483647; d.data[i * 4 + 3] = v > 0.80 ? 190 : v > 0.55 ? 70 : 18; } y.putImageData(d, 0, 0); return x.createPattern(c, 'repeat');
   }
-  const long = d => lengths[d] ??= (() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); return p.getTotalLength(); })();
+  const lines = {}, long = d => lengths[d] ??= (() => { const p = lines[d] = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); return p.getTotalLength(); })();
   // Writes something in capitals or numbers, with its middle at `px`. `h` is how tall, `seed` how crooked, and `k` how much of it's been written so far.
+  // Between one stroke and the next the chalk's lifted off the slate, and that counts as a HOP. `tip` is where the chalk is, for whatever's part of the way through being written: [across, down, how far off the slate].
+  const HOP = 34; let tip = null;
   function chalk(text, px, py, h, { seed = '', k = 1, most = 1e4, thick = 7.5 } = {}) {
     text = String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); const r = Hand.wobble(seed + ':' + text), parts = [...text].map(ch => Hand.can(ch) ? { d: Hand.strokes(ch), w: 62 } : ch === ' ' ? { d: [], w: 34 } : { ch, w: 52 }), wide = parts.reduce((a, p) => a + p.w, 0) - 4, z = Math.min(h / 100, most / wide);
-    x.save(); x.translate(px - wide * z / 2, py + (h - 100 * z) / 2); x.rotate(r() * 0.016); x.scale(z, z); x.strokeStyle = x.fillStyle = WHITE(0.92); x.lineCap = x.lineJoin = 'round'; let to = parts.flatMap(p => p.d || []).reduce((a, d) => a + long(d), 0) * k, at = 0;
+    x.save(); x.translate(px - wide * z / 2, py + (h - 100 * z) / 2); x.rotate(r() * 0.016); x.scale(z, z); x.strokeStyle = x.fillStyle = WHITE(0.92); x.lineCap = x.lineJoin = 'round'; const all = parts.flatMap(p => p.d || []); let to = k >= 1 ? 1e9 : (all.reduce((a, d) => a + long(d), 0) + HOP * (all.length - 1)) * k, at = 0, was = null; const place = (d, l) => { const q = lines[d].getPointAtLength(l), m = x.getTransform(); return [m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f]; };
     for (const p of parts) {
       x.save(); x.translate(at + r() * 2, r() * 4); x.rotate(r() * 0.05); x.lineWidth = thick / Math.max(0.35, z) * (1 + r() * 0.06); if (p.ch && k >= 1) { x.font = '600 84px "Segoe Print", "Comic Sans MS", cursive'; x.fillText(p.ch, 0, 88); }
-      for (const d of p.d || []) { if (to <= 0) break; const l = long(d); x.setLineDash(to >= l ? [] : [to, 1000]); x.stroke(new Path2D(d)); to -= l; } x.restore(); at += p.w;
+      for (const d of p.d || []) { if (to <= 0) break; const l = long(d); if (was && k < 1) { if (to < HOP) { const a = place(d, 0), e = smooth(to / HOP); tip = [was[0] + (a[0] - was[0]) * e, was[1] + (a[1] - was[1]) * e, Math.sin(e * Math.PI) * 0.05]; to = 0; break; } to -= HOP; } x.setLineDash(to >= l ? [] : [to, 1000]); x.stroke(new Path2D(d)); if (k < 1) { tip = [...place(d, Math.min(l, to)), 0]; was = tip; } to -= l; } x.restore(); at += p.w;
     }
     x.restore();
   }
-  function stroke(a, b, seed, thick = 6, faint = 0.85) { const r = Hand.wobble(seed); x.strokeStyle = WHITE(faint); x.lineWidth = thick; x.lineCap = 'round'; x.setLineDash([]); x.beginPath(); x.moveTo(a[0] + r() * 3, a[1] + r() * 2); x.quadraticCurveTo((a[0] + b[0]) / 2 + r() * 5, (a[1] + b[1]) / 2 + r() * 4, b[0] + r() * 3, b[1] + r() * 2); x.stroke(); }
+  function stroke(a, b, seed, thick = 6, faint = 0.85, k = 1) { const r = Hand.wobble(seed); x.strokeStyle = WHITE(faint); x.lineWidth = thick; x.lineCap = 'round'; x.setLineDash([]); x.beginPath(); const p = [a[0] + r() * 3, a[1] + r() * 2], m = [(a[0] + b[0]) / 2 + r() * 5, (a[1] + b[1]) / 2 + r() * 4], q = [b[0] + r() * 3, b[1] + r() * 2], part = (u, v) => [0, 1].map(i => u[i] + (v[i] - u[i]) * k); x.moveTo(...p); if (k < 1) { const c = part(p, m), e = part(c, part(m, q)); x.quadraticCurveTo(...c, ...e); tip = [...e, 0]; } else x.quadraticCurveTo(...m, ...q); x.stroke(); }
   function drawSlate() {
+    tip = null;
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, CW, CH);
     if (g) {
       const n = g.ids.length, w = CW / n, seed = g.sheet, top = g.legs > 1 ? 166 : 124, pitch = 66, fits = Math.floor((948 - top) / pitch);
       g.ids.forEach((id, t) => {
         const mid = (t + 0.5) * w, now = !over && t === g.turn; chalk(player(id).name, mid, 34, 54, { seed: seed + 'n' + t, most: w - 44, thick: 6.5 }); stroke([mid - w / 2 + 26, 106], [mid + w / 2 - 26, 106], seed + 'u' + t, now ? 8 : 4); if (now) stroke([mid - w / 2 + 34, 117], [mid + w / 2 - 30, 116], seed + 'v' + t, 5); // two lines under whoever's turn it is
         if (g.legs > 1) for (let i = 0; i < g.won[t]; i++) { const a = mid + (i - (g.won[t] - 1) / 2) * 20; stroke([a + 3, 128], [a - 3, 160], seed + 'w' + t + i); }
-        if (t) stroke([t * w, 30], [t * w, 940], seed + 'l' + t, 4, 0.45); const k = writing?.t === t ? writing.k : 1, all = [g.from, ...g.rows[t]], skip = Math.max(0, all.length - fits);
-        all.slice(skip).forEach((v, i) => { const back = all.length - skip - 1 - i, y = top + i * pitch + 8; if (!back && k <= 0) return; chalk(v, mid, y, 48, { seed: seed + 'r' + t + (i + skip), k: back ? 1 : k, most: w - 36 }); if (back > 1 || back && k > 0) stroke([mid - 46, y + 33], [mid + 46, y + 17], seed + 'x' + t + (i + skip), 5); }); // the old ones are crossed out
+        if (t) stroke([t * w, 30], [t * w, 940], seed + 'l' + t, 4, 0.45); const now_ = writing?.t === t ? writing.k : 1, k = Math.max(0, Math.min(1, (now_ - 0.26) / 0.74)), cross = Math.min(1, now_ / 0.16), all = [g.from, ...g.rows[t]], skip = Math.max(0, all.length - fits);
+        all.slice(skip).forEach((v, i) => { const back = all.length - skip - 1 - i, y = top + i * pitch + 8; if (!back && k <= 0) return; chalk(v, mid, y, 48, { seed: seed + 'r' + t + (i + skip), k: back ? 1 : k, most: w - 36 }); if (back > 1 || back && now_ > 0) stroke([mid - 46, y + 33], [mid + 46, y + 17], seed + 'x' + t + (i + skip), 5, 0.85, back > 1 ? 1 : cross); }); // the old ones are crossed out, and the last of them just before the new one's written
       });
       stroke([24, 962], [CW - 24, 960], seed + 'b', 4, 0.6); for (let i = 0; i < 3; i++) { const d = g.darts[i], mid = (i + 0.5) * CW / 3; if (d) chalk(R.short(d), mid, 994, 66, { seed: seed + 'd' + g.turn + g.thrown[g.turn] + i, most: 200 }); else stroke([mid - 18, 1030], [mid + 18, 1029], seed + 'e' + i, 4, 0.35); }
     }
@@ -63,7 +66,17 @@ const Darts = app => {
   const LEFT = Furnishings.left.darts.map((p, i) => ({ p: [...p, FACE], u: Furnishings.left.tilt[i], roll: i, colour: PIECES.red.hex })); // what somebody left in the board, until there's a game
   const stuck = () => !g ? LEFT.map(d => ({ ...d })) : g.darts.filter(d => !d.fell).map(d => ({ p: d.p, u: d.u, roll: d.roll, colour: colour(g.turn) })), tilted = () => unit([(Math.random() - 0.5) * 0.36, 0.05 + Math.random() * 0.22, 0.9]);
   let flying = []; // ones being thrown or taken out, with any that are still in the board
-  function show_() { const all = flying.length ? [...flying] : stuck(); if (quiver && all[quiver.i]) all[quiver.i] = { ...all[quiver.i], u: quiver.u }; if (hand) all.push(hand); Closeup.show({ darts: all, chalk: slate }); }
+  // The stick of chalk: it comes up from below, crosses out the last score, writes the new one and goes away again. `spot` is a place on the slate, like `tip`.
+  let stick = null; const onSlate = ([a, b, off]) => [S.x + (a / CW - 0.5) * 2 * S.hx, (0.5 - b / CH) * 2 * S.hy, S.z + 0.004 + off], AWAY = p => [p[0] + 0.55, p[1] - 1.5, p[2] + 1.1], HOLD = unit([0.42, -0.62, 0.62]);
+  async function write(here, t) {
+    const seen = !calm.matches; writing = { t, k: 1e-4 }; drawSlate(); let at = tip ? onSlate(tip) : [S.x, 0, S.z], tick = 0; const from = AWAY(at), way = k => { const e = smooth(k); return from.map((v, i) => v + (at[i] - v) * e + (i === 2 ? Math.sin(e * Math.PI) * 0.12 : 0)); };
+    if (seen) { stick = { p: from, u: HOLD }; await Table3D.animate(330, k => { if (here !== run) return; stick = { p: way(k), u: HOLD }; show_(); }); if (here !== run) return; }
+    await Table3D.animate(seen ? 1150 : 60, k => {
+      if (here !== run) return; writing.k = Math.max(1e-4, k); drawSlate(); const to = tip && onSlate(tip); if (to && seen) { const slow = k > 0.16 && k < 0.30 ? 0.35 : 1; at = at.map((v, i) => v + (to[i] - v) * slow); if (slow < 1) at[2] = S.z + 0.05; stick = { p: at, u: HOLD }; } if (tip && !tip[2] && k * 9 > tick) { tick++; Sound.chalk(0.6); } show_();
+    }); if (here !== run) return; writing = null; if (!seen) return;
+    const end = [...at], to = AWAY(end); Table3D.animate(360, k => { if (here !== run) return; const e = k * k; stick = k < 1 ? { p: end.map((v, i) => v + (to[i] - v) * e), u: HOLD } : null; show_(); });
+  }
+  function show_() { const all = flying.length ? [...flying] : stuck(); if (quiver && all[quiver.i]) all[quiver.i] = { ...all[quiver.i], u: quiver.u }; if (hand) all.push(hand); Closeup.show({ darts: all, chalk: slate, stick }); }
   async function pull(here) { // takes them all out
     const out = stuck(), A = out.map(d => d.p); flying = out; if (!out.length) return; Sound.swish(0);
     await Table3D.animate(calm.matches ? 60 : 440, k => { if (here !== run) return; out.forEach((d, i) => { const e = smooth(Math.max(0, Math.min(1, k * 1.5 - i * 0.25))); d.p = [A[i][0] + e * 0.5, A[i][1] - e * e * 2.1, A[i][2] + e * 2.4]; }); show_(); });
@@ -129,7 +142,7 @@ const Darts = app => {
   // After the last dart of a turn: the score's chalked up, the darts come out, and it's somebody else's go.
   async function endTurn(fresh) {
     const here = run, t = g.turn, done = g.done, pause = async ms => { await wait(ms); while (here === run && active && (document.querySelector('dialog[open]') || Shed.moving)) await wait(70); return here === run && active; }; busy = true; writing = { t, k: 0 }; if (!await pause(fresh ? 520 : 200)) return;
-    let tick = 0; await Table3D.animate(calm.matches ? 60 : 520, k => { if (here !== run) return; writing.k = k; if (k * 7 > tick) { tick++; Sound.chalk(0.7); } drawSlate(); show_(); }); if (here !== run) return; writing = null; refresh(); if (done === 'game') return finish();
+    await write(here, t); if (here !== run) return; refresh(); if (done === 'game') return finish();
     if (!await pause(done === 'leg' ? 1900 : isCpu(t) ? 1000 : 700)) return; await pull(here); if (here !== run) return; flying = [];
     if (done === 'leg') { g.first = (g.first + 1) % g.ids.length; newLeg(); } else { g.turn = (t + 1) % g.ids.length; g.darts = []; g.done = ''; begin(); } save(); said = ''; busy = false; refresh(); idle(); computerTurn();
   }
@@ -182,12 +195,12 @@ const Darts = app => {
   const FROM = [501, 301], LEGS = [1, 2, 3], from = () => FROM.includes(set.dartFrom) ? set.dartFrom : 501, legs = () => LEGS.includes(set.dartLegs) ? set.dartLegs : 1;
   async function start(ids) {
     if (Online.far(ids) && !await Online.agree('darts', ids)) return; 
-    const here = ++run; ids = [...ids].slice(0, 4); busy = true; hand = writing = quiver = null; said = ''; if ((g ? g.darts : LEFT).length) { await pull(here); if (here !== run) return; flying = []; } const none = () => ids.map(() => 0); over = false;
+    const here = ++run; ids = [...ids].slice(0, 4); busy = true; stick = hand = writing = quiver = null; said = ''; if ((g ? g.darts : LEFT).length) { await pull(here); if (here !== run) return; flying = []; } const none = () => ids.map(() => 0); over = false;
     g = data.current = { ids, from: from(), into: !!set.dartIn, out: set.dartOut !== false, legs: legs(), won: none(), first: 0, turn: 0, thrown: none(), points: none(), high: none(), close: none(), sheet: 1 + Math.floor(Math.random() * 1e6) }; Online.begun('darts', g, { from: v => FROM.includes(v), into: v => typeof v === 'boolean', out: v => typeof v === 'boolean', legs: v => LEGS.includes(v) }); newLeg(); data.lineup = [...ids]; save(); busy = false; refresh(); app.layout();
     const cpu = ids.find(id => levelOf(player(id))); if (cpu && cpu !== ids[0] && !g.net) R.ponder(170, 3, 170, true, g.out, R.SPREAD[levelOf(player(cpu))]); computerTurn(); // it takes them a moment to work out what they like to aim at, so they can make a start
   }
-  function show() { active = true; run++; busy = false; hold = hand = quiver = writing = null; flying = []; said = ''; if (g?.done && !over) { busy = true; writing = { t: g.turn, k: 0 }; } refresh(); if (busy) endTurn(); else computerTurn(); }
-  function hide() { active = false; run++; busy = false; hold = hand = quiver = writing = null; flying = []; oche.hidden = true; drawSlate(); }
+  function show() { active = true; run++; busy = false; stick = hold = hand = quiver = writing = null; flying = []; said = ''; if (g?.done && !over) { busy = true; writing = { t: g.turn, k: 0 }; } refresh(); if (busy) endTurn(); else computerTurn(); }
+  function hide() { active = false; run++; busy = false; stick = hold = hand = quiver = writing = null; flying = []; oche.hidden = true; drawSlate(); }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
     const { [id]: gone, ...rest } = set.dartFlights; set.dartFlights = rest; delete data.arms[id]; if (!kept) data.games = data.games.filter(y => !y.ids.includes(id)); data.lineup = data.lineup.filter(y => y !== id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else drawSlate(); }
   }

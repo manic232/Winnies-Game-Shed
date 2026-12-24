@@ -151,11 +151,19 @@ const Pinups = (() => {
   // Finds a place for as many of them as there's room for. `zones` are the bare parts of the walls, `avoid`
   // is what's in the way there, both as { side, l, t, r, b } (and how many a zone may have, if that matters), and `metre` is how long one is. side is 1 for the wall with the window in it.
   const start = 1 + Math.floor(any(0, 1e6));
-  function hang(zones, avoid, metre, place) { // place: where the calendar goes
+  const NUDGES = Array.from({ length: 441 }, (_, i) => [(i % 21 - 10) / 20, (Math.floor(i / 21) - 10) / 20]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b)); // nowhere first, and then further and further from it
+  let tried = 0; // how big the room was the last time we looked for places
+  function hang(zones, avoid, metre, place, more) { // place: where the calendar goes; more: whether any that there wasn't room for before can go up now
     seed = start; for (let i = 0; i < 9; i++) rand(); const taken = [...avoid], out = [];
     { const k = Math.min(1, (place.r - place.l) / (CAL.w * metre), (place.b - place.t) / (CAL.h * metre)), hw = CAL.w * metre * k / 2, hh = CAL.h * metre * k / 2, x = (place.l + place.r) / 2, y = place.t + hh; if (k > 0.45) { taken.push({ side: place.side, l: x - hw, r: x + hw, t: y - hh, b: y + hh }); out.push({ side: place.side, x, y, hw: hw * TW / (TW - 2 * EDGE), hh: hh * TH / (TH - 2 * EDGE), c: 1, s: 0, tile: CAL.tile }); } }
-    const fits = (list, w, h, gap, tries) => { for (let i = 0; i < tries; i++) { const z = pick(list), a = z.r - z.l - 2 * w, b = z.b - z.t - 2 * h; if (z.most === 0) { rand(); rand(); continue; } const u = rand(), v = rand(); if (a < 0 || b < 0) continue; const x = z.l + w + a * u, y = z.t + h + b * v; if (taken.every(o => o.side !== z.side || x + w + gap < o.l || x - w - gap > o.r || y + h + gap < o.t || y - h - gap > o.b)) { taken.push({ side: z.side, l: x - w, r: x + w, t: y - h, b: y + h }); if (z.most) z.most--; return { side: z.side, x, y }; } } };
-    for (const p of up) { const hw = p.w * metre / 2, hh = p.h * metre / 2, s = Math.abs(Math.sin(p.tilt)), at = fits(zones, hw + hh * s, hh + hw * s, 0.045 * metre, 60); if (at) out.push({ ...at, hw: hw * TW / (TW - 2 * EDGE), hh: hh * TH / (TH - 2 * EDGE), c: Math.cos(p.tilt), s: Math.sin(p.tilt), tile: p.tile }); }
+    // Each is given its place once, as [which part of the wall, how far across it, how far down it], and never hangs anywhere else while the shed's open. When the window's another shape and something's in the way, it's as near to there as it can be.
+    const clear = (z, x, y, w, h, gap) => taken.every(o => o.side !== z.side || x + w + gap < o.l || x - w - gap > o.r || y + h + gap < o.t || y - h - gap > o.b);
+    const at = (z, u, v, w, h, gap) => { const a = z.r - z.l - 2 * w, b = z.b - z.t - 2 * h, x = z.l + w + a * u, y = z.t + h + b * v; if (a < 0 || b < 0 || !clear(z, x, y, w, h, gap)) return; taken.push({ side: z.side, l: x - w, r: x + w, t: y - h, b: y + h }); if (z.most) z.most--; return { side: z.side, x, y }; };
+    const put = (p, spot, gap) => { const hw = p.w * metre / 2, hh = p.h * metre / 2, s = Math.abs(Math.sin(p.tilt)), found = at(zones[spot[0]], spot[1], spot[2], hw + hh * s, hh + hw * s, gap * metre); if (found) out.push({ ...found, hw: hw * TW / (TW - 2 * EDGE), hh: hh * TH / (TH - 2 * EDGE), c: Math.cos(p.tilt), s: Math.sin(p.tilt), tile: p.tile }); return found; };
+    for (const p of up) if (p.place) NUDGES.some(([a, b]) => { const [n, u, v] = p.place, x = u + a, y = v + b; return x >= 0 && x <= 1 && y >= 0 && y <= 1 && put(p, [n, x, y], 0); });
+    if (metre > tried * 1.02 && (more || !tried)) {
+      tried = metre; for (const p of up) for (let i = 0; i < 60 && !p.place && out.length < MOST; i++) { const spot = [Math.floor(rand(0, zones.length)), rand(), rand()]; if (zones[spot[0]].most !== 0 && put(p, spot, 0.045)) p.place = spot; }
+    }
     return out.slice(0, MOST);
   }
   const MOST = 10;

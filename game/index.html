@@ -26,7 +26,7 @@
 
 <header id="bar">
   <h1 id="gameTitle">Five Dice</h1>
-  <button type="button" id="openHome">Leave table</button>
+  <button type="button" id="openHome">Leave <span class="spotName">table</span></button>
   <button type="button" id="pause" title="Pause (P)">Pause</button>
   <button type="button" id="changeView" title="Changes how high up you’re looking from">Lower view</button>
   <button type="button" id="changeZoom" title="Shows more of the table, or less">Zoom out</button>
@@ -78,6 +78,7 @@
   <button type="button" class="place" id="playDarts" aria-label="The dartboard"></button>
   <button type="button" class="place" id="playPack" aria-label="A pack of cards"></button>
   <button type="button" class="place" id="playPad" aria-label="Paper and a pencil"></button>
+  <button type="button" class="place" id="playHanoi" aria-label="Three wooden posts and a stack of discs"></button>
   <button type="button" class="place" id="playKlondike" aria-label="The card table"></button>
   <button type="button" class="place" id="playOut" tabindex="-1" aria-hidden="true"></button>
   <canvas id="close" aria-hidden="true" hidden></canvas>
@@ -220,7 +221,7 @@
   <h2 id="pauseTitle">Paused</h2>
   <p>Everything is just as you left it.</p>
   <footer>
-    <button type="button" class="plain" id="pauseShed">Leave table</button>
+    <button type="button" class="plain" id="pauseShed">Leave <span class="spotName">table</span></button>
     <button type="button" class="main" id="resume" autofocus>Carry on</button>
   </footer>
 </dialog>
@@ -229,9 +230,9 @@
   <canvas id="aboutDice" width="1016" height="380" aria-hidden="true"></canvas>
   <h2 id="aboutTitle">Winnie’s Game Shed</h2>
   <p class="note" data-version></p>
-  <p class="lead">This game shed is 100% AI-generated, directed by Michael Winn.</p>
+  <p class="lead">This game shed is 100% AI-generated, directed and fully tested by Michael Winn.</p>
   <p>All of the code, graphics and built-in sounds were made by Claude, an AI by Anthropic. Michael came up with the ideas, decided how it should look and play, and tested it.</p>
-  <p>AI isn’t for everyone, so it’s only fair to be open about how this was made.</p>
+  <p>AI isn’t for everyone, so I want to be open and honest about how it was created.</p>
   <footer><button type="button" class="main" data-close>Done</button></footer>
 </dialog>
 
@@ -239,9 +240,9 @@
   <h2 id="overTitle"></h2>
   <p class="note" id="overNote"></p>
   <ol id="overList"></ol>
-  <p class="looks"><button type="button" class="plain" data-close>Look at the table</button> <button type="button" class="plain" id="overScores">All results</button></p>
+  <p class="looks"><button type="button" class="plain" data-close>Look at the <span class="spotName">table</span></button> <button type="button" class="plain" id="overScores">All results</button></p>
   <footer>
-    <button type="button" class="plain" data-go="shed">Leave table</button>
+    <button type="button" class="plain" data-go="shed">Leave <span class="spotName">table</span></button>
     <button type="button" class="plain" data-go="players">New game</button>
     <button type="button" class="main" id="overAgain">Play again</button>
   </footer>
@@ -309,6 +310,7 @@
 <script src="letters-page.js"></script>
 <script src="darts-page.js"></script>
 <script src="klondike-page.js"></script>
+<script src="hanoi-page.js"></script>
 
 <script src="rules.js"></script>
 <script src="thinking.js"></script>
@@ -327,6 +329,7 @@
 <script src="letters-rules.js"></script>
 <script src="darts-rules.js"></script>
 <script src="klondike-rules.js"></script>
+<script src="hanoi-rules.js"></script>
 <script src="chessmen.js"></script>
 <script src="looks.js"></script>
 <script src="daylight.js"></script>
@@ -344,6 +347,7 @@
 <script src="seaboard.js"></script>
 <script src="mahjongset.js"></script>
 <script src="lettersboard.js"></script>
+<script src="hanoiset.js"></script>
 <script src="cards.js"></script>
 <script src="bits.js"></script>
 <script src="boxwear.js"></script>
@@ -379,6 +383,7 @@
 <script src="letters.js"></script>
 <script src="darts.js"></script>
 <script src="klondike.js"></script>
+<script src="hanoi.js"></script>
 <script src="rulepics.js"></script>
 <script src="online.js"></script>
 <script src="main.js"></script>

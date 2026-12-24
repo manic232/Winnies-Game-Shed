@@ -909,16 +909,16 @@ void main() {}`;
     return t;
   }
 
-  // ---- the mug and the Newton's cradle ---- They're on the shed's table whatever's being played, in the far corners, where they're never in the way. furnishings.js says where.
+  // ---- the mug and the Newton's cradle ---- They're on the shed's table whatever's being played, near the far corners, where they're never in the way. furnishings.js says where.
   const spot = ([x, z, turn]) => modelOf({ p: [x * CARDTABLE.K, TABLE_Y, z * CARDTABLE.K + CARDTABLE.z], q: Q.axis(0, 1, 0, turn) });
   const makeToys = () => { const made = s => mesh(s.v, 9, s.idx); return { frame: made(Props.cradleFrame()), ball: made(Props.cradleBall()) }; };
   let lean = [0, 0, 0, 0, 0]; // how far round each of the five balls is, from the left: to the right is positive. cradle.js works out how they move
-  const stood = cards => spot(Furnishings.left[cards ? 'cradleToo' : 'cradle']), hung = (at, i, a) => { const { ball, pivot, size: k } = Props.CRADLE; return mul(at, modelOf({ p: [(i - 2) * ball * 2 * k, pivot * k, 0], q: Q.axis(0, 0, 1, a) })); };
+  const stood = () => spot(Furnishings.left.cradle), hung = (at, i, a) => { const { ball, pivot, size: k } = Props.CRADLE; return mul(at, modelOf({ p: [(i - 2) * ball * 2 * k, pivot * k, 0], q: Q.axis(0, 0, 1, a) })); };
   function toyList() { // [mesh, where] for each part. The shed has a mug of its own
-    const at = stood(bare), list = [[toys.frame, at]]; for (let i = 0; i < 5; i++) list.push([toys.ball, hung(at, i, lean[i])]);
+    const at = stood(), list = [[toys.frame, at]]; for (let i = 0; i < 5; i++) list.push([toys.ball, hung(at, i, lean[i])]);
     return list;
   }
-  const ballAt = (i, a, cards) => { const { drop, size: k } = Props.CRADLE, m = hung(stood(cards), i, a), p = [0, -drop * k, 0]; return [0, 1, 2].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]); }; // the middle of a ball, when it's that far round
+  const ballAt = (i, a) => { const { drop, size: k } = Props.CRADLE, m = hung(stood(), i, a), p = [0, -drop * k, 0]; return [0, 1, 2].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]); }; // the middle of a ball, when it's that far round
   function setBalls(a) { lean = Array.from(a); redraw(); }
   function swinging(step) { const job = { ms: Infinity, done() {}, fn() { if (!step()) anims.delete(job); } }; anims.add(job); redraw(); } // goes on for as long as `step` says so
 
@@ -1203,7 +1203,7 @@ void main() {}`;
   }
   // Five sixes in the tray, for the front of the game's box.
   function portrait(c, tints) {
-    sizePicture(c, 720, 560);
+    sizePicture(c, 960, 747);
     const from = [0.5, 5.6, 5.2], vp = mul(perspective(0.66, c.width / c.height, 1, 60), lookAt(from, [0.05, 0.1, -1.85], [0, 1, 0]));
     const at = [[-2.3, -0.9, 0.5], [-0.95, -2.0, -0.35], [0.1, -0.2, 0.2], [1.35, -1.6, 0.75], [2.4, -0.1, -0.5]];
     const set = tints.map((t, i) => ({ p: [at[i][0], 0.5, at[i][1]], tint: tint(...t), glow: 0, q: Q.mul(Q.axis(0, 1, 0, at[i][2]), Q.axis(1, 0, 0, Math.PI)) }));
@@ -1212,7 +1212,7 @@ void main() {}`;
   }
   // A few pieces partway through a game of draughts, for the front of that box.
   function boardPortrait(c) {
-    sizePicture(c, 720, 560);
+    sizePicture(c, 960, 747);
     const from = [0.6, 4.6, 6.1], vp = mul(perspective(0.60, c.width / c.height, 1, 60), lookAt(from, [0.1, 0, 0.0], [0, 1, 0]));
     const set = [[2, 5, 'light'], [4, 5, 'light'], [6, 5, 'light'], [3, 4, 'dark'], [1, 4, 'light'], [5, 4, 'dark'], [2, 3, 'dark'], [6, 3, 'light'], [4, 3, 'dark'], [3, 2, 'dark'], [7, 2, 'dark'], [1, 2, 'dark']]
       .map(([x, z, side], i) => counterAt(x, z, side, i + 1, PIECE.h, Math.sin(i * 5.1) * 0.06, Math.cos(i * 3.7) * 0.06));
@@ -1222,7 +1222,7 @@ void main() {}`;
   }
   // A game of Reversi, with a disc on its way over, for the front of that box.
   function discPortrait(c) {
-    sizePicture(c, 720, 560);
+    sizePicture(c, 960, 747);
     const from = [-0.9, 4.5, 5.9], vp = mul(perspective(0.60, c.width / c.height, 1, 60), lookAt(from, [0.0, 0.1, 0.1], [0, 1, 0]));
     const rows = ['        ', '  o x   ', '  xoxo  ', ' xxxoxo ', '  oxxo  ', ' oooxxx ', '  o x   ', '        '], set = [];
     rows.forEach((row, r) => [...row].forEach((v, i) => { const n = r * 8 + i; if (v !== ' ') set.push(discAt(i, r, v === 'x' ? 1 : -1, n, Math.sin(n * 5.1) * 0.05, Math.cos(n * 3.7) * 0.05)); }));
@@ -1232,7 +1232,7 @@ void main() {}`;
   }
   // A game of chess, close up, for the front of that box.
   function chessPortrait(c) {
-    sizePicture(c, 720, 560);
+    sizePicture(c, 960, 747);
     const from = [1.5, 3.1, 6.0], vp = mul(perspective(0.56, c.width / c.height, 1, 60), lookAt(from, [0.25, 0.42, 0.2], [0, 1, 0]));
     const set = ['r.bq.rk.', 'ppp..ppp', '..n..n..', '..bpp...', '..B.P...', '..NP.N..', 'PPP..PPP', 'R.BQK..R'].flatMap((row, r) => [...row].map((v, i) => v !== '.' && manAt(i, r, v < 'a' ? 'lightmen' : 'darkmen', ' pnbrqk'.indexOf(v.toLowerCase()), Math.sin(r * 41 + i * 5.1) * 0.04, Math.cos(i * 3.7 + r) * 0.04, v.toLowerCase() === 'n' ? (v < 'a' ? -0.9 : 0.7) : v.toLowerCase() === 'b' ? 1.5 : 0)).filter(Boolean));
     staged('chess', set, () => { drawShadows([], []); picture(c, vp, from, look, []); });
@@ -1240,7 +1240,7 @@ void main() {}`;
   }
   // A game of 4 In Line about to be won, for the front of that box.
   function fourPortrait(c) {
-    sizePicture(c, 720, 560);
+    sizePicture(c, 960, 747);
     const from = [3.2, 5.2, 8.6], vp = mul(perspective(0.44, c.width / c.height, 1, 60), lookAt(from, [-0.15, 2.75, 0], [0, 1, 0]));
     const set = ['.212121', '..1221.', '..2112.', '...12..', '...2...'].flatMap((row, r) => [...row].map((v, i) => v !== '.' && chipAt(i, r, v === '1' ? 'ones' : 'twos')).filter(Boolean));
     set.push({ ...chipAt(2, 5, 'ones'), p: [FOUR.x(2), FOUR.top + 0.62, 0] });
@@ -1249,7 +1249,7 @@ void main() {}`;
   }
   // A game of Peg Solitaire with a peg on its way over another, for the front of that box.
   function pegPortrait(c) {
-    sizePicture(c, 720, 560);
+    sizePicture(c, 960, 747);
     const from = [1.9, 4.4, 7.0], vp = mul(perspective(0.60, c.width / c.height, 1, 60), lookAt(from, [0.05, 0.1, 0.55], [0, 1, 0])), had = pegs, plan = Pegboard.plan('classic'), set = pegsAt([...Array(33).keys()].filter(i => ![16, 9, 23, 4, 12, 25, 28, 19].includes(i)));
     const up = pegAt([(plan.holes[28][0] + plan.holes[16][0]) / 2, (plan.holes[28][1] + plan.holes[16][1]) / 2 - 0.05], 7, 0.78); up.q = Q.axis(0.9, 0, 0.3, -0.16); set.push(up, pegAt(plan.holes[23], 23));
     pegs = { name: 'classic', ring: -1, marks: [] }; staged('peg', set, () => { drawShadows([], []); picture(c, vp, from, look, []); }); pegs = had;
@@ -1259,17 +1259,17 @@ void main() {}`;
   const checkersOn = rows => rows.flatMap(([i, n, near]) => Array.from({ length: n }, (_, k) => { const p = GammonBoard.spot(i, k, near), j = Math.sin(i * 7 + k * 3) * 0.02; return { p: [p[0] + j, p[1], p[2] + j * 0.6], q: Q.axis(0, 1, 0, i * 2 + k), side: near ? 'gamfirst' : 'gamsecond', seed: (i * 5 + k * 3) % 17 + 1, over: k > 4 }; }));
   // A game of Backgammon, for the front of that box.
   function gammonPortrait(c, tints) {
-    sizePicture(c, 720, 560); const from = [4.6, 7.4, 10.6], vp = mul(perspective(0.52, c.width / c.height, 1, 60), lookAt(from, [2.15, 0, 1.15], [0, 1, 0])), had = gam, die = (x, z, turn, v) => ({ p: [x, GAMMON.die / 2, z], q: Q.mul(Q.axis(0, 1, 0, turn), CUBE_TURNS.find(q => Q.rot(q, FACE[v])[1] > 0.9)), size: GAMMON.die, tint: tint(...tints), glow: 0 });
+    sizePicture(c, 960, 747); const from = [4.6, 7.4, 10.6], vp = mul(perspective(0.52, c.width / c.height, 1, 60), lookAt(from, [2.15, 0, 1.15], [0, 1, 0])), had = gam, die = (x, z, turn, v) => ({ p: [x, GAMMON.die / 2, z], q: Q.mul(Q.axis(0, 1, 0, turn), CUBE_TURNS.find(q => Q.rot(q, FACE[v])[1] > 0.9)), size: GAMMON.die, tint: tint(...tints), glow: 0 });
     gam = { dice: [die(2.6, 0.75, 0.5, 6), die(3.6, 0.15, -0.35, 5)], lit: [], cube: null }; staged('gammon', checkersOn([[6, 5, true], [8, 3, true], [13, 4, true], [24, 2, true], [18, 1, true], [6, 4, false], [8, 3, false], [13, 5, false], [24, 2, false], [5, 1, false]]), () => { drawShadows(gam.dice, []); picture(c, vp, from, look, gam.dice); }); gam = had; if (viewProj) draw();
   }
   // One of the games in SCENES, for the front of its box.
   function scenePortrait(c, name) {
-    sizePicture(c, 720, 560); const s = SCENES[name].front(), vp = mul(perspective(s.fov, c.width / c.height, 1, 60), lookAt(s.eye, s.at, [0, 1, 0])), had = gam, thrown = (s.dice || []).map(d => ({ ...d, tint: tint(...d.tints), glow: 0 }));
+    sizePicture(c, 960, 747); const s = SCENES[name].front(), vp = mul(perspective(s.fov, c.width / c.height, 1, 60), lookAt(s.eye, s.at, [0, 1, 0])), had = gam, thrown = (s.dice || []).map(d => ({ ...d, tint: tint(...d.tints), glow: 0 }));
     gam = { dice: thrown, lit: [], cube: null }; staged(name, s.list, () => { drawShadows(thrown, []); picture(c, vp, s.eye, look, thrown); }); gam = had; if (viewProj) draw();
   }
   // A game of Dominoes, for the front of that box.
   function dominoPortrait(c) {
-    sizePicture(c, 720, 560);
+    sizePicture(c, 960, 747);
     const from = [0.9, 4.3, 5.4], vp = mul(perspective(0.60, c.width / c.height, 1, 60), lookAt(from, [0.05, 0.0, 0.25], [0, 1, 0])), had = bones, m = (t, arm, f) => ({ t, arm, f });
     const set = [...boneLine([m(27, -1), m(26, 0, true), m(24, 1, true), m(22, 0), m(17, 1, true), m(23, 0), m(13, 1), m(25, 0), m(7, 1), m(15, 0), m(9, 1), m(5, 0)], 0.1, -0.55), ...[[19, -1.15], [11, -0.46], [8, 0.23], [0, 0.92]].map(([t, x]) => boneUp(t, x, 2.15 + x * 0.02, 0.06 + x * 0.02)), boneAt(20, 2.15, 1.75, 0.5, 1), boneAt(3, -2.35, 1.35, 1, -0.45)];
     bones = { ...bones, slots: [] }; staged('dominoes', set, () => { drawShadows([], []); picture(c, vp, from, look, []); }); bones = had;

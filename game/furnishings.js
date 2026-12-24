@@ -11,13 +11,16 @@ const Furnishings = (() => {
     const aim = one([at(20, 0.43), at(20, 0.43), at(20, 0.43), at(19, 0.43), at(18, 0.43), at(16, 0.70), at(20, 0.70), [0, 0]]), darts = []; // three darts thrown at one thing, more or less
     while (darts.length < 3) { const w = any(0.05, 0.34), a = any(0, 6.28), p = [aim[0] + Math.cos(a) * w, aim[1] + Math.sin(a) * w]; if (Math.hypot(...p) < 0.80 && darts.every(d => near(d, p) > 0.10)) darts.push(p); }
     const tilt = darts.map(() => { const v = [any(-0.30, 0.30), any(0.06, 0.26), 0.9], l = Math.hypot(...v); return v.map(k => k / l); });
-    const side = [-0.60, -0.06, 0.48], spot = Math.floor(any(0, 3)), mug = about([0.835, side[spot]], 0.020), box = about([0.835, one(side.filter((_, i) => i !== spot))], 0.016), aside = about([0.875, -0.740], 0.012), third = side.find((_, i) => i !== spot && Math.abs(side[i] - box[1]) > 0.1); // both to the right of the cards, so they're never in the way. `aside` is where the mug goes for every other game, in the far corner, and the Newton's cradle's in the other one. With the cards out it has the place the mug and the box have left
+    // The mug and the Newton's cradle are always at the far end of the table, the cradle near the left corner and the mug near the right one, and they stay there whatever's played. No game reaches that far. Each is [across, towards the player, how far it's turned], and the mug's handle never points at the game.
+    const cradle = [any(-0.81, -0.70), any(-0.745, -0.718), any(-0.20, 0.20)], mug = [any(0.75, 0.87), any(-0.752, -0.715), any(-0.65, 0.90)];
     // A pack of cards leaning against the window, on its sill: where the bottom of its back is, half its size, and which way across, up and out it faces.
-    const lean = any(0.33, 0.39), yaw = any(-0.10, 0.10), c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(lean), b = Math.sin(lean), sill = { at: [one([any(-0.62, -0.36), any(0.36, 0.60)]), -0.464, -0.066], hw: 0.076, hh: 0.106, hd: 0.021, across: [c, 0, -s], up: [-b * s, a, -b * c], out: [a * s, b, a * c] };
+    const lean = any(0.33, 0.39), yaw = any(-0.10, 0.10), c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(lean), b = Math.sin(lean), sill = { at: [one([any(-0.73, -0.67), any(0.58, 0.62)]), -0.464, -0.066], hw: 0.076, hh: 0.106, hd: 0.021, across: [c, 0, -s], up: [-b * s, a, -b * c], out: [a * s, b, a * c] };
     // Places on the table are [across, towards the player], and the last of each three is how far it's turned.
     // Beside it a pad of paper leans there too, in the same way, with a pencil lying in front.
-    const lean2 = any(0.29, 0.33), yaw2 = any(-0.12, 0.12), c2 = Math.cos(yaw2), s2 = Math.sin(yaw2), a2 = Math.cos(lean2), b2 = Math.sin(lean2), pad = { at: [sill.at[0] - Math.sign(sill.at[0]) * any(0.27, 0.32), -0.464, -0.058], hw: 0.104, hh: 0.130, hd: 0.009, across: [c2, 0, -s2], up: [-b2 * s2, a2, -b2 * c2], out: [a2 * s2, b2, a2 * c2], pencil: [any(-0.03, 0.03), any(0.050, 0.075), any(-0.16, 0.16)] };
-    return { sill, pad, darts, tilt, cradle: [...about([-0.800, -0.745], 0.010), any(-0.06, 0.16)], cradleToo: [...about([0.850, third], 0.008), any(1.40, 1.66)], mug: [...mug, one([any(1.1, 1.9), any(-1.9, -1.1)])], aside: [...aside, any(-1.9, -1.1)], pack: [...Cards.stock, 0], box: [...box, any(-0.16, 0.16)], stool: pushed(1), stool2: pushed(-1), bin: [any(0, 1), any(0.03, 0.14), any(0, 6.28), one([-1, 1]) * any(0.95, 1.25), any(0.35, 0.8)], cube: [any(-0.95, -0.82), any(0.32, 0.46), any(0, 1.57)], ledge: -Math.sign(sill.at[0]) * any(0.46, 0.60), heater: [any(-0.04, 0.04), any(-0.10, 0.24), any(0, 1)] };
+    const lean2 = any(0.29, 0.33), yaw2 = any(-0.12, 0.12), c2 = Math.cos(yaw2), s2 = Math.sin(yaw2), a2 = Math.cos(lean2), b2 = Math.sin(lean2), pad = { at: [sill.at[0] - Math.sign(sill.at[0]) * any(0.22, 0.25), -0.464, -0.058], hw: 0.104, hh: 0.130, hd: 0.009, across: [c2, 0, -s2], up: [-b2 * s2, a2, -b2 * c2], out: [a2 * s2, b2, a2 * c2], pencil: [any(-0.03, 0.03), any(0.050, 0.075), any(-0.16, 0.16)] };
+    // And a little puzzle in the middle: three posts on a base, with discs to move between them.
+    const yaw3 = any(-0.10, 0.10), c3 = Math.cos(yaw3), s3 = Math.sin(yaw3), tower = { at: [any(-0.012, 0.012) + (sill.at[0] > 0 ? -0.062 : 0.010), -0.464, any(-0.075, -0.060)], hw: 0.200, hh: 0.0605, hd: 0.069, across: [c3, 0, -s3], up: [0, 1, 0], out: [s3, 0, c3] };
+    return { sill, pad, tower, darts, tilt, cradle, mug, pack: [...Cards.stock, 0], stool: pushed(1), stool2: pushed(-1), bin: [any(0, 1), any(0.03, 0.14), any(0, 6.28), one([-1, 1]) * any(0.95, 1.25), any(0.35, 0.8)], cube: [any(-0.95, -0.82), any(0.32, 0.46), any(0, 1.57)], ledge: -Math.sign(sill.at[0]) * any(0.56, 0.60), heater: [any(-0.04, 0.04), any(-0.10, 0.24), any(0, 1)] };
   })();
   const SHAPES = `
 in vec2 vP;
@@ -27,6 +30,7 @@ uniform bool uSideOn;         // on the side wall
 uniform float uStand;         // how far out the shelf or floor it stands on goes, or 0 if it's hanging up
 uniform sampler2D uArt;
 uniform vec4 uView;           // how the view outside fits the picture
+uniform vec4 uLawn;           // the ground just outside: how far below the middle of the window it is, and what colour
 vec3 gaze = vec3(0.0);        // from where we are to what we're looking at
 vec2 scr, hole = vec2(0.0);   // where we are in the picture; the opening the window's in
 vec3 loc, base, glow = vec3(0.0); float metal = 0.0, shine = 0.2, tight = 30.0;
@@ -145,9 +149,9 @@ void paint(float m, vec3 w, vec3 n) {
 }`;
 
   // The window: an opening in the side wall, lined and framed in the shed's own timber. One unit is the width of a game
-  // box. Made of: 1 the boards round it, 1.4 the part that opens, 1.6 the lining, 2 glass, 3 sill, 4 iron, 5 a pack of cards leaning on it, 6 a pad of paper beside that, 7 its pencil.
+  // box. Made of: 1 the boards round it, 1.4 the part that opens, 1.6 the lining, 2 glass, 3 sill, 4 iron, 5 a pack of cards leaning on it, 6 a pad of paper beside that, 7 its pencil, 8 the posts and base of the puzzle, 9 and 10 its discs.
   const WINDOW = `
-uniform vec3 uDeck, uDeckSize, uBack; uniform vec3 uPad, uPadSize, uPencil; uniform mat3 uDeckWay, uPadWay; uniform sampler2D uLid; // where the foot of the pack is, half its size, and which way it faces
+uniform vec3 uDeck, uDeckSize, uBack; uniform vec3 uPad, uPadSize, uPencil; uniform vec3 uTower, uTowerA, uTowerB, uTowerC; uniform mat3 uTowerWay; uniform mat3 uDeckWay, uPadWay; uniform sampler2D uLid; // where the foot of the pack is, half its size, and which way it faces
 const vec2 GAP = vec2(0.87, 0.47);
 vec2 map(vec3 p) {
   hole = GAP; loc = p; vec2 q = abs(p.xy) - GAP; float in_ = max(q.x, q.y);
@@ -160,6 +164,11 @@ vec2 map(vec3 p) {
   vec3 k = (p - uDeck) * uDeckWay - vec3(0.0, uDeckSize.yz); float deck = block(k, uDeckSize, 0.003); if (deck < r.x) { r = vec2(deck, 5.0); loc = k; }
   k = (p - uPad) * uPadWay - vec3(0.0, uPadSize.yz); deck = block(k, uPadSize, 0.002); if (deck < r.x) { r = vec2(deck, 6.0); loc = k; }
   k = p - vec3(uPad.x + uPencil.x, -0.452, uPencil.y); k.xz = turn(uPencil.z) * k.xz; float tip = smoothstep(-0.095, -0.135, k.x); deck = max(max(abs(k.y), max(abs(k.y * 0.5 + k.z * 0.866), abs(k.y * 0.5 - k.z * 0.866))) - mix(0.0115, 0.0015, tip), abs(k.x) - 0.135) * 0.8; if (deck < r.x) { r = vec2(deck, 7.0); loc = k; }
+  k = (p - uTower) * uTowerWay - vec3(0.0, 0.0605, 0.069); if (block(k, vec3(0.202, 0.062, 0.071), 0.0) < r.x) { // sized as it is on the table: see hanoiset.js
+    k = (k + vec3(0.0, 0.0605, 0.0)) / 0.0298; vec3 o = vec3(abs(k.x) > 2.175 ? k.x - sign(k.x) * 4.35 : k.x, k.yz);
+    deck = min(block(k - vec3(0.0, 0.21, 0.0), vec3(6.72, 0.21, 2.32), 0.10), max(length(o.xz) - 0.15, abs(o.y - 2.1) - 1.9)) * 0.0298; if (deck < r.x) { r = vec2(deck, 8.0); loc = k; }
+    o = vec3(k.x + 4.35, k.y - 0.42, k.z); float i = floor(o.y / 0.36); for (float j = -1.0; j < 1.5; j++) { float l = clamp(i + j, 0.0, 7.0); deck = plate(length(o.xz) - (1.956 - 0.168 * l), o.y - 0.36 * l - 0.18, 0.176, 0.08) * 0.0298; if (deck < r.x) { r = vec2(deck, 9.0 + mod(l, 2.0)); loc = vec3(o.x, o.y + l * 3.0, o.z); } }
+  }
   return both(r, vec2(min(seg(p, vec3(-0.16, -0.425, -0.105), vec3(0.16, -0.425, -0.105), 0.008, 0.008), length(p - vec3(0.16, -0.425, -0.105)) - 0.015), 4.0)); // the stay
 }
 vec3 undo(vec3 y) { y = min(y, 0.97); vec3 a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y; return (-b + sqrt(b * b + 0.56 * a * y)) / (2.0 * a); } // finish() backwards, so the view keeps its own colours
@@ -168,6 +177,13 @@ void paint(float m, vec3 w, vec3 n) {
     vec2 d = GAP - 0.068 - abs(w.xy), wave = vec2(noise(w.xy * vec2(7.0, 3.0)), noise(w.xy * vec2(3.0, 8.0) + 9.0)) - 0.5; // old glass isn't quite flat
     vec2 uv = (scr - uView.xy) * uView.zw + wave * 0.006; uv = clamp(uv, 0.004, 0.996) * vec2(1.0, 0.5); float lod = max(0.0, log2(uView.z * 1200.0 / (uPx * 100.0)));
     vec3 view = mix(textureLod(uArt, uv, lod).rgb, textureLod(uArt, uv + vec2(0.0, 0.5), lod).rgb, uEve);
+    float under = (scr.y - uView.y) * uView.w; if (under > 0.97 && gaze.y < 0.0) { // past the foot of the garden wall there's grass, right up to the shed. It's a real place, not a picture, so it's seen from wherever we are
+      vec3 g = w + gaze * ((-uLawn.x - w.y) / gaze.y); vec2 at = g.xz * 1.6 + wave * 0.05; float far = length(gaze) / (uLens * uPx * 100.0) * (uLawn.x + abs(g.z)) * 2.0;
+      float tuft = noise(at * 2.1) * 0.5 + noise(at * 5.3 + 7.0) * 0.3 + noise(at * 1.1 + 3.0) * 0.4, blade = mix(noise(vec2(at.x * 38.0 + noise(at * 6.0) * 5.0, at.y * 11.0)), 0.5, clamp(far * 3.0, 0.0, 1.0)); bool cold = uLawn.y > 0.5;
+      vec3 lawn = cold ? uLawn.yzw * (0.90 + 0.09 * tuft + 0.03 * blade) : uLawn.yzw * (0.62 + 0.42 * tuft) * (0.70 + 0.62 * blade); if (cold) lawn = mix(lawn, vec3(0.40, 0.42, 0.30), 0.55 * smoothstep(0.80, 0.90, noise(at * 9.0) * 0.55 + noise(at * 31.0) * 0.45)); // a few blades come through the snow
+      lawn = mix(lawn, lawn * vec3(0.16, 0.19, 0.30), uEve); lawn += uEve * vec3(0.30, 0.18, 0.06) * exp(-dot(vec2(g.x * 0.55, g.z + 1.2), vec2(g.x * 0.55, g.z + 1.2)) * 0.9) * (0.4 + 0.6 * tuft); // after dark the window lights a patch of it
+      view = mix(view, lawn, smoothstep(0.97, 0.985, under)); uv.y = 0.5;
+    }
     // A couple of smears where somebody wiped it with a sleeve, and dust in the corners.
     vec2 a = mat2(0.90, 0.44, -0.44, 0.90) * (w.xy - vec2(-0.46, -0.16)), b = mat2(0.80, -0.60, 0.60, 0.80) * (w.xy - vec2(0.30, 0.02)); a.y += a.x * a.x * 1.6; b.y -= b.x * b.x * 1.2;
     float smear = smoothstep(0.075, 0.01, abs(a.y)) * smoothstep(0.24, 0.05, abs(a.x)) * (0.25 + 0.75 * noise(a * vec2(6.0, 120.0))) + 0.8 * smoothstep(0.060, 0.01, abs(b.y)) * smoothstep(0.19, 0.04, abs(b.x)) * (0.25 + 0.75 * noise(b * vec2(6.0, 130.0) + 4.0));
@@ -179,6 +195,9 @@ void paint(float m, vec3 w, vec3 n) {
     view = mix(view, grey, clamp(haze, 0.0, 0.6)); view = view * 0.965 + 0.018;
     vec2 q = (w.xy - vec2(-0.50, 0.26)) * vec2(1.0, 1.3); view += uEve * vec3(0.30, 0.19, 0.085) * exp(-dot(q, q) * 55.0) * 0.8; // the lamp, reflected
     glow = undo(pow(view, vec3(2.2))); base = vec3(0.004); shine = 0.25; tight = 90.0; return;
+  }
+  if (m > 7.5) { // turned wood
+    vec3 c = m < 8.5 ? uTowerC : m < 9.5 ? uTowerA : uTowerB; float g = fbm(m < 8.5 ? vec2(w.x * 0.5, w.z * 5.0 + w.y * 3.0) : vec2(w.x * 1.2 + w.y, w.z * 6.0 + w.y * 2.0)); base = c * (0.72 + 0.50 * g); shine = 0.8; tight = 40.0; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
   }
   if (m > 6.5) { // yellow paint, a bare point, a metal band and a rubber
     float x = w.x; base = x < -0.127 ? vec3(0.03) : x < -0.095 ? vec3(0.62, 0.41, 0.20) : x < 0.108 ? vec3(0.80, 0.46, 0.012) : x < 0.122 ? vec3(0.42, 0.40, 0.34) : vec3(0.60, 0.22, 0.19); shine = 0.7; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
@@ -209,10 +228,10 @@ void paint(float m, vec3 w, vec3 n) {
   const LAID = 1.02; // how far the picture of what's on the table reaches from the middle. It has to go past the box, or the edge of its lid is smeared across the cloth
   // A card table set up under the window with the last game that was played on it (table3d.js draws those, except for the cards), a mug of coffee, and a wooden stool pushed under it. The
   // player has their back to us, so once it's turned x runs from their left to their right and z towards them, from the table's middle.
-  // Made of: 1 its top, 2 edge, 2.5 legs, 3 cards and their box, 4 stool's legs, 5 its seat, 6 mug, 9 iron.
+  // Made of: 1 its top, 2 edge, 2.5 legs, 3 cards, 4 stool's legs, 5 its seat, 6 mug, 9 iron.
   const TABLE = `
 const float STOOL = 1.25; // its size. It's a bit lower than that makes it, so that there's room for your knees
-uniform vec3 uMug, uPack, uCase, uStool, uStool2; // where each has been left, and how far it's turned
+uniform vec3 uMug, uPack, uStool, uStool2; // where each has been left, and how far it's turned
 uniform vec3 uTopPale, uTopDark; uniform float uTopKind; // what the top's made of, if it isn't cloth. uPale, uDark and uKind are its edging and legs
 uniform vec3 uBaize, uBack; uniform float uCards, uCloth; // how thick the rest of the pack is, and whether there's a cloth on the table
 const float TOP = ${CARDTABLE.TOP}, BACK = ${CARDTABLE.BACK}; const vec2 HALF = vec2(${CARDTABLE.hx}, ${CARDTABLE.hz}); // how high the table is, and how far its middle is from the wall
@@ -223,8 +242,8 @@ vec2 map(vec3 p) {
   a.xz -= HALF - 0.945; float legs = block(vec3(a.x - 0.83, c.y + 0.68, a.z - 0.83), vec3(0.040, 0.65, 0.040), 0.012);
   legs = min(legs, min(block(vec3(a.x - 0.85, c.y + 0.115, c.z), vec3(0.018, 0.075, HALF.y - 0.145), 0.006), block(vec3(c.x, c.y + 0.115, a.z - 0.85), vec3(HALF.x - 0.145, 0.075, 0.018), 0.006))); r = both(r, vec2(legs, 2.5));
   r = both(r, vec2(min(seg(a, vec3(0.83, -0.52, 0.80), vec3(0.83, -0.17, 0.50), 0.011, 0.011), seg(a, vec3(0.80, -0.52, 0.83), vec3(0.50, -0.17, 0.83), 0.011, 0.011)), 9.0)); // the stays that lock the legs
-  vec3 b = c - vec3(uCase.x, 0.066, uCase.y), k = c - vec3(uPack.x, 0.046, uPack.y); b.xz = turn(uCase.z) * b.xz; k.xz = turn(uPack.z) * k.xz;
-  r = both(r, vec2(min(uCards > 0.0 ? block(k + vec3(0.0, 0.012 - uCards, 0.0), vec3(${Cards.W / 2}, uCards, ${Cards.H / 2}), min(uCards, 0.003)) : 1.0, block(b, vec3(0.113, 0.032, 0.158), 0.005)), 3.0)); // the rest of the pack, and the box it came in
+  vec3 b, k = c - vec3(uPack.x, 0.046, uPack.y); k.xz = turn(uPack.z) * k.xz;
+  r = both(r, vec2(uCards > 0.0 ? block(k + vec3(0.0, 0.012 - uCards, 0.0), vec3(${Cards.W / 2}, uCards, ${Cards.H / 2}), min(uCards, 0.003)) : 1.0, 3.0)); // the rest of the pack
   b = c - vec3(uMug.x, 0.034, uMug.y); float l = length(b.xz), cup = max(plate(l - 0.122, b.y - 0.145, 0.145, 0.005), -max(l - 0.111, 0.214 - b.y)); // straight sided, with the coffee an inch from the top
   b.xz = turn(uMug.z) * b.xz; cup = min(cup, max(length(max(abs(vec2(rbox(vec2(b.x - 0.150, b.y - 0.180), vec2(0.062, 0.070), 0.036), b.z)) - vec2(0.002, 0.010), 0.0)) - 0.009, 0.116 - l)); r = both(r, vec2(cup, 6.0));
   // The stool: a round seat, dished a little, on four legs that lean outwards, with a rail between each pair.
@@ -290,15 +309,16 @@ void paint(float m, vec3 w, vec3 n) {
   // On the empty end of the shelf, or the windowsill once the shelf's full: a puzzle cube and a few draughts pieces.
   // Made of: 1 cube, 2 dark piece, 3 light piece.
   const SHELF = `
+const float MAN = 0.62; // how big the pieces are, beside the cube
 uniform vec3 uCube; uniform float uLedge; // 1 on the windowsill, where there's no wall close behind
 float cubie(vec3 q, float y, float h) { return block(q - vec3(0.0, y, 0.0), vec3(0.25, h, 0.25), 0.022); }
 vec2 map(vec3 p) {
   hole = vec2(99.0 * uLedge); vec3 q = p - vec3(uCube.x, 0.25, uCube.y); q.xz = turn(uCube.z) * q.xz; loc = q; vec2 r = vec2(cubie(q, -0.0845, 0.1655), 1.0);
   q.xz = turn(0.30) * q.xz; float top = cubie(q, 0.1675, 0.0825); if (top < r.x) { r.x = top; loc = q + vec3(0.0, 0.0, 0.0); }
   for (int i = 0; i < 5; i++) {
-    vec3 a = i == 0 ? vec3(-0.17, 0.085, 0.36) : i == 1 ? vec3(-0.15, 0.255, 0.345) : i == 2 ? vec3(0.228, 0.218, 0.37) : i == 3 ? vec3(0.60, 0.085, 0.46) : vec3(-0.18, 0.425, 0.37), v = p - a;
+    vec3 a = i == 0 ? vec3(-0.17, 0.085, 0.36) : i == 1 ? vec3(-0.15, 0.255, 0.345) : i == 2 ? vec3(0.228, 0.218, 0.37) : i == 3 ? vec3(0.60, 0.085, 0.46) : vec3(-0.18, 0.425, 0.37), v = (p - vec3(-0.17, 0.0, 0.40)) / MAN + vec3(-0.17, 0.0, 0.40) - a;
     if (i == 2) v = vec3(dot(v.xy, vec2(0.5, -0.866)), dot(v.xy, vec2(0.866, 0.5)), v.z); // leaning on the pile
-    float l = length(v.xz), d = plate(l - 0.20, v.y, 0.085, 0.030); d = max(d, -plate(abs(l - 0.125) - 0.010, abs(v.y) - 0.085, 0.010, 0.004));
+    float l = length(v.xz), d = plate(l - 0.20, v.y, 0.085, 0.030); d = MAN * max(d, -plate(abs(l - 0.125) - 0.010, abs(v.y) - 0.085, 0.010, 0.004));
     if (d < r.x) { r = vec2(d, i == 1 || i == 2 ? 3.0 : 2.0); loc = v + vec3(0.0, float(i) * 2.0, 0.0); }
   }
   return r;
@@ -362,16 +382,26 @@ void paint(float m, vec3 w, vec3 n) {
   // A basket for waste paper, with some in it, and a ball of it that missed. One unit is how high it is. Made of: 1 basket, 2 its rim, 3 paper.
   const BIN = `
 uniform vec4 uBin; // how far from the wall, how far it's turned, and where the one that missed is
-float crumpled(vec3 p, float r, float s) { return (length(p) - r + 0.030 * sin(p.x * 31.0 + s) * sin(p.y * 27.0 + s * 2.0) * sin(p.z * 29.0 + s * 3.0) + 0.016 * sin(p.x * 63.0 + p.y * 41.0 + s) * sin(p.z * 57.0 - p.y * 33.0)) * 0.62; }
+float folds = 0.0; vec3 way_ = vec3(0.0, 1.0, 0.0); // how deep in a fold we are, and which way is out from the middle of that ball
+float crumpled(vec3 p, float r, float s) { // a sheet of paper that's been screwed up. crumple(), below, has worked out how far it reaches each way, and s is which way round it is
+  float l = length(p); way_ = p / max(l, 1e-4); if (l > r * 1.45) { folds = 0.0; return l - r * 1.38; } p.xz = turn(s) * p.xz; p.yz = turn(s * 1.7) * p.yz;
+  vec4 c = textureLod(uArt, vec2(atan(p.z, p.x) / 6.28319 + 0.5, acos(clamp(p.y / l, -1.0, 1.0)) / 3.14159), 0.0); folds = 1.0 - c.g; return (l - r * mix(0.55, 1.40, c.r)) * 0.42;
+}
+float heap(vec3 q, vec3 p) { // the ones in the basket, and the one on the floor
+  float d = crumpled(q - vec3(0.13, 0.90, 0.10), 0.170, 1.0), f = folds, e = crumpled(q - vec3(-0.17, 0.87, 0.06), 0.160, 2.4); vec3 o = q - vec3(0.13, 0.90, 0.10); if (e < d) { d = e; f = folds; o = way_; }
+  e = crumpled(q - vec3(0.02, 0.86, -0.19), 0.165, 4.1); if (e < d) { d = e; f = folds; o = way_; } e = crumpled(p - vec3(uBin.z, 0.150, uBin.w), 0.155, 5.6); if (e < d) { d = e; f = folds; o = way_; o.xz = turn(uBin.y) * o.xz; } way_ = normalize(o); folds = f; return d;
+}
 vec2 map(vec3 p) {
   vec3 q = p - vec3(0.0, 0.0, uBin.x); q.xz = turn(uBin.y) * q.xz; loc = q; float l = length(q.xz), y = clamp(q.y, 0.0, 1.0), wide = mix(0.300, 0.395, y), a = atan(q.z, q.x);
   float side = max((abs(l - wide) - 0.016 - 0.007 * cos(a * 28.0) * cos(floor(y * 17.0) * 3.14159)) * 0.75, max(-q.y, q.y - 0.965)); side = min(side, max(l - 0.30, abs(q.y - 0.03) - 0.02));
   vec2 r = both(vec2(side, 1.0), vec2(length(vec2(l - 0.395, q.y - 0.965)) - 0.030, 2.0));
-  float balls = min(min(crumpled(q - vec3(0.13, 0.90, 0.10), 0.175, 1.0), crumpled(q - vec3(-0.17, 0.86, 0.06), 0.165, 2.4)), min(crumpled(q - vec3(0.02, 0.84, -0.19), 0.170, 4.1), crumpled(p - vec3(uBin.z, 0.14, uBin.w), 0.150, 5.3)));
-  return both(r, vec2(balls, 3.0));
+  return both(r, vec2(heap(q, p), 3.0));
 }
 void paint(float m, vec3 w, vec3 n) {
-  if (m > 2.5) { base = vec3(0.74, 0.71, 0.62) * (0.84 + 0.16 * noise(w.xz * 9.0 + w.y * 7.0)); base = mix(base, vec3(0.10, 0.13, 0.28), 0.5 * smoothstep(0.80, 0.95, fract((w.x + w.y * 0.7) * 17.0)) * step(0.5, noise(w.xy * 21.0))); shine = 0.1; return; } // with some writing on it
+  if (m > 2.5) { // plain white paper, with the light lost down between the folds
+    vec3 p = w; p.xz = turn(-uBin.y) * p.xz; heap(w, p + vec3(0.0, 0.0, uBin.x)); float in_ = clamp(folds, 0.0, 1.0); n.xz = turn(uBin.y) * n.xz; in_ = max(in_, 0.80 * smoothstep(0.55, 0.15, dot(n, way_))); // where it's steep, that's no edge of a slab but the shadow under a sheet
+    base = mix(vec3(0.90, 0.895, 0.875), vec3(0.89, 0.85, 0.75), uWear * 0.5) * mix(1.0, 0.13, in_ * in_ * (3.0 - 2.0 * in_)); shine = 0.04; return;
+  }
   float a = atan(w.z, w.x), row = floor(w.y * 17.0), t = fract(w.y * 17.0), v = noise(vec2(a * 9.0 + row * 7.3, row)); base = mix(vec3(0.42, 0.270, 0.120), vec3(0.265, 0.150, 0.060), v) * (0.55 + 0.45 * sin(t * 3.14159)); shine = 0.35;
   if (m < 1.5) base *= 0.72 + 0.28 * cos(a * 28.0) * cos(row * 3.14159); else base = vec3(0.34, 0.205, 0.088) * (0.75 + 0.25 * sin(a * 60.0 + w.y * 90.0));
   if (length(w.xz) < mix(0.300, 0.395, w.y) - 0.01 && m < 1.5) base *= 0.35; // dark inside
@@ -422,9 +452,9 @@ void paint(float m, vec3 w, vec3 n) {
   const LAMPLIGHT = LOOK.replace('  o = s * 0.25;', `  o = s * 0.25; float d = length(vP - uBulb.xy) / uBulb.z; vec2 fade = smoothstep(vec2(3.4, 2.6), vec2(1.6, 1.0), abs(vP - uBulb.xy) / uBulb.z);
   o.rgb += vec3(1.0, 0.62, 0.27) * uEve * fade.x * fade.y * (0.42 * exp(-d * 2.6) + 0.14 * exp(-d * 0.9)); // the glow round it`).replace('for (int i = 0; i < 4; i++) s +=', 'if (abs(vP.x - uBulb.x) < 1.25 * uBulb.z && vP.y - uBulb.y < 0.6 * uBulb.z) for (int i = 0; i < 4; i++) s +=');
 
-  // What's laid on top of the table: a game of klondike, which is yours if you've one going, and the box the cards came in. `game` is as in klondike-rules.js,
-  // and without one there's only the box, as closeup.js does the cards when we're sitting at the table.
-  function patience(game, back, box = true, worn = true) { // box: whether the one the cards came in is there
+  // What's laid on top of the table: a game of klondike, which is yours if you've one going. `game` is as in klondike-rules.js, and without one there's nothing,
+  // as closeup.js does the cards when we're sitting at the table. The box they came in stays on the windowsill.
+  function patience(game, back, worn = true) {
     const S = 1704, c = document.createElement('canvas'), x = c.getContext('2d'), u = S / 2 / LAID, { W, H } = Cards; c.width = c.height = S; x.scale(u, u); x.translate(LAID, LAID); // the table's own units, from its middle
     const put = ([px, py], k, up) => { const [a, dx, dy] = Cards.lean(k, game.sheet); x.save(); x.translate(px + dx, py + dy); x.rotate(a); x.save(); x.shadowColor = 'rgba(0, 8, 4, .6)'; x.shadowBlur = 0.016 * u; x.shadowOffsetX = -0.006 * u; x.shadowOffsetY = 0.004 * u; Cards.outline(x); x.fillStyle = Cards.EDGE; x.fill(); x.restore(); up ? Cards.front(x, k) : Cards.back(x, back); if (worn) Cards.use(x, up ? k : Cards.backOf(k, game.sheet)); x.strokeStyle = 'rgba(40, 30, 20, .35)'; x.lineWidth = 0.0022; Cards.outline(x); x.stroke(); x.restore(); };
     if (game) {
@@ -432,7 +462,7 @@ void paint(float m, vec3 w, vec3 n) {
       game.homes.forEach((l, i) => { if (l.length) put(Cards.home(i), l.at(-1), true); }); const n = Math.min(3, game.waste.length); game.waste.slice(-n).forEach((k, i) => put([Cards.waste[0] + i * Cards.fan, Cards.waste[1]], k, true));
       if (game.stock.length) put(Cards.stock, game.stock.at(-1), false); // the top of the pack: it's a block of its own in the room
     }
-    if (!box) return c; x.save(); x.translate(left.box[0], left.box[1]); x.rotate(-left.box[2]); boxTop(x, back); x.restore(); return c;
+    return c;
   }
   function lid(c, back) { const x = c.getContext('2d'); x.setTransform(c.width / 0.226, 0, 0, c.height / 0.316, c.width / 2, c.height / 2); boxTop(x, back, false); } // the same, for the one on the windowsill, which doesn't say what it is
   function sheet(x, w, h) { // the pad's top sheet, squared, with a game of Dots and Boxes just begun
@@ -484,6 +514,33 @@ void paint(float m, vec3 w, vec3 n) {
     for (let i = 0; i < 420; i++) { const a = rand(0, 6.28), r = at(rand(0.755, 0.93)), l = rand(2, 13); x.strokeStyle = i % 4 ? 'rgba(19, 18, 17, 0.8)' : 'rgba(120, 98, 70, 0.5)'; x.lineWidth = rand(0.8, 3.2); x.beginPath(); x.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r); x.lineTo(C + Math.cos(a) * r + bell() * l, C + Math.sin(a) * r + bell() * l); x.stroke(); }
   }
 
+  // A sheet of paper that's been screwed up into a ball, for BIN: big flaps of it lie over each other, bent and creased, with loose corners, and dark gaps between them. It's worked out once, for every way out from the middle:
+  // red is how far the paper is, and green is how much light gets to it.
+  function crumple() {
+    let seed = 41; const rand = (a = 0, b = 1) => a + (b - a) * (seed = seed * 48271 % 2147483647) / 2147483647, W = 384, H = 192, far = new Float32Array(W * H).fill(0.60), LOW = 0.55, HIGH = 1.40;
+    const unit = v => { const l = Math.hypot(...v); return v.map(k => k / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], N = 17, flaps = [];
+    for (let i = 0; i < N; i++) {
+      const y = 1 - 2 * (i + 0.5) / N, a = i * 2.39996, c = unit([Math.sqrt(1 - y * y) * Math.cos(a) + rand(-0.2, 0.2), y + rand(-0.2, 0.2), Math.sqrt(1 - y * y) * Math.sin(a) + rand(-0.2, 0.2)]), u = unit(cross(c, unit([rand(-1, 1), rand(-1, 1), rand(-1, 1)]))), v = cross(c, u), n = 4 + Math.floor(rand(0, 3)), big = rand(0.70, 1.15), long = rand(0.6, 1), from = rand(0, 6.28);
+      const edge = Array.from({ length: n }, (_, k) => { const b = from + (k + rand(-0.28, 0.28)) / n * 6.283, r = big * rand(0.72, 1.15); return [Math.cos(b) * r, Math.sin(b) * r * long]; }), way = rand(0, 3.14);
+      flaps.push({ c, u, v, edge, at: rand(0.84, 1.00), tilt: [rand(-0.24, 0.24), rand(-0.24, 0.24)], way: [Math.cos(way), Math.sin(way)], fold: rand(-0.15, 0.15), up: rand(-0.34, 0.26), bow: rand(-0.30, 0.10), wave: rand(0, 6.28), curl: rand(0, 1) < 0.6 ? rand(0.3, 1.1) : 0, crease: [rand(0, 3.14), rand(0, 3.14)].map(a => [Math.cos(a), Math.sin(a), rand(-0.35, 0.35), rand(-0.16, 0.16)]) });
+    }
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const b = (j + 0.5) / H * Math.PI, a = ((i + 0.5) / W - 0.5) * 2 * Math.PI, d = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; let most = far[j * W + i];
+      for (const f of flaps) {
+        const k = dot(d, f.c); if (k < 0.35) continue; const x = dot(d, f.u) / k, y = dot(d, f.v) / k; let inside = false; for (let p = 0, q = f.edge.length - 1; p < f.edge.length; q = p++) { const [ax, ay] = f.edge[p], [bx, by] = f.edge[q]; if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside; } if (!inside) continue;
+        const s = x * f.way[0] + y * f.way[1] - f.fold, t = y * f.way[0] - x * f.way[1], bent = v => Math.sqrt(v * v + 0.0016), h = f.at + f.tilt[0] * x + f.tilt[1] * y + f.up * bent(s) + f.bow * t * t + 0.05 * Math.sin(t * 5 + f.wave) * s + f.curl * Math.max(0, t - 0.22) ** 2 + f.crease.reduce((n, [a, b, at, k]) => n + k * bent(x * a + y * b - at), 0); most = Math.max(most, Math.min(HIGH, h * Math.sqrt(1 + x * x + y * y) * (1 - 0.18 * (x * x + y * y))));
+      }
+      far[j * W + i] = most;
+    }
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), out = x.createImageData(W, H), ways = Array.from({ length: 12 }, (_, i) => [Math.cos(i * 0.5236), Math.sin(i * 0.5236)]);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { // how high the paper stands round about, seen from here
+      const me = far[j * W + i], wide = 1 / Math.max(0.12, Math.sin((j + 0.5) / H * Math.PI)); let shut = 0;
+      for (const [a, b] of ways) { let up = 0; for (const s of [2, 4, 7, 12]) { const jj = Math.max(0, Math.min(H - 1, Math.round(j + b * s))), ii = ((Math.round(i + a * s * wide) % W) + W) % W; up = Math.max(up, (far[jj * W + ii] - me) / (s * 0.0164 * me + 0.02)); } shut += Math.max(0, Math.atan(up) / 1.571 - 0.12); }
+      const o = (j * W + i) * 4; out.data[o] = 255 * (me - LOW) / (HIGH - LOW); out.data[o + 1] = 255 * Math.max(0, 1 - shut / ways.length * 1.9); out.data[o + 3] = 255;
+    }
+    x.putImageData(out, 0, 0); return c;
+  }
+
   const of = part => SHAPES + (part === DARTS || part === TABLE ? STUFF : '') + part + (part === LAMP ? LAMPLIGHT : LOOK);
-  return { lid, onSill, darts: of(DARTS), window: of(WINDOW), table: of(TABLE), shelf: of(SHELF), heater: of(HEATER), bin: of(BIN), clock: of(CLOCK), lamp: of(LAMP), art, patience, dealt, left, pushed, MADE, SLATE: { x: +SLATE.x, hx: +SLATE.hx, hy: +SLATE.hy, z: +SLATE.z }, TOP: CARDTABLE.TOP, BACK: CARDTABLE.BACK };
+  return { lid, onSill, darts: of(DARTS), window: of(WINDOW), table: of(TABLE), shelf: of(SHELF), heater: of(HEATER), bin: of(BIN), clock: of(CLOCK), lamp: of(LAMP), art, crumple, patience, dealt, left, MADE, SLATE: { x: +SLATE.x, hx: +SLATE.hx, hy: +SLATE.hy, z: +SLATE.z }, TOP: CARDTABLE.TOP, BACK: CARDTABLE.BACK };
 })();

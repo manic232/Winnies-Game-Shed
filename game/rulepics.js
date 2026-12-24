@@ -167,6 +167,8 @@ const RulePics = (() => {
     const nav = document.createElement('nav'); nav.className = 'jump'; nav.setAttribute('aria-label', 'Jump to');
     nav.append(...[...dialog.querySelectorAll('h3')].map(h => { const b = document.createElement('button'); b.type = 'button'; b.textContent = h.textContent; b.onclick = () => { h.tabIndex = -1; h.focus({ preventScroll: true }); h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }; return b; }));
     dialog.querySelector('h2').after(nav);
+    const bits = document.createElement('div'); bits.className = 'bits'; nav.after(bits); // each heading and what's under it goes in a part of its own, so that main.js can set them out in columns
+    let part = null; while (bits.nextElementSibling && !bits.nextElementSibling.matches('footer')) { const e = bits.nextElementSibling; if (!part || e.matches('h3')) bits.append(part = document.createElement('section')); part.append(e); }
   }
   return { open };
 })();

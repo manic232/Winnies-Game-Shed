@@ -19,19 +19,24 @@ const Sea = app => {
   const harbour = B.waiting, poseOf = (s, i, side) => s.fleets[i] ? B.poseOf(side, i, s.fleets[i].at, s.fleets[i].down) : harbour(i), mine = () => g.fleets[me()], poses = () => FLEET.map((_, i) => mine()[i] ? B.poseOf(1, i, mine()[i].at, mine()[i].down) : harbour(i));
   const pegFor = (side, s, shot, y) => Object.assign(B.pegAt(side, shot.c, shot.hit, y ?? (shot.hit && (side > 0 ? open() : over || !people().length) ? B.deckOf(R.shipAt(g.fleets[s], shot.c)) : 0)), { side_: side, cell: shot.c }); // a peg goes in the ship it's hit, if that can be seen
   // A ship that's been sunk is taken off the board, with the pegs in it, and put down beside it. (There's a setting for leaving them.)
-  const taken = (s, i) => set.seaClear && !over && g.phase === 'play' && !R.afloat(g.shots[other(s)]).includes(i), along = (p, a, b) => { const q = Q.mul(b.q, [-a.q[0], -a.q[1], -a.q[2], a.q[3]]), d = Q.rot(q, p.map((x, k) => x - a.p[k])); return d.map((x, k) => x + b.p[k]); }; // along: where something in the ship ends up when the ship goes from a to b
+  const taken = (s, i) => set.seaClear && !over && g.phase === 'play' && !R.afloat(g.shots[other(s)]).includes(i), along = (p, a, b) => { const q = Q.mul(b.q, [-a.q[0], -a.q[1], -a.q[2], a.q[3]]), d = Q.rot(q, p.map((x, k) => x - a.p[k])); return d.map((x, k) => x + b.p[k]); }, round = (q, a, b) => Q.mul(Q.mul(b.q, [-a.q[0], -a.q[1], -a.q[2], a.q[3]]), q); // along: where something in the ship ends up when the ship goes from a to b, and round: which way up
   const holds = (s, i, side = 1) => { const at = new Set(R.cellsOf(g.fleets[s][i], i)); return pegs.filter(v => v.side_ === side && at.has(v.cell)); }, far = i => B.waiting(i, -1), found = (s, i, y = 0) => B.poseOf(-1, i, g.fleets[s][i].at, g.fleets[s][i].down, y); // far: where the other player puts theirs down; found: where one of theirs is on their side of the board
   async function lift(v, all, to, ms, high, pause, here) { // `all` is the pegs in it, which go with it
-    const a = { p: [...v.p], q: v.q }, was = all.map(k => [...k.p]), move = () => { if (here === run) all.forEach((k, n) => { k.p = along(was[n], a, v); }); }; await wait(pause); if (here !== run) return;
+    const a = { p: [...v.p], q: v.q }, was = all.map(k => ({ p: [...k.p], q: k.q })), move = () => { if (here === run) all.forEach((k, n) => { k.p = along(was[n].p, a, v); k.q = round(was[n].q, a, v); }); }; await wait(pause); if (here !== run) return;
     const go = carry(v, to, ms, high); Table3D.animate(calm.matches ? 1 : ms, move); await go; if (here !== run) return; move(); Table3D.redraw(); Sound.piece(sound('ships'), LOOKS.table[look.table].sound, 0.4, v.p[0]);
   }
   const takeOff = (s, i, here) => lift(ships[i], holds(s, i), harbour(i), 850, 1.1, 450, here);
   const clear = (s, i, here) => { const v = theirs.find(v => v.which === i); return v && lift(v, holds(s, i, -1), far(i), 1100, 1.6, 450, here); }; // when only computers are playing, you can see both fleets
-  // One of the other player's comes up out of the water first, as you couldn't see it before, and then goes the same way.
+  // One of the other player's is on their side, behind the upright part. They lift it out and put it down beside the board, and then your pegs come out of the upright part, go over the top and stand in its holes.
+  const inTheirs = (s, i, cell) => { const k = B.pegAt(-1, cell, true, B.deckOf(i)), a = found(s, i), b = far(i); return { p: along(k.p, a, b), q: round(k.q, a, b) }; }; // where a peg goes in it, once it's there
   async function raise(s, i, here) {
-    const v = B.shipAt(found(s, i, -0.34), i), all = holds(s, i, -1), was = all.map(k => [...k.p]), up = all.map(k => B.pegAt(-1, k.cell, true, B.deckOf(i)).p); theirs.push(v); show_(); await wait(350); if (here !== run) return;
-    await Table3D.animate(calm.matches ? 1 : 420, t => { const e = smooth(t); if (here !== run) return; v.p = found(s, i, -0.34 * (1 - e)).p; all.forEach((k, n) => { k.p = was[n].map((x, j) => x + (up[n][j] - x) * e); }); }); if (here !== run) return;
-    await lift(v, all, far(i), 1100, 1.6, 300, here);
+    const v = B.shipAt(B.away(i, g.fleets[s][i].at, g.fleets[s][i].down), i), all = holds(s, i, -1), quick = calm.matches; await wait(450); if (here !== run) return; theirs.push(v); show_();
+    await carry(v, far(i), 1150, 5.2); if (here !== run) return; Sound.piece(sound('ships'), LOOKS.table[look.table].sound, 0.4, v.p[0]);
+    await Promise.all(all.map(async (k, n) => {
+      const a = [...k.p], q = k.q, to = inTheirs(s, i, k.cell), out_ = [a[0], a[1], a[2] + 0.7], over_ = [to.p[0], to.p[1] + 0.7, to.p[2]], high = B.high + 1.3 - (out_[1] + over_[1]) / 2; if (!quick) await wait(n * 130); if (here !== run) return;
+      await Table3D.animate(quick ? 1 : 900, t => { if (here !== run) return; const e = smooth(Math.min(1, t / 0.16)), m = smooth(Math.max(0, Math.min(1, (t - 0.14) / 0.72))), d = smooth(Math.max(0, (t - 0.84) / 0.16)); k.p = [0, 1, 2].map(j => a[j] + (out_[j] - a[j]) * e + (over_[j] - out_[j]) * m + (to.p[j] - over_[j]) * d + (j === 1 ? Math.sin(m * Math.PI) * high : 0)); k.q = t < 1 ? Q.slerp(q, to.q, m) : to.q; });
+      if (here === run) Sound.piece(sound('hitpegs'), sound('ships'), 0.35, to.p[0]);
+    })); if (here !== run) return; Table3D.redraw();
   }
   // Everyone has pegs of their own beside the board, and each one that's used is taken from there. In a very long game they run out, and the rest come from off the table.
   let strewn = null; function spare(s) { // the ones that are left, for player s
@@ -40,15 +45,17 @@ const Sea = app => {
   }
   function taking(s, hit) { spare(s); const n = g.shots[s].filter(x => x.hit === hit).length, side = s === near ? 1 : -1; return B.loose(side, strewn.of[s][hit ? 'hit' : 'miss'][n] || [15, 3, 1], hit, n % 17 + 1); }
   let left_ = []; const leaveOut = () => { left_ = g ? [0, 1].flatMap(spare) : []; };
-  const show_ = () => Table3D.setPieces([...B.board(), ...ships.filter(Boolean), ...theirs, ...left_, ...pegs, ...(ghost ? [ghost] : [])]);
+  // The places where the other player's sunk ships were, greyed out if you've asked for that, so that you can tell you've already fired there once the pegs have gone.
+  let greyed = []; function shadeIn() { const s = g && other(near); greyed = set.seaFlag && g && g.phase === 'play' && !over ? g.shots[near].filter(x => x.sunk >= 0).flatMap(x => R.cellsOf(g.fleets[s][x.sunk], x.sunk)).map(c => B.greyAt(-1, c)) : []; }
+  const show_ = () => Table3D.setPieces([...B.board(), ...greyed, ...ships.filter(Boolean), ...theirs, ...left_, ...pegs, ...(ghost ? [ghost] : [])]);
   function lay() { // puts everything straight where it belongs
     const room = g?.phase === 'place' && !over; if (B.room !== room) { B.room = room; if (active) app.layout(); }
-    held = null; ghost = null; ships = theirs = pegs = []; if (!g) { leaveOut(); return show_(); } const a = near = me(), b = other(a); leaveOut();
+    held = null; ghost = null; ships = theirs = pegs = greyed = []; if (!g) { leaveOut(); return show_(); } const a = near = me(), b = other(a); leaveOut();
     if (open() && (g.phase === 'play' || !isCpu(g.placing) || !people().length)) ships = poses().map((p, i) => g.phase === 'play' || !isCpu(a) ? B.shipAt(p, i) : null); theirs = g.fleets[b].map((s, i) => s && (taken(b, i) ? B.shipAt(far(i), i) : over || !people().length ? Object.assign(B.shipAt(found(b, i), i), { which: i }) : null)).filter(Boolean);
     pegs = [...g.shots[a].map(x => pegFor(-1, b, x)), ...g.shots[b].map(x => pegFor(1, a, x))];
-    FLEET.forEach((_, i) => { if (g.phase !== 'play' || !taken(a, i)) return; const was = poses()[i], to = harbour(i); for (const k of holds(a, i)) if (ships[i]) k.p = along(k.p, was, to); else k.gone = true; if (ships[i]) Object.assign(ships[i], { p: [...to.p], q: to.q }); });
-    FLEET.forEach((_, i) => { if (g.phase !== 'play' || !taken(b, i)) return; for (const k of holds(b, i, -1)) k.p = along(B.pegAt(-1, k.cell, true, B.deckOf(i)).p, found(b, i), far(i)); });
-    pegs = pegs.filter(k => !k.gone); show_();
+    FLEET.forEach((_, i) => { if (g.phase !== 'play' || !taken(a, i)) return; const was = poses()[i], to = harbour(i); for (const k of holds(a, i)) if (ships[i]) { k.p = along(k.p, was, to); k.q = round(k.q, was, to); } else k.gone = true; if (ships[i]) Object.assign(ships[i], { p: [...to.p], q: to.q }); });
+    FLEET.forEach((_, i) => { if (g.phase !== 'play' || !taken(b, i)) return; for (const k of holds(b, i, -1)) Object.assign(k, inTheirs(b, i, k.cell)); });
+    pegs = pegs.filter(k => !k.gone); shadeIn(); show_();
   }
   function carry(v, to, ms, lift = 0.5) { const a = v.p, q = v.q, job = v.job = {}; return Table3D.animate(calm.matches ? 1 : ms, t => { if (v.job !== job) return; const e = smooth(t), y = Math.max(a[1], to.p[1]) + lift; v.p = [a[0] + (to.p[0] - a[0]) * e, t < 0.5 ? a[1] + (y - a[1]) * Math.sin(t * Math.PI) : to.p[1] + (y - to.p[1]) * Math.sin(t * Math.PI), a[2] + (to.p[2] - a[2]) * e]; v.q = t < 1 ? Q.slerp(q, to.q, e) : to.q; }); }
 
@@ -87,7 +94,7 @@ const Sea = app => {
     await Table3D.animate(calm.matches ? 1 : side < 0 ? 720 : 950, t => { const a = smooth(Math.min(1, t / 0.78)), b = smooth(Math.max(0, (t - 0.74) / 0.26)); v.p = [0, 1, 2].map(k => from.p[k] + (out_[k] - from.p[k]) * a + (end[k] - out_[k]) * b + (k === 1 ? Math.sin(a * Math.PI) * over_ : 0)); v.q = t < 1 ? Q.slerp(from.q, to, smooth(Math.min(1, t / 0.6))) : to; }); // up, across, and straight into its hole
     if (here !== run) return;
     Sound.piece(sound(shot.hit ? 'hitpegs' : 'misspegs'), shot.hit ? sound('ships') : sound('seagrid'), shot.hit ? 0.55 : 0.30, end[0]); if (shot.sunk >= 0) for (const [ms, power] of [[110, 0.5], [230, 0.35]]) setTimeout(() => { if (here === run) Sound.piece(sound('ships'), sound('seagrid'), power, end[0]); }, ms); // it knocks against the board as it goes down
-    said = `${nameOf(s)} fired at ${R.name(c)}. ${shot.sunk >= 0 ? `Hit, and sunk the ${FLEET[shot.sunk].name.toLowerCase()}!` : shot.hit ? 'It’s a hit!' : 'It’s a miss.'}`; told = true; refresh(); if (!won && shot.sunk >= 0 && taken(foe, shot.sunk) && (side < 0 || ships[shot.sunk])) { await (side > 0 ? takeOff : people().length ? raise : clear)(foe, shot.sunk, here); if (here !== run) return; }
+    said = `${nameOf(s)} fired at ${R.name(c)}. ${shot.sunk >= 0 ? `Hit, and sunk the ${FLEET[shot.sunk].name.toLowerCase()}!` : shot.hit ? 'It’s a hit!' : 'It’s a miss.'}`; told = true; refresh(); if (shot.sunk >= 0 && side < 0 && !won) { shadeIn(); show_(); } if (!won && shot.sunk >= 0 && taken(foe, shot.sunk) && (side < 0 || ships[shot.sunk])) { await (side > 0 ? takeOff : people().length ? raise : clear)(foe, shot.sunk, here); if (here !== run) return; }
     if (won) return finish(); const swap = people().length > 1 && g.turn !== s; await wait(swap ? 1900 : isCpu(s) ? 700 : 900); told = false; if (here !== run) return;
     if (swap) { seen = false; lay(); } busy = false; refresh(); computerTurn();
   }

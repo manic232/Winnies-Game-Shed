@@ -7,7 +7,7 @@ const Cards = (() => {
   const NAMES = ['', 'ace', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'jack', 'queen', 'king'], SUITS = ['spades', 'hearts', 'diamonds', 'clubs'], called = k => `${NAMES[rank(k)]} of ${SUITS[suitOf(k)]}`;
 
   // ---- where they go ----
-  const X0 = -0.755, STEP = 0.208, TOP = -0.565, FIRST = -0.262, END = 0.625; // the columns, the row along the back, the first card of each column, and how near the player one can reach
+  const X0 = -0.624, STEP = 0.208, TOP = -0.430, FIRST = -0.127, END = 0.760; // in the middle, and far enough down to leave the far corners for the mug and the Newton's cradle: the columns, the row along the back, the first card of each column, and how near the player one can reach
   const column = i => X0 + i * STEP, stock = [column(0), TOP], waste = [column(1), TOP], home = i => [column(i + 3), TOP], fan = 0.052;
   const THICK = 0.0012;
   // How far down its column each card of a pile goes. They close up when there are too many for the table.

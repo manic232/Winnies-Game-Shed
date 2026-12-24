@@ -25,10 +25,10 @@ const Snakes = app => {
 
   // ---- where things go ----
   const key = () => g ? g.sheet : 0, big = () => g && g.ids.length > 4 ? 0.82 : 1;
-  function build() { if (built?.key === key()) return; const layout = g ? g.layout : []; built = { key: key(), items: layout.map(B.pieceFor), stand: B.standing(layout, B.MAN.r * big()), over: B.topAt(layout, B.MAN.r * big()), ends: new Map(layout.map((x, i) => [x.from, i])) }; }
+  function build() { if (built?.key === key()) return; const layout = g ? g.layout : []; built = { key: key(), items: layout.map(B.pieceFor), stand: B.standing(B.MAN.r * big()), ends: new Map(layout.map((x, i) => [x.from, i])) }; }
   const spot = t => { const n = g.at[t]; return n ? built.stand(n)[g.slot[t]] : B.waiting(t); }, freeSlot = (t, n) => { const taken = g.at.map((m, i) => i !== t && m === n ? g.slot[i] : -1); let s = 0; while (taken.includes(s)) s++; return s; };
   const tints = () => { const c = diceTint('snakes'); return [c.hex, c.pip, c.clear]; }, dyeDice = () => { if (!active || !die) return; die.tints = tints(); Table3D.setGammon({ dice: [die] }); Table3D.redraw(); }, HOME = () => ({ p: [B.tray.x + 0.5, B.inner.floor + B.DIE / 2, B.tray.z + 0.6], q: B.turnUp(5, 0.3) });
-  const drawn = () => [...B.board(), ...built.items.flatMap(x => x.parts), ...views], show_ = () => { Table3D.setPieces(drawn()); Table3D.setGammon({ dice: die ? [die] : [], lit: [], cube: null }); };
+  let high = 0; const drawn = () => [...B.board(g ? g.layout : [], high), ...views], show_ = () => { Table3D.setPieces(drawn()); Table3D.setGammon({ dice: die ? [die] : [], lit: [], cube: null }); };
   function lay() { // puts everything straight where it belongs
     build(); const men = g ? held(g.ids) : []; views = men.map((k, t) => B.counterAt(spot(t), k, t * 5 + 2, big())); die = g ? { ...(g.rest || HOME()), size: B.DIE, tints: tints(), glow: 0 } : null; show_();
   }
@@ -50,11 +50,11 @@ const Snakes = app => {
     if (busy || over || g.phase !== 'move') return; const here = ++run, t = g.turn, n = g.roll, from = g.at[t], steps = R.path(from, n, g.finish), to = target(), end = built.ends.get(to), x = end === undefined ? null : built.items[end]; busy = true; note = said = ''; drag = null; moving = { t, from };
     Online.did(g, g.ids[t], ['move']); const v = views[t]; v.glow = 0; v.over = false; g.at[t] = to; g.slot[t] = freeSlot(t, to); const first = spot(t); if (x) { g.at[t] = x.x.to; g.slot[t] = freeSlot(t, x.x.to); g[x.x.kind === 'snake' ? 'slides' : 'climbs'][t]++; } const won = g.at[t] === LAST, more = g.sixes && n === 6 && !won; pass(more); if (won) record(t); save(); refresh();
     if (put) { await carry(v, first, 130, 0.05); if (here !== run) return; click(t, 0.40, first[0]); }
-    else for (let i = 0; i < steps.length; i++) { const last = i === steps.length - 1, [a, b] = B.square(steps[i]); await carry(v, last ? first : [a, built.over([a, b]), b], calm.matches ? 60 : 210, 0.34); if (here !== run) return; click(t, last ? 0.42 : 0.24, v.p[0]); }
+    else for (let i = 0; i < steps.length; i++) { const last = i === steps.length - 1, [a, b] = B.square(steps[i]); await carry(v, last ? first : [a, 0, b], calm.matches ? 60 : 210, 0.34); if (here !== run) return; click(t, last ? 0.42 : 0.24, v.p[0]); }
     if (x) { // the climb or the slide
-      await wait(260); if (here !== run) return; const ladder = x.x.kind === 'ladder', L = x.length, top = ladder ? 0.11 : 0.22, start = x.at(0), final = spot(t); await carry(v, [start[0], top, start[1]], 200, 0.12); if (here !== run) return;
-      if (ladder) { const rungs = Math.max(2, Math.round(L / 0.72)); for (let i = 1; i <= rungs; i++) { const [a, b] = x.at(L * i / rungs); await carry(v, [a, top, b], calm.matches ? 40 : 150, 0.16); if (here !== run) return; click(t, 0.20, a, sound('ladders')); } }
-      else await Table3D.animate(calm.matches ? 200 : 420 + L * 190, u => { if (here !== run) return; const s = L * 0.97 * (u * u * (2.2 - 1.2 * u)), [a, b] = x.at(s); v.p = [a, top * (1 - 0.6 * smooth(s / L * 1.4 - 0.4)), b]; });
+      await wait(260); if (here !== run) return; const ladder = x.x.kind === 'ladder', L = x.length, start = x.at(0), final = spot(t); await carry(v, [start[0], 0, start[1]], 200, 0.12); if (here !== run) return;
+      if (ladder) { const rungs = Math.max(2, Math.round(L / 0.72)); for (let i = 1; i <= rungs; i++) { const [a, b] = x.at(L * i / rungs); await carry(v, [a, 0, b], calm.matches ? 40 : 150, 0.16); if (here !== run) return; click(t, 0.20, a, sound('ladders')); } }
+      else await Table3D.animate(calm.matches ? 200 : 420 + L * 190, u => { if (here !== run) return; const s = L * 0.97 * (u * u * (2.2 - 1.2 * u)), [a, b] = x.at(s); v.p = [a, 0, b]; });
       if (here !== run) return; await carry(v, final, 180, 0.10); if (here !== run) return; click(t, 0.36, final[0]); said = `${nameOf(t)} ${ladder ? `climbed a ladder from ${to} to ${x.x.to}.` : `slid down a snake from ${to} to ${x.x.to}.`}`;
     }
     moving = null; if (won) return finish(); if (more) said = [said, `A six gets another throw.`].filter(Boolean).join(' '); busy = false; refresh(); computerTurn();
@@ -137,17 +137,16 @@ const Snakes = app => {
   addEventListener('keydown', e => { if (!active || document.querySelector('dialog[open]')) return; if (e.key === 'Escape' && drag?.live) letGo(null, true); if (e.key === ' ' && !e.repeat && !e.target.closest?.('button, input') && !$('snakeRoll').hidden) { e.preventDefault(); $('snakeRoll').click(); } });
 
   // ---- starting ----
-  async function start(ids) { // the old board's cleared, and the snakes and ladders for this one are laid down
+  async function start(ids) { // the old board's cleared, and a new one's put on the table
     if (Online.far(ids) && !await Online.agree('snakes', ids)) return; 
     const here = ++run; ids = [...ids].slice(0, 6); over = false; moving = null; busy = true; note = said = ''; const n = ids.length, none = () => ids.map(() => 0); g = data.current = { ids, layout: R.make(), at: none(), slot: none(), turn: 0, phase: 'roll', roll: 0, rest: null, finish: rule(), sixes: set.snakeSix ? 1 : 0, throws: none(), climbs: none(), slides: none(), sheet: 1 + Math.floor(Math.random() * 1e6) }; Online.begun('snakes', g, { layout: laid, finish: v => ['exact', 'bounce', 'any'].includes(v), sixes: v => v === 0 || v === 1 }); data.lineup = [...ids]; save(); lay(); refresh(); app.layout();
     if (!calm.matches) {
-      const order = built.items.map((x, i) => i).sort(() => Math.random() - 0.5), parts = x => x.parts, homes = built.items.map(x => parts(x).map(p => p.p)); built.items.forEach(x => parts(x).forEach(p => { p.p = [p.p[0], 60, p.p[2]]; }));
-      await Promise.all(order.map(async (i, k) => { await wait(k * 95); if (here !== run) return; const x = built.items[i]; await Table3D.animate(330, t => { if (here !== run) return; const e = smooth(t); parts(x).forEach((p, j) => { const h = homes[i][j]; p.p = [h[0], h[1] + (1 - e) * 5, h[2] + (1 - e) * 2.5]; }); }); if (here === run) Sound.piece(sound(x.x.kind === 'snake' ? 'serpents' : 'ladders'), sound('snakeboard'), 0.28, homes[i][0][0]); })); if (here !== run) return;
+      high = 1; show_(); await Table3D.animate(520, t => { if (here !== run) return; high = 1 - smooth(t); show_(); }); if (here !== run) return; Sound.piece(sound('snakeframe'), LOOKS.table[look.table].sound, 0.55, 0);
     }
     busy = false; refresh(); computerTurn();
   }
-  function show() { active = true; run++; busy = false; drag = null; note = said = ''; hover = -1; built = moving = null; lay(); refresh(); computerTurn(); }
-  function hide() { active = false; run++; drag = null; hover = -1; built = null; overDice(false); for (const b of [mine, ...buttons]) b.hidden = true; Table3D.setGammon({ dice: [], lit: [], cube: null }); }
+  function show() { active = true; run++; high = 0; busy = false; drag = null; note = said = ''; hover = -1; built = moving = null; lay(); refresh(); computerTurn(); }
+  function hide() { active = false; run++; high = 0; drag = null; hover = -1; built = null; overDice(false); for (const b of [mine, ...buttons]) b.hidden = true; Table3D.setGammon({ dice: [], lit: [], cube: null }); }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
     const { [id]: gone, ...rest } = set.snakeMen; set.snakeMen = rest; if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } }

@@ -51,7 +51,7 @@ const Weather = (() => {
     const o = glass.outlook, many = Math.round(FLAKES * level * (0.45 + 0.55 * hard)); if (!o) return; const top = -o.y / o.k; while (flakes.length < FLAKES) flakes.push({ on: false, d: deep(Math.pow((flakes.length * 0.618) % 1, 0.8)) });
     flakes.forEach((f, i) => {
       const s = LENS / f.d; if (f.on) { f.y += 0.95 * f.quick * s * dt; f.x += wind * 1.6 * s * dt; f.phase += dt * 1.3; if (f.y > ground(f.d) || !dt && i >= many) f.on = false; }
-      if (!f.on && i < many) { const from = f.been && dt ? top - 8 : any(top, ground(f.d)); Object.assign(f, { on: true, been: true, quick: any(0.75, 1.3), size: any(0.030, 0.058), x: any(-40, glass.w / o.k + 40) - o.x / o.k, y: f.been || !dt ? from : from - (ground(f.d) - top), phase: any(0, 6.283) }); }
+      if (!f.on && i < many) { const from = f.been && dt ? top - 8 : any(top, ground(f.d)); Object.assign(f, { on: true, been: true, quick: any(0.75, 1.3), size: any(0.030, 0.041), x: any(-40, glass.w / o.k + 40) - o.x / o.k, y: f.been || !dt ? from : from - (ground(f.d) - top), phase: any(0, 6.283) }); }
     });
   }
 

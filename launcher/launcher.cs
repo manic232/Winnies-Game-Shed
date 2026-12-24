@@ -14,6 +14,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -87,6 +88,7 @@ static class Launcher
         if (!Prepare()) return "Your saved scores couldn't be read, so the game hasn't been started. Nothing has been changed. Please try again in a moment.";
         page = Address(page);
         SetUpWindow(page);
+        var watch = new Thread(Watch); watch.IsBackground = true; watch.Start();
         var start = new ProcessStartInfo(edge, "--app=\"file:///" + page + "\" --user-data-dir=\"" + Work +
             "\" --no-first-run --no-default-browser-check --disable-sync --disable-component-update" +
             " --disable-background-networking --disable-background-mode --disable-features=HardwareMediaKeyHandling" + size);
@@ -99,6 +101,37 @@ static class Launcher
         while (InUse(Work)) { Thread.Sleep(250); if (!InUse(Work)) Thread.Sleep(500); }
         return PutAway();
     }
+
+    // When the window's X is clicked, Edge asks its own question about leaving, and the game can't change what it says. The
+    // game has a better one, the same as its Exit button's. So this answers no to Edge's the moment it comes up, and when the
+    // game sees that, it asks its own. Edge's is a small window that belongs to the game's, which can't be used until it's gone.
+    static readonly WinEventProc shown = Shown; // kept here so that it isn't thrown away while Windows is still using it
+    static void Watch()
+    {
+        IntPtr hook = SetWinEventHook(ShowEvent, ShowEvent, IntPtr.Zero, shown, 0, 0, 0);
+        if (hook != IntPtr.Zero) Application.Run();
+    }
+    static void Shown(IntPtr hook, uint what, IntPtr window, int thing, int part, uint thread, uint time)
+    {
+        if (window == IntPtr.Zero || thing != 0 || part != 0) return;
+        IntPtr game = GetWindow(window, OwnerOf);
+        if (game == IntPtr.Zero || IsWindowEnabled(game) || Text(window, true) != "Chrome_WidgetWin_1" || Text(game, true) != "Chrome_WidgetWin_1") return;
+        string name = Text(game, false);
+        if (!name.StartsWith("Winnie") || name.EndsWith("Edge")) return; // someone may have it open in their browser as well
+        ShowWindow(window, 0);
+        PostMessage(window, CloseMessage, IntPtr.Zero, IntPtr.Zero);
+    }
+    static string Text(IntPtr window, bool kind) { var text = new StringBuilder(200); if (kind) GetClassName(window, text, 200); else GetWindowText(window, text, 200); return text.ToString(); }
+
+    const uint ShowEvent = 0x8002, OwnerOf = 4, CloseMessage = 0x10;
+    delegate void WinEventProc(IntPtr hook, uint what, IntPtr window, int thing, int part, uint thread, uint time);
+    [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint first, uint last, IntPtr module, WinEventProc call, uint process, uint thread, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint which);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int how);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr a, IntPtr b);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int most);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int most);
 
     // The file's name as it goes in a web address, where accents and a few signs have to be spelled out.
     static string Address(string file)

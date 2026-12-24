@@ -1,6 +1,6 @@
 # Winnie's Game Shed
 
-**v1.0 RC1**
+**v1.0 RC2**
 
 A collection of tabletop games. There are twelve:
 
@@ -43,7 +43,7 @@ While you play, Edge works in a temporary folder (`%TEMP%\Winnies-Game-Shed-play
 
 The first screen is the inside of the shed, looking towards one corner, with the games in their boxes on a shelf. (In a narrow window you see one wall, straight on, so the boxes stay big enough to read.) Point at a box and it comes forward a little; click it to play. The card under it says how the game's going and has its **Settings**. There's a dartboard on the wall, a card table and two stools under the window, with a mug of coffee on the go, a waste paper basket, a lamp hanging over it, a small electric heater that's on in autumn and winter, and a rug on the floor. The calendar beside the window shows today's date, with a different game for each month. Posters from old tournaments and notes about the games are pinned to the walls, and the clock above the window tells the right time. The last game you played is set out on the table, just as you left it: click the game or the table to walk over and carry on. You play right there, with the rest of the shed still round you. A spider lives in the cobweb in the corner, and goes for a wander every minute or two. (It stays at home if Windows is set to show fewer animations, and **Arachnophobia mode** gets rid of it.) Nothing is put back in quite the same place, so each time you start the games are in a different order and a little crooked on the shelf, there are different posters and notes on the walls, and the darts, the mug, the stools, the basket and the leaves on the floor have moved. The window looks out over a village that changes with the seasons: blossom in spring, flowers in summer, turning leaves in autumn and snow in winter. Every so often it rains, or snows in winter, and clears up again. After dark the cottages light up (see **Evening lighting**). The boxes are all the same size, and go onto more shelves as games are added. **Leave table** brings you back.
 
-**Rules**, at the top of every game, is written for someone who's never played it. It covers what everything's called, how a turn goes, how the game ends and how it's scored, with pictures and examples. The buttons at the top of the window jump to each part.
+**Rules**, at the top of every game, is written for someone who's never played it. It covers what everything's called, how a turn goes, how the game ends and how it's scored, with pictures and examples. It opens as wide as it needs to, and when it still doesn't all fit, the buttons at the top jump to each part.
 
 **Reset**, beside **Exit** on the first screen, puts the Game Shed back to how it was when you first got it, after asking you to confirm. It ends every game, clears the players, scores and results, and puts every setting back.
 
@@ -312,6 +312,7 @@ Battle at Sea:
 
 - **Hide ships between turns** (on): when two people are playing, keeps each player's ships out of sight until they ask to see them.
 - **Take sunk ships off the board** (on): a ship that's been sunk is lifted out, with its pegs, and laid beside the board, as the printed rules say. When off, it stays where it was.
+- **Grey out where ships were sunk** (off): shades the squares on the upright part where a ship you've sunk used to be, so you can see at a glance that they're finished with.
 
 Mahjong:
 
@@ -337,7 +338,7 @@ General settings:
 - **Arachnophobia mode** (off): keeps the spider out of the shed. Only its cobweb is left.
 - **Sound volume**
 - **Background sound** (on): plays recordings of your own, if you've added any. See below.
-- **Ask before exiting** (on)
+- **Ask before exiting** (on): checks before the Game Shed closes, whether you press **Exit** or the X in the corner of the window.
 - **Full screen** (off): fills the display at its native resolution, as a borderless window. F11 does the same. Hold Esc to leave.
 - **Start in full screen** (off): goes full screen every time you open the Game Shed. If you open `game/index.html` in a browser yourself, it has to wait for your first click.
 
@@ -435,7 +436,7 @@ Scores are stored only in the game's `saves` folder.
 | `game/gammon.js` | A game of Backgammon |
 | `game/solids.js` | Helps to build the shapes for the next four games |
 | `game/snakes-rules.js` | The rules of Snakes and Ladders, and how each new board is laid out |
-| `game/snakesboard.js` | The shapes of its board, snakes, ladders and counters |
+| `game/snakesboard.js` | Its board, with the snakes and ladders printed on it, and the shapes of the counters |
 | `game/snakes.js` | A game of Snakes and Ladders |
 | `game/sea-rules.js` | The rules of Battle at Sea and its computer players |
 | `game/seaboard.js` | The shapes of its board, ships and pegs |
