@@ -21,9 +21,26 @@ A collection of tabletop games. There are twelve:
 
 ![Inside the shed](pictures/shed.jpg)
 
-| Five Dice | Draughts | Reversi | Chess | 4 In Line | Peg Solitaire | Dominoes | Backgammon | Snakes and Ladders | Battle at Sea | Mahjong | Letter Grid |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ![Five Dice](pictures/five-dice.jpg) | ![Draughts](pictures/draughts.jpg) | ![Reversi](pictures/reversi.jpg) | ![Chess](pictures/chess.jpg) | ![4 In Line](pictures/4-in-line.jpg) | ![Peg Solitaire](pictures/peg-solitaire.jpg) | ![Dominoes](pictures/dominoes.jpg) | ![Backgammon](pictures/backgammon.jpg) | ![Snakes and Ladders](pictures/snakes-and-ladders.jpg) | ![Battle at Sea](pictures/battle-at-sea.jpg) | ![Mahjong](pictures/mahjong.jpg) | ![Letter Grid](pictures/letter-grid.jpg) |
+<table>
+<tr>
+<td width="25%" align="center"><img src="pictures/five-dice.jpg" width="100%" alt="Five Dice"><br><b>Five Dice</b></td>
+<td width="25%" align="center"><img src="pictures/draughts.jpg" width="100%" alt="Draughts"><br><b>Draughts</b></td>
+<td width="25%" align="center"><img src="pictures/reversi.jpg" width="100%" alt="Reversi"><br><b>Reversi</b></td>
+<td width="25%" align="center"><img src="pictures/chess.jpg" width="100%" alt="Chess"><br><b>Chess</b></td>
+</tr>
+<tr>
+<td width="25%" align="center"><img src="pictures/4-in-line.jpg" width="100%" alt="4 In Line"><br><b>4 In Line</b></td>
+<td width="25%" align="center"><img src="pictures/peg-solitaire.jpg" width="100%" alt="Peg Solitaire"><br><b>Peg Solitaire</b></td>
+<td width="25%" align="center"><img src="pictures/dominoes.jpg" width="100%" alt="Dominoes"><br><b>Dominoes</b></td>
+<td width="25%" align="center"><img src="pictures/backgammon.jpg" width="100%" alt="Backgammon"><br><b>Backgammon</b></td>
+</tr>
+<tr>
+<td width="25%" align="center"><img src="pictures/snakes-and-ladders.jpg" width="100%" alt="Snakes and Ladders"><br><b>Snakes and Ladders</b></td>
+<td width="25%" align="center"><img src="pictures/battle-at-sea.jpg" width="100%" alt="Battle at Sea"><br><b>Battle at Sea</b></td>
+<td width="25%" align="center"><img src="pictures/mahjong.jpg" width="100%" alt="Mahjong"><br><b>Mahjong</b></td>
+<td width="25%" align="center"><img src="pictures/letter-grid.jpg" width="100%" alt="Letter Grid"><br><b>Letter Grid</b></td>
+</tr>
+</table>
 
 ## Running it
 
