@@ -20,14 +20,14 @@ Games.add('dominoes', {
 [data-box=dominoes] b i { font: 900 13.6cqw/1 "Segoe UI Black", "Arial Black", "Franklin Gothic Heavy", var(--print); letter-spacing: -.01em; color: #1d1a18; text-shadow: 0 0 1cqw #f4e8cb, 0 0 1cqw #f4e8cb; }
   `,
   toolbar: `
-    <button type="button" id="domAgain" hidden>Play again</button>
-    <button type="button" id="domNext" hidden>Next round</button>
-    <button type="button" id="domShow" hidden>Show my dominoes</button>
+    <button type="button" id="domAgain" class="go" hidden>Play again</button>
+    <button type="button" id="domNext" class="go" hidden>Next round</button>
+    <button type="button" id="domShow" class="go" hidden>Show my dominoes</button>
     <button type="button" id="domDraw" hidden>Pick up a domino</button>
     <button type="button" id="domKnock" hidden>Knock</button>
-    <button type="button" id="domUndo" hidden>Undo</button>
-    <button type="button" id="domEnd" hidden>End game</button>
-  `, lastly: '<button type="button" id="domEffect" class="quiet" hidden>The Domino effect</button>',
+    <button type="button" id="domUndo" class="dim" hidden>Undo</button>
+    <button type="button" id="domEnd" class="dim" hidden>End game</button>
+  `, lastly: '<button type="button" id="domEffect" class="dim quiet" hidden>The Domino effect</button>',
   settings: `
   <label class="setting"><input type="checkbox" id="setDominoOwn"><span><b>Place them yourself</b>Pick up any domino and put it where you think it goes. It won’t stay there if it doesn’t fit. Nothing lights up, and you’re not told when you can’t go.</span></label>
   <label class="setting"><input type="checkbox" id="setDominoStuck"><span><b>Tell me when I can’t go</b>Says so when none of your dominoes fit, even if you’re placing them yourself. When off, it’s up to you to notice.</span></label>

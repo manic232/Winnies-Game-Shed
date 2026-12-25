@@ -10,9 +10,9 @@ Games.add('fivedive', {
   `,
   toolbar: `
     <button type="button" id="roll"><span id="rollText">Roll</span><span id="rollsLeft" aria-hidden="true"><i></i><i></i><i></i></span></button>
-    <button type="button" id="write" hidden></button>
+    <button type="button" id="write" class="go" hidden></button>
     <button type="button" id="undo" hidden>Undo last score</button>
-    <button type="button" id="endGame" hidden>End game</button>
+    <button type="button" id="endGame" class="dim" hidden>End game</button>
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setHints"><span><b>Show possible scores</b>Pencils in faintly what each open box would score. Leave this off to work it out yourself.</span></label>

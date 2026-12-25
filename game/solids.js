@@ -3,7 +3,7 @@
 // Kinds: 22 is turned on a lathe, 24 is a solid piece, 25 is the same in its second colour, 25.2 is that without a shine, and 27 is flat, like a lining.
 const Solid = (() => {
   const shape = () => ({ v: [], idx: [] }), smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-  function face(m, kind, ...pts) { const s = m.v.length / 9; for (const p of pts) m.v.push(p[0], p[1], p[2], p[3], p[4], p[5], kind, p[6] ?? 0, p[7] ?? 1); for (let i = 1; i < pts.length - 1; i++) m.idx.push(s, s + i, s + i + 1); } // anticlockwise from the side you see
+  const { face } = Rack;
   const block = Rack.block;
   const flat = (m, y, x0, z0, x1, z1, kind = 27) => face(m, kind, ...[[x0, z0], [x0, z1], [x1, z1], [x1, z0]].map(([x, z]) => [x, y, z, 0, 1, 0]));
 

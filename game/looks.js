@@ -117,4 +117,4 @@ const PARTS = Games.each(g => g.parts);
 // The card table that everything's played on. Its own measurements go from the middle of its top: how far across and down the middle of its edging is, half how
 // wide that is and how rounded its corners are, how high the edging and the playing surface are above the middle of the top, and how high the top
 // is off the floor. BACK is how far its middle is from the shed's side wall. K is how many of table3d.js's units (a die is one) go to one of these, and z where its middle is in them.
-const CARDTABLE = { hx: 1.085, hz: 0.945, half: 0.065, corner: 0.085, rim: 0.046, cloth: 0.034, TOP: 1.32, BACK: 1.27, K: 9.6, z: 0.35 };
+const CARDTABLE = { hx: 1.085, hz: 0.945, half: 0.065, corner: 0.085, rim: 0.046, cloth: 0.034, TOP: 1.46, BACK: 1.27, K: 9.6, z: 0.35 };

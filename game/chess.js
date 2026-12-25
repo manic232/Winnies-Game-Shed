@@ -1,7 +1,7 @@
 // A game of chess: the pieces on the board, whose turn it is, and the results.
 // The rules are in chess-rules.js, and the shapes of the pieces in chessmen.js. `app` holds what main.js shares with every game.
 const Chess = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
   const { LIGHT, DARK } = ChessRules, data = store.chess, set = store.settings; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4), clamp = (x, m) => Math.max(-m, Math.min(m, x));
   const PART = { [LIGHT]: 'lightmen', [DARK]: 'darkmen' }, KINDS = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
@@ -241,8 +241,7 @@ const Chess = app => {
       const own = on && p.b[sq] * g.turn > 0; n.hidden = !on || !own && !picked; if (n.hidden) return;
       const [x, z] = centre(sq), h = SQUARE / 2, k = Math.abs(p.b[sq]), [r, tall] = k && (own || ends.has(sq)) ? size(k) : [0, 0], up = picked?.sq === sq ? 0.3 : 0;
       const pts = [[-h, 0, h], [h, 0, h], [h, 0, -h], ...(tall ? [[r * 0.75, tall + up, 0], [-r * 0.75, tall + up, 0]] : []), [-h, 0, -h]].map(([dx, y, dz]) => Table3D.toScreen([x + dx, y, z + dz]));
-      const l = Math.min(...pts.map(a => a[0])), t = Math.min(...pts.map(a => a[1])), e = Math.max(...pts.map(a => a[0])), d = Math.max(...pts.map(a => a[1]));
-      Object.assign(n.style, { left: l + 'px', top: t + 'px', width: e - l + 'px', height: d - t + 'px', zIndex: Math.round((z + 10) * 10), clipPath: `polygon(${pts.map(a => `${(a[0] - l).toFixed(1)}px ${(a[1] - t).toFixed(1)}px`).join()})` });
+      shapeTo(n, pts, Math.round((z + 10) * 10));
       n.setAttribute('aria-label', `${ChessRules.nameOf(sq)}, ${k ? `${nameOf(Math.sign(p.b[sq]))}’s ${KINDS[k]}` : 'empty'}`); n.setAttribute('aria-pressed', picked?.sq === sq);
     });
   }
@@ -332,15 +331,15 @@ const Chess = app => {
   function show() { active = true; run++; busy = false; picked = drag = null; note = ''; showMen(); refresh(); computerTurn(); }
   function hide() { active = false; run++; picked = drag = null; buttons.forEach(b => { b.hidden = true; }); Table3D.setHints([]); }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
-    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+    erase(data, id, kept);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) show(); else views = []; }
   }
 
   // ---- results ----
   const played = id => data.games.filter(x => x.ids.includes(id)), wonBy = (x, id) => x.winner && x.ids[x.winner === LIGHT ? 0 : 1] === id;
-  function summary(id) { const list = played(id); return list.length ? `Won ${list.filter(x => wonBy(x, id)).length} of ${list.length}` : 'No games yet'; }
+  function summary(id) { const list = played(id); return tally(list.filter(x => wonBy(x, id)).length, list.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const people = everyone().map(p => {
       const list = played(p.id), won = list.filter(x => wonBy(x, p.id)), drawn = list.filter(x => !x.winner).length;
       return { p, n: list.length, won: won.length, drawn, lost: list.length - won.length - drawn, mates: won.filter(x => x.mate).length };

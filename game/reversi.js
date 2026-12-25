@@ -1,7 +1,7 @@
 // A game of Reversi: the discs on the board and in the piles beside it, whose turn it is, and the results.
 // The rules are in reversi-rules.js. `app` holds what main.js shares with every game.
 const Reversi = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
   const { DARK, LIGHT } = ReversiRules, data = store.reversi, set = store.settings; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4);
   const PART = { [DARK]: 'darkside', [LIGHT]: 'lightside' }, PILES = 30, HIGH = 5; // discs in each player's piles at the start, and in each pile
@@ -172,19 +172,15 @@ const Reversi = app => {
   pile.addEventListener('pointerdown', grab); pile.addEventListener('pointerenter', () => { if (!drag) glow(0.8); }); pile.addEventListener('pointerleave', () => { if (!drag) glow(0); });
   $('squares').append(pile);
 
-  function over_(n, pts, z) { // lays a button over a shape on the screen
-    const l = Math.min(...pts.map(p => p[0])), t = Math.min(...pts.map(p => p[1])), r = Math.max(...pts.map(p => p[0])), d = Math.max(...pts.map(p => p[1]));
-    Object.assign(n.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: d - t + 'px', zIndex: z, clipPath: `polygon(${pts.map(p => `${(p[0] - l).toFixed(1)}px ${(p[1] - t).toFixed(1)}px`).join()})` });
-  }
   function placeButtons() { // invisible, over each empty square and the next disc in the pile
     const on = canPlay(), b = on && board();
     buttons.forEach((n, sq) => {
       n.hidden = !on || !!b[sq]; if (n.hidden) return;
-      const [x, z] = centre(sq), h = SQUARE / 2; over_(n, [[-h, h], [h, h], [h, -h], [-h, -h]].map(([dx, dz]) => Table3D.toScreen([x + dx, 0, z + dz])), 100);
+      const [x, z] = centre(sq), h = SQUARE / 2; shapeTo(n, [[-h, h], [h, h], [h, -h], [-h, -h]].map(([dx, dz]) => Table3D.toScreen([x + dx, 0, z + dz])), 100);
       n.setAttribute('aria-label', `${'ABCDEFGH'[ReversiRules.colOf(sq)]}${ReversiRules.rowOf(sq) + 1}, empty`);
     });
     const i = on ? nextFrom(g.turn) : -1; pile.hidden = i < 0; if (i < 0) return;
-    const p = g.discs[i].p, r = DISC.r + 0.05; over_(pile, Array.from({ length: 12 }, (_, k) => k * Math.PI / 6).map(a => Table3D.toScreen([p[0] + Math.cos(a) * r, p[1] + (Math.sin(a) > 0 ? -DISC.h : DISC.h), p[2] + Math.sin(a) * r])), 101);
+    const p = g.discs[i].p, r = DISC.r + 0.05; shapeTo(pile, Array.from({ length: 12 }, (_, k) => k * Math.PI / 6).map(a => Table3D.toScreen([p[0] + Math.cos(a) * r, p[1] + (Math.sin(a) > 0 ? -DISC.h : DISC.h), p[2] + Math.sin(a) * r])), 101);
   }
   function showHints() {
     if (!active) return; const can = canPlay() ? legal().map(m => m.sq) : [];
@@ -256,15 +252,15 @@ const Reversi = app => {
   function show() { active = true; run++; busy = false; drag = null; hover = -1; note = ''; showDiscs(); refresh(); computerTurn(); }
   function hide() { active = false; run++; drag = null; for (const b of [...buttons, pile]) b.hidden = true; Table3D.setHints([]); }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
-    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+    erase(data, id, kept);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) show(); else views = []; }
   }
 
   // ---- results ----
   const played = id => data.games.filter(x => x.ids.includes(id)), wonBy = (x, id) => x.winner && x.ids[x.winner === DARK ? 0 : 1] === id;
-  function summary(id) { const list = played(id); return list.length ? `Won ${list.filter(x => wonBy(x, id)).length} of ${list.length}` : 'No games yet'; }
+  function summary(id) { const list = played(id); return tally(list.filter(x => wonBy(x, id)).length, list.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const people = everyone().map(p => {
       const list = played(p.id), won = list.filter(x => wonBy(x, p.id)), drawn = list.filter(x => !x.winner).length, most = won.filter(x => !x.resigned).map(x => Math.abs(x.count[0] - x.count[1]));
       return { p, n: list.length, won: won.length, drawn, lost: list.length - won.length - drawn, lead: most.length ? Math.max(...most) : '–' };

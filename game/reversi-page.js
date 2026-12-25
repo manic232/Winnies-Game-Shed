@@ -19,9 +19,9 @@ Games.add('reversi', {
 [data-box=reversi] b i { font-style: normal; color: #0000; background: linear-gradient(90deg, #f1e9d4 50%, #17171a 50%); background-clip: text; -webkit-background-clip: text; display: block; }
   `,
   toolbar: `
-    <button type="button" id="revAgain" hidden>Play again</button>
-    <button type="button" id="revUndo" hidden>Undo last move</button>
-    <button type="button" id="revResign" hidden>Resign</button>
+    <button type="button" id="revAgain" class="go" hidden>Play again</button>
+    <button type="button" id="revUndo" class="dim" hidden>Undo last move</button>
+    <button type="button" id="revResign" class="dim" hidden>Resign</button>
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setSquares"><span><b>Show possible moves</b>Lights up every square where you can put a disc. Leave this off to find them yourself.</span></label>

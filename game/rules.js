@@ -92,5 +92,5 @@ const Rules = (() => {
     return b[0] % 6 + 1;
   }
 
-  return { UPPER, LOWER, ALL, NAMES, HOW, newCard, isOpen, isFive, isJoker, earnsBonus, legal, score, apply, totals, filled, isDone, rollDie };
+  return { UPPER, LOWER, ALL, NAMES, HOW, newCard, isOpen, isJoker, earnsBonus, legal, score, apply, totals, filled, isDone, rollDie };
 })();

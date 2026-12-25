@@ -107,5 +107,5 @@ const Cards = (() => {
   const lean = (k, seed = 1) => { const a = Math.sin(k * 12.9898 + seed * 78.233) * 43758.5453, r = a - Math.floor(a), b = Math.sin(k * 39.346 + seed * 11.135) * 24634.6345, q = b - Math.floor(b); const far = v => (v - 0.5) * (0.6 + 0.8 * Math.abs(v - 0.5) * 2); return [far(r) * 0.052, far(q) * 0.0115, far(r * 7 % 1) * 0.011]; }; // turn, across, down. Most are nearly straight, and a few aren't
   const backOf = (k, seed = 1) => { const a = Math.sin(k * 91.73 + seed * 47.11) * 9631.77; return 52 + Math.floor((a - Math.floor(a)) * BACKS); }; // which of the backs it has, so that they can't be told apart by it from one game to the next
 
-  return { W, H, ROUND, THICK, COLS, ROWS, cell, rank, suitOf, red, called, NAMES, SUITS, column, stock, waste, home, fan, spread, outline, suit, front, back, sheet, use, shuffled, lean, backOf, EDGE };
+  return { W, H, ROUND, THICK, COLS, ROWS, cell, rank, red, called, NAMES, SUITS, column, stock, waste, home, fan, spread, outline, suit, front, back, sheet, use, shuffled, lean, backOf, EDGE };
 })();

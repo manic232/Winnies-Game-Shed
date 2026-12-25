@@ -15,9 +15,9 @@ Games.add('peg', {
 [data-box=peg] b { top: 0; padding: 2.6cqw 0 3.2cqw; background: linear-gradient(#f6ead0, #ead7b1); border-bottom: .9cqw solid #7b2f4f; font: italic 700 14.4cqw/1 Candara, "Gill Sans MT", "Trebuchet MS", var(--print); color: #7b2f4f; text-shadow: 0 .4cqw 0 #fff8; }
   `,
   toolbar: `
-    <button type="button" id="pegAgain" hidden>Play again</button>
-    <button type="button" id="pegUndo" hidden>Undo last jump</button>
-    <button type="button" id="pegGiveUp" hidden>Give up</button>
+    <button type="button" id="pegAgain" class="go" hidden>Play again</button>
+    <button type="button" id="pegUndo" class="dim" hidden>Undo last jump</button>
+    <button type="button" id="pegGiveUp" class="dim" hidden>Give up</button>
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setPegMoves"><span><b>Show possible jumps</b>Lights up the pegs that can jump, and where the one you’ve picked up can go.</span></label>

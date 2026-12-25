@@ -2,7 +2,7 @@
 // The rules are in draughts-rules.js, and the pieces thrown beside the board in toss.js.
 // `app` holds what main.js shares with every game.
 const Draughts = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
   const { DARK, LIGHT } = DraughtsRules;
   const data = store.draughts; // { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4);
@@ -292,8 +292,7 @@ const Draughts = app => {
       n.hidden = !on || !(b[sq] * g.turn > 0 || picked && (!b[sq] || sq === picked.sq)); if (n.hidden) return;
       const [x, z] = centre(sq), h = SQUARE / 2, tall = sq === here ? held * 2 * PIECE.h + (picked.done.length ? 0 : 0.3) : Math.abs(b[sq]) * 2 * PIECE.h;
       const pts = [[-h, 0, h], [h, 0, h], [h, 0, -h], [h * 0.8, tall, -h * 0.75], [-h * 0.8, tall, -h * 0.75], [-h, 0, -h]].map(([dx, y, dz]) => Table3D.toScreen([x + dx, y, z + dz]));
-      const l = Math.min(...pts.map(p => p[0])), t = Math.min(...pts.map(p => p[1])), r = Math.max(...pts.map(p => p[0])), d = Math.max(...pts.map(p => p[1]));
-      Object.assign(n.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: d - t + 'px', zIndex: Math.round((z + 10) * 10), clipPath: `polygon(${pts.map(p => `${(p[0] - l).toFixed(1)}px ${(p[1] - t).toFixed(1)}px`).join()})` });
+      shapeTo(n, pts, Math.round((z + 10) * 10));
       n.setAttribute('aria-label', `Square ${sq + 1}, ${b[sq] ? `${nameOf(Math.sign(b[sq]))}’s ${Math.abs(b[sq]) === 2 ? 'king' : 'piece'}` : 'empty'}`); n.setAttribute('aria-pressed', picked?.sq === sq);
     });
   }
@@ -395,18 +394,15 @@ const Draughts = app => {
   }
   function hide() { active = false; run++; picked = drag = null; buttons.forEach(b => { b.hidden = true; }); Table3D.setHints([]); }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
-    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+    erase(data, id, kept);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) show(); else views = []; }
   }
 
   // ---- results ----
   const played = id => data.games.filter(x => x.ids.includes(id)), wonBy = (x, id) => x.winner && x.ids[x.winner === DARK ? 0 : 1] === id;
-  function summary(id) { // for the list of players
-    const list = played(id), won = list.filter(x => wonBy(x, id)).length;
-    return list.length ? `Won ${won} of ${list.length}` : 'No games yet';
-  }
+  function summary(id) { const list = played(id); return tally(list.filter(x => wonBy(x, id)).length, list.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const people = everyone().map(p => {
       const list = played(p.id), won = list.filter(x => wonBy(x, p.id)).length, drawn = list.filter(x => !x.winner).length;
       return { p, n: list.length, won, drawn, lost: list.length - won - drawn, took: list.reduce((a, x) => a + x.taken[x.ids.indexOf(p.id)], 0) };

@@ -7,7 +7,7 @@ const Pegboard = (() => {
   const KIND = 23, PIN = 22, ROUND = 0.075, FILLET = 0.34, STEP = 0.09, HALF = 0.28; // FILLET softens the inside corners; HALF is half the square round each hole that's drilled separately
   const shape = () => ({ v: [], idx: [] });
   // Corners: [x, y, z, nx, ny, nz, how much of an edge it is, how open to the light it is], anticlockwise from the side you see.
-  function face(m, kind, ...pts) { const s = m.v.length / 9; for (const p of pts) m.v.push(p[0], p[1], p[2], p[3], p[4], p[5], kind, p[6] ?? 0, p[7] ?? 1); for (let i = 1; i < pts.length - 1; i++) m.idx.push(s, s + i, s + i + 1); }
+  const { face } = Rack;
   const toLine = (x, z, [a, b, c, d]) => { const u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); return Math.hypot(x - a - u * t, z - b - v * t); };
 
   // Where everything is on this board: its holes, how far it reaches, and two boxes that cover most of it.

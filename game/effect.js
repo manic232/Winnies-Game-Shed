@@ -61,22 +61,43 @@ const Topple = (() => {
 
 const DominoEffect = app => {
   const { $, look, calm, confetti } = app, SPACE = 0.62, MOST = 160, SPEED = 0.55, root = document.documentElement, table = $('table'); // SPEED: a little slower than real life, or it'd be over too soon
-  let on = false, list = [], state = 'build', hand = null, over = -1, back = null, spoke = '', loop = 0; // state: 'build', 'fall' while they're going over, or 'done'
+  let on = false, list = [], first = null, state = 'build', hand = null, over = -1, back = null, spoke = '', loop = 0; // first: the one at the start of the line; state: 'build', 'fall' while they're going over, 'done', or 'swap' while they're coming or going
 
   const pose = b => { const { up, out, side, mid } = Topple.solid(b), m = [side, out, up]; // as a turn of the domino, which is made lying down
     const t = m[0][0] + m[1][1] + m[2][2]; let q; if (t > 0) { const s = Math.sqrt(t + 1) * 2; q = [(m[1][2] - m[2][1]) / s, (m[2][0] - m[0][2]) / s, (m[0][1] - m[1][0]) / s, s / 4]; }
     else { const i = m[0][0] > m[1][1] && m[0][0] > m[2][2] ? 0 : m[1][1] > m[2][2] ? 1 : 2, j = (i + 1) % 3, k = (i + 2) % 3, s = Math.sqrt(Math.max(0, 1 + m[i][i] - m[j][j] - m[k][k])) * 2; q = [0, 0, 0, (m[j][k] - m[k][j]) / s]; q[i] = s / 4; q[j] = (m[i][j] + m[j][i]) / s; q[k] = (m[i][k] + m[k][i]) / s; }
     return { p: [mid[0], TABLE_Y + mid[1] + (b.up || 0), mid[2]], q }; };
-  const draw = () => Table3D.setPieces(list.map((b, i) => Object.assign(b.view, pose(b), { glow: state === 'build' ? i === over ? 0.35 : i === 0 ? 1.1 : 0 : 0 })));
+  const draw = () => Table3D.setPieces(list.map((b, i) => Object.assign(b.view, pose(b), { glow: state === 'build' ? i === over ? 0.35 : b === first ? 1.1 : 0 : 0 })));
   const click = (power, x) => Sound.piece(LOOKS.bones[look.bones].sound, LOOKS.table[look.table].sound, power, x);
-  let made = 0; const add = (x, z, turn) => { const b = Topple.stand(x, z, turn); if (list.length >= MOST || !fits(b)) return null; b.id = ++made; b.view = { side: 'bones', tile: (made * 11) % 28, seed: made % 23 + 1, over: true }; list.push(b); click(0.28, x); return b; };
+  let made = 0; const add = (x, z, turn) => { const b = Topple.stand(x, z, turn); if (list.length >= MOST || !fits(b)) return null; b.id = b.seq = ++made; b.view = { side: 'bones', tile: (made * 11) % 28, seed: made % 23 + 1, over: true }; list.push(b); first ??= b; click(0.28, x); return b; };
   const fits = (b, but) => Math.abs(b.x) < 8.5 && b.z > -4.8 && b.z < 4.6 && !list.some(o => o !== but && Topple.overlap(o, b));
+
+  // ---- which one's at the start ---- `seq` is the order they're in. One put down in front of the first comes before it.
+  const REACHES = BONE.l * 1.05, far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  function lineOf(from, all = list) { // everything that `from` is in a line with, as the shortest way of joining them up: who's next to whom
+    const next = new Map([[from, []]]), left = new Map(all.filter(b => b !== from).map(b => [b, [far(from, b), from]]));
+    while (left.size) { let b = null, d = REACHES; for (const [o, [e]] of left) if (e < d) { b = o; d = e; } if (!b) break; const to = left.get(b)[1]; next.get(to).push(b); next.set(b, [to]); left.delete(b); for (const [o, was] of left) { const e = far(b, o); if (e < was[0]) left.set(o, [e, b]); } }
+    return next;
+  }
+  function startOf(next) { // the end that most of them follow on from. A ring starts with whichever went down first
+    const all = [...next.keys()], oldest = all.reduce((a, b) => b.seq < a.seq ? b : a), tips = all.filter(b => next.get(b).length === 1); if (tips.length < 2 || tips.length === 2 && all.length > 4 && far(...tips) < REACHES) return oldest;
+    const follows = tip => { let n = 0; const go = [[tip, null]]; while (go.length) { const [b, from] = go.pop(); for (const o of next.get(b)) if (o !== from) { n += o.seq > b.seq ? 1 : -1; go.push([o, b]); } } return n; };
+    return tips.map(b => [follows(b), b]).sort((a, b) => b[0] - a[0] || a[1].seq - b[1].seq)[0][1];
+  }
+  const leftOf = (a, b) => b.x - a.x > Math.abs(b.z - a.z); // with only two to go by, a line starts on the left
+  function inFront(b) { // it's been put down by itself: does it go before the others?
+    const rest = list.filter(o => o !== b), near = rest.reduce((a, o) => !a || far(o, b) < far(a, b) ? o : a, null); if (!near || far(near, b) > REACHES) return; const next = lineOf(near, rest), start = startOf(next), second = next.get(start)[0];
+    if (near !== start || !second || far(b, second) < far(b, start) || far(b, second) < far(start, second)) return; const least = () => Math.min(...list.map(o => o.seq)) - 1;
+    if (next.size === 2 && leftOf(second, start)) { second.seq = least(); b.seq = ++made; } // the second one was in front of the first, and this goes on from there
+    else b.seq = least();
+  }
+  function sortOut() { if (!list.length) { first = null; return; } const next = lineOf(list.reduce((a, b) => b.seq < a.seq ? b : a)); first = startOf(next); if (next.size === 2) { const o = next.get(first)[0]; if (leftOf(o, first)) first = o; } }
 
   function tell() {
     const n = list.length, fell = list.filter(Topple.down).length;
     $('status').textContent = spoke || (state === 'fall' ? 'There they go…' : state === 'done' ? fell === n ? n > 1 ? `All ${n} fell!` : 'Down it goes. Try it with a few more.' : `${fell} of ${n} fell. Stand them up again and close the gap.`
       : !n ? 'Drag across the table to stand dominoes in a line, or click to put down one at a time.' : `${n} ${n === 1 ? 'domino' : 'dominoes'}. Drag one to move it, turn it with the mouse wheel, or right-click to take it away.`);
-    $('fxTopple').hidden = state !== 'build'; $('fxTopple').disabled = !n; $('fxStand').hidden = state !== 'done'; $('fxClear').disabled = !n || state === 'fall'; app.fits();
+    $('fxTopple').hidden = state !== 'build'; $('fxTopple').disabled = !n; $('fxStand').hidden = state !== 'done'; $('fxClear').disabled = !n || state === 'fall' || state === 'swap'; $('fxBack').disabled = state === 'swap'; app.fits();
   }
 
   // ---- putting them out ----
@@ -98,22 +119,22 @@ const DominoEffect = app => {
       else if (hand.last) { const off = Math.atan2(Math.sin(turn - hand.last.turn), Math.cos(turn - hand.last.turn)), was = hand.last.turn; hand.last.turn += off / 2; if (!fits(hand.last, hand.last)) hand.last.turn = was; } // the one at a bend faces halfway
       hand.last = add(...next, turn); hand.from = next;
     }
-    if (list.length >= MOST) spoke = 'That’s all the dominoes there are!'; draw(); tell();
+    if (list.length >= MOST) spoke = 'That’s all the dominoes there are!'; sortOut(); draw(); tell();
   });
   function drop(e) {
-    if (!hand) return; const h = hand; hand = null; if (h.b) { h.b.up = 0; if (h.moved) click(0.3, h.b.x); }
-    else if (!h.line && e) { const near = list.at(-1), far = near && Math.hypot(h.from[0] - near.x, h.from[1] - near.z); add(...h.from, near && far < 2.5 ? Math.atan2(h.from[0] - near.x, h.from[1] - near.z) : Math.PI / 2); }
-    draw(); tell();
+    if (!hand) return; const h = hand; hand = null; if (h.b) { h.b.up = 0; if (h.moved) { click(0.3, h.b.x); if (list.length > 1) { h.b.seq = ++made; inFront(h.b); } } }
+    else if (!h.line && e) { const last = list.reduce((a, b) => !a || b.id > a.id ? b : a, null), b = add(...h.from, last ? last.turn : Math.PI / 2); if (b) inFront(b); } // facing the same way as the last one, ready to be turned
+    sortOut(); draw(); tell();
   }
   table.addEventListener('pointerup', drop); table.addEventListener('pointercancel', () => drop()); table.addEventListener('pointerleave', () => { if (on && !hand) point(-1); });
   table.addEventListener('wheel', e => { if (!on || state !== 'build') return; const b = hand?.b || list[under(e)]; if (!b) return; const to = { ...b, turn: b.turn + Math.sign(e.deltaY) * 0.15 }; if (fits(to, b)) { b.turn = to.turn; draw(); } }, { passive: true });
-  table.addEventListener('contextmenu', e => { if (!on) return; e.preventDefault(); if (state !== 'build') return; const i = under(e); if (i >= 0) { hand = null; over = -1; click(0.2, list[i].x); list.splice(i, 1); draw(); tell(); } });
+  table.addEventListener('contextmenu', e => { if (!on) return; e.preventDefault(); if (state !== 'build') return; const i = under(e); if (i >= 0) { hand = null; over = -1; click(0.2, list[i].x); list.splice(i, 1); sortOut(); draw(); tell(); } });
 
   // ---- and knocking them down ----
   function topple() {
-    if (state !== 'build' || !list.length) return; state = 'fall'; over = -1; table.style.cursor = ''; spoke = ''; tell(); const [a, b] = list, mine = ++loop; for (const d of list) { d.lean = d.spin = 0; d.up = 0; }
+    if (state !== 'build' || !list.length) return; state = 'fall'; over = -1; table.style.cursor = ''; spoke = ''; tell(); const a = first, b = lineOf(a).get(a)[0], mine = ++loop; for (const d of list) { d.lean = d.spin = 0; d.up = 0; }
     const way = b && Math.sin(a.turn) * (b.x - a.x) + Math.cos(a.turn) * (b.z - a.z) < 0 ? -1 : 1; let heard = 0, then = performance.now(), owed = 0;
-    const game = Topple.run(list, way, (power, x, floor) => { const now = performance.now(); if (now - heard < 14) return; heard = now; click((floor ? 0.12 : 0.16) + 0.5 * power, x); });
+    const game = Topple.run([a, ...list.filter(d => d !== a)], way, (power, x, floor) => { const now = performance.now(); if (now - heard < 14) return; heard = now; click((floor ? 0.12 : 0.16) + 0.5 * power, x); });
     const frame = now => {
       if (mine !== loop) return; owed += Math.min(0.05, (now - then) / 1000) * SPEED; then = now; let done = false; if (document.querySelector('dialog[open]')) owed = 0;
       const until = now + 14; while (owed > game.DT && !done) { done = game.step(); owed -= game.DT; if (performance.now() > until) owed = 0; } // a slow PC sees it in slow motion
@@ -121,20 +142,28 @@ const DominoEffect = app => {
     }; requestAnimationFrame(frame);
   }
   async function standUp() {
-    if (state !== 'done') return; const mine = ++loop, from = list.map(b => b.lean), n = list.length; state = 'up'; tell(); $('fxStand').hidden = true;
+    if (state !== 'done') return; const mine = ++loop; list.sort((a, b) => a.seq - b.seq); const from = list.map(b => b.lean), n = list.length; state = 'up'; tell(); $('fxStand').hidden = true;
     await Table3D.animate(calm.matches ? 60 : 900, t => { if (mine !== loop) return; list.forEach((b, i) => { const u = Math.max(0, Math.min(1, t * 1.8 - (1 - i / n) * 0.8)); b.spin = 0; b.lean = from[i] * (1 - u * u * (3 - 2 * u)); }); draw(); });
     if (mine !== loop) return; for (const b of list) b.lean = 0; state = 'build'; click(0.3, 0); draw(); tell();
   }
   $('fxTopple').onclick = topple; $('fxStand').onclick = standUp; $('fxBack').onclick = () => leave();
-  $('fxClear').onclick = () => { loop++; list = []; state = 'build'; spoke = ''; over = -1; draw(); tell(); };
-  addEventListener('keydown', e => { if (on && e.key === 'Escape' && !document.querySelector('dialog[open]')) leave(); });
+  $('fxClear').onclick = () => { loop++; list = []; first = null; state = 'build'; spoke = ''; over = -1; draw(); tell(); };
+  addEventListener('keydown', e => { if (on && state !== 'swap' && e.key === 'Escape' && !document.querySelector('dialog[open]')) leave(); });
 
-  function enter(then) {
-    on = true; back = then; root.dataset.effect = 'on'; $('gameTitle').textContent = 'The Domino effect'; wide = Table3D.wide; Table3D.setWide(false); loop++; hand = null; if (state !== 'build') { state = 'build'; for (const b of list) b.lean = b.spin = 0; }
-    Table3D.setBones({ wide: 8.65, slots: [] }); spoke = ''; tell(); app.layout(); draw();
+  // ---- to and from the game ---- Both use the same dominoes: those that are wanted go straight to their new places, and the rest are gathered up by whoever's playing.
+  const aside = (v, i) => { const p = [v.p[0] * 0.7, 3 + i % 5 * 0.3, 10]; while (p[2] < 40 && Table3D.toScreen([p[0], p[1], p[2] - 2])[1] < innerHeight) p[2] += 1; return { p, q: v.q }; }; // just out of sight, on our side of the table
+  async function swap(from, to) { // both are lists of dominoes, with where they are
+    const mine = ++loop; state = 'swap'; hand = null; over = -1; table.style.cursor = ''; tell(); const left = [...from], going = to.map((b, i) => { const k = left.findIndex(a => a.tile === b.tile); return { ...b, glow: 0, a: k >= 0 ? left.splice(k, 1)[0] : aside(b, i), b, hop: k >= 0 ? 0.9 : 0 }; }); left.forEach((a, i) => going.push({ ...a, glow: 0, a, b: aside(a, i), hop: 0 }));
+    const order = going.map((g, i) => [g, i * 7 % going.length / Math.max(1, going.length)]), ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }; let clicks = 0;
+    if (order.length) await Table3D.animate(calm.matches ? 60 : 720, t => { if (mine !== loop) return; for (const [g, late] of order) { const u = ease(t * 1.45 - late * 0.45); g.p = g.a.p.map((v, k) => v + (g.b.p[k] - v) * u + (k === 1 ? Math.sin(u * Math.PI) * g.hop : 0)); g.q = Q.slerp(g.a.q, g.b.q, u); } if (to.length && t > 0.55 + clicks * 0.09 && clicks < 4) { clicks++; click(0.12 + Math.random() * 0.12, (Math.random() - 0.5) * 8); } Table3D.setPieces(going); });
+    return mine === loop;
   }
-  let wide = false; // whether the game was being seen from further back
-  function off() { if (!on) return; on = false; Table3D.setWide(wide); loop++; hand = null; table.style.cursor = ''; delete root.dataset.effect; } // whatever comes next puts its own things out
-  function leave() { const then = back; off(); $('gameTitle').textContent = 'Dominoes'; then(); app.layout(); }
+  // now: the game's dominoes as they are; then: puts the game back; back to: where they'll all be then.
+  async function enter(now, to, then) {
+    on = true; back = { to, then }; root.dataset.effect = 'on'; $('gameTitle').textContent = 'The Domino effect'; for (const b of list) b.lean = b.spin = b.up = 0; Table3D.setBones({ slots: [] }); spoke = ''; app.layout();
+    if (await swap(now, list.map(b => ({ ...b.view, ...pose(b) })))) { state = 'build'; sortOut(); draw(); tell(); }
+  }
+  function off() { if (!on) return; on = false; loop++; hand = null; state = 'build'; for (const b of list) b.lean = b.spin = b.up = 0; table.style.cursor = ''; delete root.dataset.effect; } // whatever comes next puts its own things out
+  async function leave() { if (state === 'swap') return; const { to, then } = back; if (await swap(list.map(b => ({ ...b.view, ...pose(b) })), to())) { off(); $('gameTitle').textContent = 'Dominoes'; then(); app.layout(); } }
   return { enter, off, get on() { return on; }, get list() { return list; }, get state() { return state; } };
 };

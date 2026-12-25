@@ -1,7 +1,7 @@
 // A game of Dominoes: everyone's dominoes standing round the table, the line in the middle, the spare ones beside it, and the results.
 // The rules of the six games are in domino-rules.js, and the shapes and where the line goes in bones.js. `app` holds what main.js shares with every game.
 const Dominoes = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm } = app, D = DominoRules, { GAMES, TILES, DOUBLE } = D;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app, D = DominoRules, { GAMES, TILES, DOUBLE } = D;
   const data = store.dominoes, set = store.settings; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   const FLAT = TABLE_Y + BONE.h / 2, TALL = TABLE_Y + BONE.l / 2, GAP = 0.70, HELD = 1.15; // the middle of one lying down and of one standing up; between two in a row; how high one's carried
@@ -195,8 +195,8 @@ const Dominoes = app => {
   }
   const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   function cover(b, { p, q }, high, room = 0.02) { // lies a button over the face of a domino, with a little `room` round it
-    const pts = CORNERS.map(([x, z]) => Table3D.toScreen(Q.rot(q, [x * (BONE.w / 2 + room), high, z * (BONE.l / 2 + room)]).map((v, i) => v + p[i]))), l = Math.min(...pts.map(p => p[0])), t = Math.min(...pts.map(p => p[1]));
-    Object.assign(b.style, { left: l + 'px', top: t + 'px', width: Math.max(...pts.map(p => p[0])) - l + 'px', height: Math.max(...pts.map(p => p[1])) - t + 'px', clipPath: `polygon(${pts.map(p => `${(p[0] - l).toFixed(1)}px ${(p[1] - t).toFixed(1)}px`).join()})` });
+    const pts = CORNERS.map(([x, z]) => Table3D.toScreen(Q.rot(q, [x * (BONE.w / 2 + room), high, z * (BONE.l / 2 + room)]).map((v, i) => v + p[i])));
+    shapeTo(b, pts);
   }
   function placeButtons() {
     const on = canPlay(), at = on ? poses() : [], draws = on && (alone() ? spareLeft() : D.canDraw(s())), list = places();
@@ -253,7 +253,7 @@ const Dominoes = app => {
     $('domAgain').hidden = !!g && !done; $('domAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('dominoes', done);
     $('domNext').hidden = !g || over || !s().end || busy || !!g.net && !g.host; $('domShow').hidden = !cover_; if (cover_) $('domShow').textContent = `${nameOf(s().turn)}, show my dominoes`; $('domDraw').hidden = !pick; $('domKnock').hidden = !stuck || pick; $('domDraw').textContent = alone() ? 'Take a spare one' : 'Pick up a domino'; for (const b of ['domDraw', 'domKnock']) $(b).classList.toggle('quiet', alone());
     $('domUndo').hidden = !g || over || !g.past?.length; $('domUndo').disabled = busy || !!g && !s().end && isCpu(s().turn); $('domEnd').hidden = !g || over; $('domEnd').disabled = busy;
-    $('domEffect').hidden = !Table3D.wide || busy; $('status').textContent = message(list, pick); light(); if (!app.fits()) placeButtons();
+    $('domEffect').hidden = busy; $('status').textContent = message(list, pick); light(); if (!app.fits()) placeButtons();
   }
   function message(list, pick) {
     if (!g) return 'Choose who’s playing to start a game.'; const p = s().turn, add = x => [said, x].filter(Boolean).join(' ');
@@ -280,22 +280,22 @@ const Dominoes = app => {
   // ---- starting ----
   async function start(ids) {
     if (Online.far(ids) && !await Online.agree('dominoes', ids)) return; 
-    ids = [...ids].slice(0, 4); over = false; picked = 0; const game = kind(), pairs = paired(ids);
+    if (effect.on) { effect.off(); $('gameTitle').textContent = 'Dominoes'; active = true; views = []; } ids = [...ids].slice(0, 4); over = false; picked = 0; const game = kind(), pairs = paired(ids);
     g = data.current = { ids, near: 0, slots: {}, sheet: 1 + Math.floor(Math.random() * 1e6), s: D.fresh(game, ids.length, pairs, !!set.dominoOne), ...(set.dominoOwn ? { own: 1 } : {}) }; if (g.ids.some(Online.isFriend)) { D.deal(s(), -1); Online.begun('dominoes', g, { s: x => fair(x) && x.round === 1 && x.scores.join() === '0,0' }); } data.lineup = [...ids]; newRound(-1, !!g.net);
   }
-  function show() { active = true; run++; busy = false; drag = null; note = ''; hover = -1; seen = false; put(); refresh(); if (inRound()) onwards(); else awaitDeal(); }
-  const effect = DominoEffect(app); $('domEffect').onclick = () => { if (!active || busy) return; hide(); effect.enter(show); };
+  function show() { if (effect.on) return; active = true; run++; busy = false; drag = null; note = ''; hover = -1; seen = false; put(); refresh(); if (inRound()) onwards(); else awaitDeal(); }
+  const effect = DominoEffect(app); $('domEffect').onclick = () => { if (!active || busy) return; const now = views.map(v => ({ ...v })); hide(); effect.enter(now, () => { seen = false; const at = poses(); return TILES.map((_, t) => ({ ...at[t], side: 'bones', tile: t, seed: t % 23 + 1 })); }, show); };
   function hide() { effect.off(); active = false; run++; drag = null; sel = -1; picked = 0; for (const b of [...tiles, ...holes, ...cards]) b.hidden = true; }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
-    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+    erase(data, id, kept);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else views = []; }
   }
 
   // ---- results ----
   const wonBy = (x, id) => x.winner >= 0 && x.ids.some((i, p) => i === id && (x.pairs ? p % 2 : p) === x.winner), played = id => data.games.filter(x => x.ids.includes(id));
-  function summary(id) { const list = played(id); return list.length ? `Won ${list.filter(x => wonBy(x, id)).length} of ${list.length}` : 'No games yet'; }
+  function summary(id) { const list = played(id); return tally(list.filter(x => wonBy(x, id)).length, list.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const people = everyone().map(p => { const list = played(p.id), won = list.filter(x => wonBy(x, p.id)).length, fav = Object.keys(GAMES).map(k => [k, list.filter(x => x.game === k && wonBy(x, p.id)).length]).sort((a, b) => b[1] - a[1])[0]; return { p, n: list.length, won, drawn: list.filter(x => x.winner < 0).length, best: fav[1] ? GAMES[fav[0]].name : '–' }; }).filter(x => x.n).sort((a, b) => b.won / b.n - a.won / a.n || b.n - a.n);
     const team = (x, k) => x.pairs ? [x.ids[k], x.ids[k + 2]] : [x.ids[k]], who = x => el('td', { className: 'l name several' }, ...x.scores.flatMap((n, k) => [k ? ', ' : '', el('span', { className: x.winner === k ? 'won' : '', textContent: `${team(x, k).map(i => player(i).name).join(' and ')}${x.one && !GAMES[x.game].count ? '' : ` ${n}`}` })]));
     return [

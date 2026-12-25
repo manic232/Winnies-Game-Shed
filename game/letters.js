@@ -1,7 +1,7 @@
 // A game with letter tiles: making words on the board from the letters on your rack, challenging them, the scores and the results.
 // The rules are in letters-rules.js, the words in words.js, and the shapes and pictures in lettersboard.js. `app` holds what main.js shares with every game.
 const Letters = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm } = app, R = LettersRules, B = LettersBoard, NAME = 'Letter Grid';
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app, R = LettersRules, B = LettersBoard, NAME = 'Letter Grid';
   const data = store.letters, set = store.settings, smooth = Solid.smooth, HELD = 1.0; // data: { games, lineup, current }
 
   // ids: the players, in the order they take turns; s: the game, as in letters-rules.js; near: who's sitting nearest us; put: the letters that have been put on the board this turn but not
@@ -141,7 +141,7 @@ const Letters = app => {
     const next = on && sel >= 0 && aim >= 0 && free(aim) ? aim : -1; if ((ghost?.at ?? -1) !== next) { ghost = next < 0 ? null : { ...B.markAt(next), at: next }; show_(); } else Table3D.redraw();
   }
   const T = B.TILE / 2, CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  function cover(b, pts3) { const pts = pts3.map(p => Table3D.toScreen(p)), l = Math.min(...pts.map(p => p[0])), t = Math.min(...pts.map(p => p[1])); Object.assign(b.style, { left: l + 'px', top: t + 'px', width: Math.max(...pts.map(p => p[0])) - l + 'px', height: Math.max(...pts.map(p => p[1])) - t + 'px', clipPath: `polygon(${pts.map(p => `${(p[0] - l).toFixed(1)}px ${(p[1] - t).toFixed(1)}px`).join()})` }); }
+  function cover(b, pts3) { const pts = pts3.map(p => Table3D.toScreen(p)); shapeTo(b, pts); }
   const nameAt = at => `${'ABCDEFGHIJKLMNO'[at % 15]}${Math.floor(at / 15) + 1}`, said_ = { T: ', triple word', D: ', double word', t: ', triple letter', d: ', double letter', '.': '' }, called = id => R.TILES[id] ? R.char(R.TILES[id]).toUpperCase() : 'blank';
   function placeButtons() {
     const on = canPlay(); cells.forEach((b, at) => { const c = on && g.put.find(c => c.at === at); b.hidden = !on || !!swapping || !c && (sel < 0 || !free(at)); if (b.hidden) return; const [x, , z] = B.spot(at), h = B.CELL / 2; cover(b, CORNERS.map(([i, j]) => [x + i * h, c ? B.H : 0, z + j * h])); b.setAttribute('aria-label', c ? `${called(c.id)} on ${nameAt(at)}. Take it back` : `Put it on ${nameAt(at)}${said_[R.BONUS[at]]}`); });
@@ -192,16 +192,16 @@ const Letters = app => {
   function show() { active = true; run++; busy = false; drag = null; note = ''; hover = aim = -1; seen = false; put(); refresh(); if (going()) onwards(); }
   function hide() { active = false; run++; drag = null; sel = aim = -1; swapping = null; for (const b of [...cells, ...slots, ...cards]) b.hidden = true; }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
-    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else views = []; }
+    erase(data, id, kept); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else views = []; }
   }
   const choices = (made, then) => [el('legend', { textContent: 'Letters and racks' }), ...[['lettiles', 'Letters'], ['letracks', 'Racks']].map(([part, name]) => el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: name })), ...made(part, name)))];
   const about = n => `Click a name to choose who’s playing, from two to four. ${n > 1 ? 'Turns go in the order shown. Everyone draws a letter to see who starts.' : 'Then press Start.'}`;
 
   // ---- results ----
   const played = id => data.games.filter(x => x.ids.includes(id)), wonBy = (x, id) => x.winner >= 0 && x.ids[x.winner] === id, of = (x, id) => x.scores[x.ids.indexOf(id)];
-  function summary(id) { const l = played(id); return l.length ? `Won ${l.filter(x => wonBy(x, id)).length} of ${l.length}` : 'No games yet'; }
+  function summary(id) { const l = played(id); return tally(l.filter(x => wonBy(x, id)).length, l.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const rows = everyone().map(p => { const l = played(p.id), best = l.map(x => x.best[x.ids.indexOf(p.id)]).filter(Boolean).sort((a, b) => b.score - a.score)[0]; return { p, n: l.length, won: l.filter(x => wonBy(x, p.id)).length, top: Math.max(...l.map(x => of(x, p.id))), mean: Math.round(l.reduce((a, x) => a + of(x, p.id), 0) / l.length), best }; }).filter(x => x.n).sort((a, b) => b.won / b.n - a.won / a.n || b.top - a.top);
     const who = x => el('td', { className: 'l name several' }, ...x.scores.flatMap((n, k) => [k ? ', ' : '', el('span', { className: x.winner === k ? 'won' : '', textContent: `${player(x.ids[k]).name} ${n}` })]));
     return [el('h3', { textContent: 'Player records' }), table([['Player', 1], ['Won'], ['Games'], ['Highest'], ['Average'], ['Best move', 1]], rows.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.won, 'lw' + x.p.id), 'pts'), ...[x.n, x.top, x.mean].map(v => cell(String(v))), cell(x.best ? `${x.best.word} ${x.best.score}` : '–', 'l')))),

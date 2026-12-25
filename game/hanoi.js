@@ -1,7 +1,7 @@
 // A game of Tower of Hanoi: picking discs up, moving them, and the results. It's for one player.
 // The rules are in hanoi-rules.js and the shapes in hanoiset.js. `app` holds what main.js shares with every game.
 const Hanoi = app => {
-  const { $, el, wait, store, save, everyone, player, ask, look, confetti, calm } = app;
+  const { $, el, wait, store, save, everyone, player, ask, look, confetti, calm, shapeTo, erase, noGames } = app;
   const data = store.hanoi, set = store.settings, R = HanoiRules, B = HanoiSet, { DISCS, FEWEST } = R, smooth = Solid.smooth; // data: { games, lineup, current }
 
   // ids: [who's playing]; posts: what's on each, as in hanoi-rules.js; n: how many moves so far; sheet: picks the marks on the paper.
@@ -74,8 +74,8 @@ const Hanoi = app => {
   addEventListener('keydown', e => { if (active && e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (drag?.live) letGo(null, true); else if (sel >= 0) { putBack(); note = ''; refresh(); } } });
   function placeButtons() { // one over each post, as wide as the biggest disc and as high as the post
     const on = canPlay(), r = B.APART / 2 - 0.02; buttons.forEach((b, p) => {
-      b.hidden = !on; if (!on) return; const x = B.postX(p), z = B.size.z, pts = [[x - r, B.TOP, z + 2], [x + r, B.TOP, z + 2], [x + r, B.TOP + 1.2, z], [x + r, B.LIFT + 0.5, z], [x - r, B.LIFT + 0.5, z], [x - r, B.TOP + 1.2, z]].map(q => Table3D.toScreen(q)), l = Math.min(...pts.map(q => q[0])), t = Math.min(...pts.map(q => q[1]));
-      Object.assign(b.style, { left: l + 'px', top: t + 'px', width: Math.max(...pts.map(q => q[0])) - l + 'px', height: Math.max(...pts.map(q => q[1])) - t + 'px', zIndex: 100, clipPath: `polygon(${pts.map(q => `${(q[0] - l).toFixed(1)}px ${(q[1] - t).toFixed(1)}px`).join()})` });
+      b.hidden = !on; if (!on) return; const x = B.postX(p), z = B.size.z, pts = [[x - r, B.TOP, z + 2], [x + r, B.TOP, z + 2], [x + r, B.TOP + 1.2, z], [x + r, B.LIFT + 0.5, z], [x - r, B.LIFT + 0.5, z], [x - r, B.TOP + 1.2, z]].map(q => Table3D.toScreen(q));
+      shapeTo(b, pts, 100);
       const list = g.posts[p]; b.setAttribute('aria-label', `${['Left', 'Middle', 'Right'][p]} post, ${list.length ? `${list.length} disc${list.length === 1 ? '' : 's'}, with number ${list.at(-1)} on top${sel === p ? ', picked up' : ''}` : 'empty'}`);
     });
   }
@@ -114,14 +114,14 @@ const Hanoi = app => {
   function show() { active = true; run++; busy = false; note = ''; hover = -1; lay(); refresh(); }
   function hide() { active = false; run++; drag = null; sel = -1; hover = -1; for (const b of buttons) b.hidden = true; }
   function forget(id) { // a player has been removed
-    data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } }
+    erase(data, id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } }
   }
 
   // ---- results ----
   const played = (id, games = data.games) => games.filter(x => x.ids[0] === id); function bestOf(id, games) { const l = played(id, games); return l.length ? Math.min(...l.map(x => x.moves)) : 0; }
   function summary(id) { const l = played(id); return l.length ? `Best ${moves(bestOf(id))}` : 'Not solved yet'; }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'Nobody’s solved it yet. Results appear here when you do.' })];
+    if (!data.games.length) return noGames('Nobody’s solved it yet. Results appear here when you do.');
     const people = everyone().map(p => ({ p, n: played(p.id).length, best: bestOf(p.id) })).filter(x => x.n).sort((a, b) => a.best - b.best);
     return [el('h3', { textContent: 'Player records' }), table([['Player', 1], ['Fewest moves'], ['Solved']], people.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.best, 'hw' + x.p.id), 'pts'), cell(String(x.n))))),
       el('h3', { textContent: 'Latest games' }), table([['Player', 1], ['Moves'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, name(player(x.ids[0])), cell(String(x.moves)), cell(day(x.date)))))];

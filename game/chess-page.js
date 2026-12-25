@@ -17,10 +17,10 @@ Games.add('chess', {
 [data-box=chess] b { top: 0; padding: 3cqw 0 3.2cqw; background: linear-gradient(#e2ab46, #cf9330); border-bottom: .9cqw solid #3a2209; font: 700 15.5cqw/1 Constantia, "Book Antiqua", Georgia, serif; letter-spacing: .20em; text-indent: .20em; text-transform: uppercase; color: #34200c; text-shadow: 0 .4cqw 0 #f6d68a; }
   `,
   toolbar: `
-    <button type="button" id="chessAgain" hidden>Play again</button>
-    <button type="button" id="chessUndo" hidden>Undo last move</button>
-    <button type="button" id="chessDraw" hidden>Offer a draw</button>
-    <button type="button" id="chessResign" hidden>Resign</button>
+    <button type="button" id="chessAgain" class="go" hidden>Play again</button>
+    <button type="button" id="chessUndo" class="dim" hidden>Undo last move</button>
+    <button type="button" id="chessDraw" class="dim" hidden>Offer a draw</button>
+    <button type="button" id="chessResign" class="dim" hidden>Resign</button>
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setChessMoves"><span><b>Show possible moves</b>Lights up the pieces you can move, where the one you’ve picked up can go, and what it can take.</span></label>

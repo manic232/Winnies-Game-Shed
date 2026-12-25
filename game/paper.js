@@ -144,5 +144,5 @@ const Paper = (() => {
 
   function init(els) { ({ under, over, ear } = els); new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(draw, drawn ? 120 : 0); }).observe(under.parentElement); }
   function set(changes) { Object.assign(want, changes); clearTimeout(timer); timer = setTimeout(draw, 0); }
-  return { init, set };
+  return { init, set, random };
 })();

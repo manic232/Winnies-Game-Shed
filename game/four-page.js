@@ -17,9 +17,9 @@ Games.add('four', {
 [data-box=four] b { top: 0; padding: 2.8cqw 0 3.2cqw; background: linear-gradient(#f7ce34, #eeb51a); border-bottom: .9cqw solid #b51318; font: 800 14.6cqw/1 "Arial Rounded MT Bold", "Segoe UI Black", "Trebuchet MS", var(--print); letter-spacing: -.005em; color: #c2171c; text-shadow: 0 .5cqw 0 #fff3b8; }
   `,
   toolbar: `
-    <button type="button" id="fourAgain" hidden>Play again</button>
-    <button type="button" id="fourUndo" hidden>Undo last move</button>
-    <button type="button" id="fourResign" hidden>Resign</button>
+    <button type="button" id="fourAgain" class="go" hidden>Play again</button>
+    <button type="button" id="fourUndo" class="dim" hidden>Undo last move</button>
+    <button type="button" id="fourResign" class="dim" hidden>Resign</button>
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setFourHint"><span><b>Show where it will land</b>Lights up the place your disc would drop into when you point at a column.</span></label>

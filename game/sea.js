@@ -1,7 +1,7 @@
 // A game of Battle at Sea: setting out the fleets, whose turn it is, the shots and the results.
 // The rules and the computer players are in sea-rules.js, and the shapes in seaboard.js. `app` holds what main.js shares with every game.
 const Sea = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
   const data = store.sea, set = store.settings, R = SeaRules, B = SeaBoard, { FLEET, N } = R; // data: { games, lineup, current }
   const smooth = Solid.smooth, LOW = TABLE_Y + 0.12; // ships wait on the table beside the board before they're put out
 
@@ -54,7 +54,7 @@ const Sea = app => {
   function carry(v, to, ms, lift = 0.5) { const a = v.p, q = v.q, job = v.job = {}; return Table3D.animate(calm.matches ? 1 : ms, t => { if (v.job !== job) return; const e = smooth(t), y = Math.max(a[1], to.p[1]) + lift; v.p = [a[0] + (to.p[0] - a[0]) * e, t < 0.5 ? a[1] + (y - a[1]) * Math.sin(t * Math.PI) : to.p[1] + (y - to.p[1]) * Math.sin(t * Math.PI), a[2] + (to.p[2] - a[2]) * e]; v.q = t < 1 ? Q.slerp(q, to.q, e) : to.q; }); }
 
   // ---- setting out a fleet ---- Pick a ship up and it follows the pointer, and sits over the place it would go. Turning it keeps hold of it by the same part.
-  const ready = () => g.phase === 'place' && mine().every(Boolean), STEP = down => down ? N : 1;
+  const ready = () => g.phase === 'place' && mine().every(Boolean);
   const landing = h => { if (!h.over || h.over.side < 0) return -1; const c = h.over.c - (h.down ? 0 : h.grip), r = h.over.r - (h.down ? h.grip : 0), n = FLEET[h.i].size - 1; return Math.max(0, Math.min(N - 1 - (h.down ? n : 0), r)) * N + Math.max(0, Math.min(N - 1 - (h.down ? 0 : n), c)); }; // the place nearest the top left that it would cover, kept on the board
   function pick(i, grip, point) {
     if (!placing()) return; const s = mine()[i]; held = { i, down: s ? s.down : 0, back: s?.back ? 1 : 0, grip, from: s, over: s ? { side: 1, c: s.at % N + (s.down ? 0 : grip), r: Math.floor(s.at / N) + (s.down ? grip : 0) } : null, point: point || null }; note = ''; mine()[i] = null; hold(); refresh(); requestAnimationFrame(t => follow(t, t - 16, held));
@@ -131,7 +131,7 @@ const Sea = app => {
   const button = (fn, focus) => { const b = el('button', { type: 'button', hidden: true, onclick: fn }); b.dataset.for = 'sea'; b.addEventListener('focus', () => { if (b.matches(':focus-visible')) focus(); }); $('squares').append(b); return b; };
   const spots = Array.from({ length: N * N }, (_, c) => { const aim = () => { hover = c; if (held) { held.over = { side: 1, c: c % N, r: Math.floor(c / N) }; hold(); } light(); }, b = button(e => { if (dropped) return; if (g.phase === 'play') return choose(c); if (!placing()) return; if (held) { if (!e.detail) aim(); return putDown(); } const i = R.shipAt(mine(), c); if (i < 0) { note = 'Pick up a ship first.'; return refresh(); } const at = R.cellsOf(mine()[i], i).indexOf(c); pick(i, at, e.detail ? pointAt(e) : null); }, aim); b.addEventListener('pointerenter', () => { hover = c; light(); }); b.addEventListener('pointerleave', () => { if (hover === c) hover = null; light(); }); return b; });
   const docks = FLEET.map((f, i) => button(e => { if (dropped || !placing()) return; if (held) return putBack(); pick(i, e.detail ? gripOf(i, e) : 0, e.detail ? pointAt(e) : null); }, () => {}));
-  function cover(b, at, label) { const pts = at.map(p => Table3D.toScreen(p)), l = Math.min(...pts.map(p => p[0])), t = Math.min(...pts.map(p => p[1])); Object.assign(b.style, { left: l + 'px', top: t + 'px', width: Math.max(...pts.map(p => p[0])) - l + 'px', height: Math.max(...pts.map(p => p[1])) - t + 'px', zIndex: 100, clipPath: `polygon(${pts.map(p => `${(p[0] - l).toFixed(1)}px ${(p[1] - t).toFixed(1)}px`).join()})` }); b.setAttribute('aria-label', label); }
+  function cover(b, at, label) { const pts = at.map(p => Table3D.toScreen(p)); shapeTo(b, pts, 100); b.setAttribute('aria-label', label); }
   function placeButtons() {
     const fire_ = canFire(), put = placing(), h = B.U / 2, side = fire_ ? -1 : 1, had = fire_ && new Map(g.shots[g.turn].map(x => [x.c, x]));
     spots.forEach((b, c) => { b.hidden = !fire_ && !put; if (b.hidden) return; cover(b, B.square(side, c), R.name(c) + (fire_ ? had.has(c) ? had.get(c).hit ? ', a hit' : ', a miss' : '' : R.shipAt(mine(), c) >= 0 ? `, your ${FLEET[R.shipAt(mine(), c)].name.toLowerCase()}` : '')); });
@@ -171,7 +171,7 @@ const Sea = app => {
   function show() { active = true; run++; busy = told = seen = false; held = press = null; note = said = ''; hover = null; lay(); refresh(); computerTurn(); }
   function hide() { if (held) { mine()[held.i] = held.from; held = null; save(); } active = false; run++; press = null; for (const b of [...spots, ...docks, ...cards]) b.hidden = true; }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
-    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+    erase(data, id, kept);
     if (g?.ids.includes(id)) { held = null; g = data.current = null; over = false; if (active) { show(); app.layout(); } }
   }
 
@@ -184,9 +184,9 @@ const Sea = app => {
 
   // ---- results ----
   const played = id => data.games.filter(x => x.ids.includes(id)), wonBy = (x, id) => x.ids[x.winner] === id, sum = (l, id, k) => l.reduce((a, x) => a + x[k][x.ids.indexOf(id)], 0);
-  function summary(id) { const l = played(id); return l.length ? `Won ${l.filter(x => wonBy(x, id)).length} of ${l.length}` : 'No games yet'; }
+  function summary(id) { const l = played(id); return tally(l.filter(x => wonBy(x, id)).length, l.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const people_ = everyone().map(p => { const l = played(p.id), won = l.filter(x => wonBy(x, p.id)), fair = won.filter(x => !x.resigned), shots = sum(l, p.id, 'shots'); return { p, n: l.length, won: won.length, quick: fair.length ? Math.min(...fair.map(x => x.shots[x.winner])) : '–', aim: shots ? `${Math.round(sum(l, p.id, 'hits') / shots * 100)}%` : '–' }; }).filter(x => x.n).sort((a, b) => b.won / b.n - a.won / a.n || b.n - a.n);
     const who = (x, i) => el('td', { className: 'l name' }, el('span', { className: x.winner === i ? 'won' : '', textContent: player(x.ids[i]).name }));
     return [el('h3', { textContent: 'Player records' }), table([['Player', 1], ['Won'], ['Lost'], ['Won %'], ['Fewest shots'], ['Hits']], people_.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.won, 'vw' + x.p.id), 'pts'), ...[x.n - x.won, Math.round(x.won / x.n * 100), x.quick, x.aim].map(v => cell(String(v)))))),
@@ -201,5 +201,5 @@ const Sea = app => {
   };
 
   return { bits, name: 'Battle at Sea', proper: true, noun: 'ships', parts: ['ships'], rim: 'seaframe', rules: 'seaRules', label: at => at ? 'Second' : 'First', get corner() { return [B.size.hx, B.high, B.MID]; }, choices, about, data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
-    get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return ships; }, choose };
+    get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get holding() { return !!held; }, get views() { return ships; }, choose };
 };

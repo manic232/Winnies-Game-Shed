@@ -12,6 +12,7 @@ const Rack = (() => {
   const SLOT = 0.11, WALL = 0.13;     // half the gap the discs drop through, and how thick each wall is
   const shape = () => ({ v: [], idx: [] });
   // Corners: [x, y, z, nx, ny, nz, how much of an edge it is, how open to the light it is], anticlockwise from the side you see.
+  // One flat face, its corners going anticlockwise from the side you see. The other boards use this too.
   function face(m, kind, ...pts) { const s = m.v.length / 9; for (const p of pts) m.v.push(p[0], p[1], p[2], p[3], p[4], p[5], kind, p[6] ?? 0, p[7] ?? 1); for (let i = 1; i < pts.length - 1; i++) m.idx.push(s, s + i, s + i + 1); }
 
   // A box with rounded edges.
@@ -89,5 +90,5 @@ const Rack = (() => {
     for (let j = 0; j < sides; j++) for (let i = 0; i < k - 1; i++) { const a = j * k + i; m.idx.push(a, a + k, a + 1, a + 1, a + k, a + k + 1); }
     return m;
   }
-  return { grid, stand, bar, chip, block };
+  return { face, grid, stand, bar, chip, block };
 })();

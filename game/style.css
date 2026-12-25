@@ -44,15 +44,15 @@ button:disabled { cursor: default; }
 #status { margin: 0; min-height: calc(1.35em + 8px); padding: 4px 14px; border-radius: 8px; background: #00000078; color: #fff3df; font-size: 17px; text-wrap: balance; }
 #status:empty { visibility: hidden; }
 .actions { display: flex; gap: 12px; align-items: stretch; justify-content: center; flex-wrap: wrap; }
-#roll, #write, #again, #revAgain, #chessAgain, #fourAgain, #pegAgain, #domAgain, #domNext, #domShow, #fxTopple, #fxStand, #domDraw:not(.quiet), #domKnock:not(.quiet), .go { min-height: 54px; padding: 0 26px; border-radius: 12px; font-size: 21px; font-weight: 600; box-shadow: 0 5px 14px #0008, inset 0 1px 0 #ffffff70, inset 0 -3px 0 #0000003b; transition: transform .08s, filter .15s; }
+#roll, #domDraw:not(.quiet), #domKnock:not(.quiet), .go { min-height: 54px; padding: 0 26px; border-radius: 12px; font-size: 21px; font-weight: 600; box-shadow: 0 5px 14px #0008, inset 0 1px 0 #ffffff70, inset 0 -3px 0 #0000003b; transition: transform .08s, filter .15s; }
 #roll { display: inline-flex; align-items: center; gap: 16px; min-width: 210px; justify-content: center; background: var(--die); color: var(--die-ink); }
-#write, #again, #revAgain, #chessAgain, #fourAgain, #pegAgain, #domAgain, #domNext, #domShow, #fxTopple, #fxStand, #domDraw:not(.quiet), #domKnock:not(.quiet), .go { background: var(--yellow); color: #33250a; }
-#undo, #endGame, #undoMove, #revUndo, #offerDraw, #resign, #revResign, #chessUndo, #chessDraw, #chessResign, #fourUndo, #fourResign, #pegUndo, #pegGiveUp, #domUndo, #domEnd, #domEffect, #fxClear, #fxBack, #domDraw.quiet, #domKnock.quiet, .dim, .actions [data-go] { min-height: 54px; padding: 0 18px; border-radius: 12px; background: #000000a6; color: #fff3df; font-weight: 600; }
-:is(#endGame, #undoMove, #revUndo, #offerDraw, #resign, #revResign, #chessUndo, #chessDraw, #chessResign, #fourUndo, #fourResign, #pegUndo, #pegGiveUp, #domUndo, #domEnd, #domEffect, #fxClear, #fxBack, #domDraw.quiet, #domKnock.quiet, .dim, .actions [data-go]) { min-height: 44px; }
-:is(#endGame, #offerDraw, #resign, #revResign, #chessUndo, #chessDraw, #chessResign, #fourUndo, #fourResign, #pegUndo, #pegGiveUp, #domUndo, #domEnd, .dim):disabled { opacity: .5; }
-#undo:hover, :is(#endGame, #undoMove, #revUndo, #offerDraw, #resign, #revResign, #chessUndo, #chessDraw, #chessResign, #fourUndo, #fourResign, #pegUndo, #pegGiveUp, #domUndo, #domEnd, #domEffect, #fxClear, #fxBack, #domDraw.quiet, #domKnock.quiet, .dim, .actions [data-go]):hover:enabled { background: #000000d0; }
-#roll:hover:enabled, #write:hover, #again:hover, #revAgain:hover, #chessAgain:hover, #fourAgain:hover, #pegAgain:hover, #domAgain:hover, #domNext:hover, #domShow:hover, #fxTopple:hover, #fxStand:hover, #domDraw:hover, #domKnock:hover, .go:hover { filter: brightness(1.1); }
-#roll:active:enabled, #write:active, #again:active, #revAgain:active, #chessAgain:active, #fourAgain:active, #pegAgain:active, #domAgain:active, #domNext:active, #domShow:active, #fxTopple:active, #fxStand:active, #domDraw:active, #domKnock:active, .go:active { transform: translateY(2px); }
+#domDraw:not(.quiet), #domKnock:not(.quiet), .go { background: var(--yellow); color: #33250a; }
+#undo, #domDraw.quiet, #domKnock.quiet, .dim, .actions [data-go] { min-height: 54px; padding: 0 18px; border-radius: 12px; background: #000000a6; color: #fff3df; font-weight: 600; }
+:is(#domDraw.quiet, #domKnock.quiet, .dim, .actions [data-go]) { min-height: 44px; }
+.dim:disabled { opacity: .5; }
+#undo:hover, :is(#domDraw.quiet, #domKnock.quiet, .dim, .actions [data-go]):hover:enabled { background: #000000d0; }
+#roll:hover:enabled, #domDraw:hover, #domKnock:hover, .go:hover { filter: brightness(1.1); }
+#roll:active:enabled, #domDraw:active, #domKnock:active, .go:active { transform: translateY(2px); }
 #roll:disabled { background: #3b2b21; color: #b5a392; box-shadow: none; }
 #rollsLeft { display: inline-flex; gap: 5px; }
 #rollsLeft i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
@@ -64,6 +64,7 @@ button:disabled { cursor: default; }
 #cradle button { position: fixed; transform: translate(-50%, -50%); border-radius: 50%; touch-action: none; cursor: grab; } #cradle button.held { cursor: grabbing; }
 #toys { position: absolute; pointer-events: none; }
 .dragging, .dragging * { cursor: grabbing !important; }
+.offTable, .offTable * { cursor: zoom-out !important; } /* a click there takes you back to the shed */
 #squares button:focus-visible { outline: none; background: #4aa3ff66; } /* an outline would be clipped away */
 /* A card by each player's dominoes, with their name on. */
 .placeCard { position: fixed; padding: 1px 10px 2px; border-radius: 2px; background: var(--fibre), var(--paper); box-shadow: 1px 2px 4px #0009; color: var(--graphite); font: 600 17px/1.3 var(--hand); white-space: nowrap; pointer-events: none; }
@@ -71,7 +72,8 @@ button:disabled { cursor: default; }
 #sheet .dominoSlip thead small { display: block; font-weight: 400; font-size: 12.5px; }
 /* Parts of the page that belong to one game. */
 #controls .actions:not(.on) { display: none; }
-:root[data-effect] #controls .actions[data-for=dominoes], :root[data-effect] #sheetArea, :root[data-effect] #bar :is(button, nav) { display: none; }
+:root[data-effect] #controls .actions[data-for=dominoes] { display: none; }
+:root[data-effect] #sheetArea { visibility: hidden; } /* it keeps its place, so the view of the table stays the same */
 :root[data-effect] #controls .actions[data-for=effect] { display: flex; }
 #settingsNote { margin: 16px 0 0; }
 
@@ -275,6 +277,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .setting.slider input { flex: 0 0 42%; width: 42%; margin-left: auto; accent-color: var(--ink); }
 .setting.slider output { flex: none; width: 2.6em; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+.checking { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 4px 0 12px; } .checking button { min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; } #updateState { color: var(--ink-soft); }
 .recording { padding: 0 0 14px 36px; color: var(--ink-soft); }
 .recording p { margin: 0 0 8px; overflow-wrap: anywhere; }
 .recording button { min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; }
@@ -300,7 +303,12 @@ legend { padding: 0; margin-bottom: 6px; }
 #weather { position: absolute; pointer-events: none; }
 .room #flame { position: absolute; pointer-events: none; opacity: 0; animation: flicker 5.3s linear infinite; }
 @keyframes flicker { 0% { opacity: .10; } 4% { opacity: .34; } 7% { opacity: .16; } 13% { opacity: .06; } 19% { opacity: .42; } 22% { opacity: .20; } 30% { opacity: .12; } 38% { opacity: .30; } 41% { opacity: .62; } 44% { opacity: .24; } 52% { opacity: .08; } 60% { opacity: .22; } 66% { opacity: .05; } 71% { opacity: .38; } 75% { opacity: .18; } 83% { opacity: .28; } 88% { opacity: .55; } 92% { opacity: .20; } 100% { opacity: .10; } }
-@media (prefers-reduced-motion: reduce) { .room #flame { animation: none; } }
+.room .glint { position: absolute; pointer-events: none; mix-blend-mode: plus-lighter; opacity: .35; animation: glint 4.6s ease-in-out infinite; }
+.room .glint1 { animation-duration: 5.9s; animation-delay: -1.7s; }
+.room .glint2 { animation-duration: 3.8s; animation-delay: -2.9s; }
+.room .glint3 { animation-duration: 7.1s; animation-delay: -4.4s; }
+@keyframes glint { 0% { opacity: 0; } 20% { opacity: 1; } 34% { opacity: .30; } 48% { opacity: .75; } 66% { opacity: .05; } 84% { opacity: .90; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .room #flame, .room .glint { animation: none; } }
 #ghost { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform, opacity; }
 .room.near #ghost { visibility: hidden; }
 .lid { position: relative; width: max(min(64vw, 1240px), min(100vw - 56px, 760px)); padding: 26px 0; text-align: center; }
@@ -397,7 +405,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .place { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: opacity .3s; }
 .place { width: 300px; height: 300px; background: none; }
 .room:has(#playOut:hover) #playKlondike { box-shadow: 0 0 22px 4px #ffcf7a55; } #playDarts { border-radius: 50%; } #playKlondike { border-radius: 14px; } #playPack, #playPad, #playHanoi { border-radius: 6px; }
-.place:not(#playPack, #playPad, #playHanoi):hover, .place:focus-visible { box-shadow: 0 0 22px 4px #ffcf7a55; outline: none; } /* the things on the windowsill lift up instead: see shed.js */
+.place:not(#playPack, #playPad, #playHanoi, #lookOut):hover, .place:focus-visible { box-shadow: 0 0 22px 4px #ffcf7a55; outline: none; } /* the things on the windowsill lift up instead: see shed.js */
 .place:focus-visible { box-shadow: 0 0 0 5px #4aa3ff, 0 0 26px 8px #4aa3ff99; }
 .room:not(.turned) > .place, .place[hidden] { display: none; }
 .near > .place { opacity: 0; }
@@ -526,7 +534,7 @@ figcaption b { color: var(--ink); }
   #bar h1 { font-size: 21px; }
   #bar button { padding: 6px 9px; }
   #sheet td.how, #sheet th.howHead { display: none; }
-  #roll, #write, #again, #revAgain, #chessAgain, #fourAgain, #pegAgain, #domAgain, #domNext, #domShow, #fxTopple, #fxStand, #domDraw:not(.quiet), #domKnock:not(.quiet), .go { min-height: 46px; font-size: 18px; }
+  #roll, #domDraw:not(.quiet), #domKnock:not(.quiet), .go { min-height: 46px; font-size: 18px; }
   #undo { min-height: 46px; }
   #styleDialog { margin: auto auto 12px; max-height: 56dvh; }
   .rules td:last-child { white-space: normal; }

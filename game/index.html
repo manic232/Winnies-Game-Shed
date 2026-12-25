@@ -46,10 +46,10 @@
   <p id="netNote" role="status" hidden><span id="netText"></span><button type="button" id="netAgain">Connect again</button></p>
   <p id="status" aria-live="polite"></p>
   <div class="actions" data-for="effect">
-    <button type="button" id="fxTopple">Topple the first one</button>
-    <button type="button" id="fxStand" hidden>Stand them up again</button>
-    <button type="button" id="fxClear">Clear the table</button>
-    <button type="button" id="fxBack">Back to Dominoes</button>
+    <button type="button" id="fxTopple" class="go">Topple the first one</button>
+    <button type="button" id="fxStand" class="go" hidden>Stand them up again</button>
+    <button type="button" id="fxClear" class="dim">Clear the table</button>
+    <button type="button" id="fxBack" class="dim">Back to Dominoes</button>
   </div>
 </section>
 
@@ -77,6 +77,7 @@
     </div>
   </div>
   <button type="button" class="place" id="playDarts" aria-label="The dartboard"></button>
+  <button type="button" class="place" id="lookOut" aria-label="The window"></button>
   <button type="button" class="place" id="playPack" aria-label="A pack of cards"></button>
   <button type="button" class="place" id="playPad" aria-label="Paper and a pencil"></button>
   <button type="button" class="place" id="playHanoi" aria-label="Three wooden posts and a stack of discs"></button>
@@ -191,6 +192,7 @@
   <label class="setting"><input type="checkbox" id="setWear"><span><b>Used appearance</b>Coffee stains, cup rings, small tears in the felt, knocks on the trays, scuffs on the boards, nicks in the dice, pieces and discs, and well-used paper. The shed gets old and weathered, with leaves and mud on the floor.</span></label>
   <label class="setting"><input type="checkbox" id="setArachnophobia"><span><b>Arachnophobia mode</b>Keeps the spider out of the shed. Only its cobweb is left.</span></label>
   <label class="setting slider"><span><b>Sound volume</b></span><input type="range" id="setVolume" min="0" max="1" step="0.05"><output for="setVolume"></output></label>
+  <label class="setting slider"><span><b>Game sounds</b></span><input type="range" id="setGameVolume" min="0" max="1" step="0.05"><output for="setGameVolume"></output></label>
   <label class="setting slider"><span><b>Newton’s cradle</b></span><input type="range" id="setCradleVolume" min="0" max="1" step="0.05"><output for="setCradleVolume"></output></label>
   <label class="setting"><input type="checkbox" id="setBack"><span><b>Background sound</b>Quietly plays a recording of the season in the shed and during every game. When it rains outside, you hear that as well.</span></label>
   <div class="recording">
@@ -207,6 +209,9 @@
   <label class="setting"><input type="checkbox" id="setKeepWindow"><span><b>Remember the window’s size and position</b>Opens the window where you left it. When off, it opens at its usual size every time. This works when you start the game with its .exe.</span></label>
   <label class="setting"><input type="checkbox" id="setFull"><span><b>Full screen</b>Fills the display at its full resolution. You can also press F11.</span></label>
   <label class="setting"><input type="checkbox" id="setStartFull"><span><b>Start in full screen</b>Goes full screen every time you open the Game Shed. Some browsers wait for your first click.</span></label>
+  <h3>Updates</h3>
+  <div class="checking"><button type="button" class="plain" id="updateNow">Check for updates</button> <span id="updateState" role="status"></span></div>
+  <label class="setting"><input type="checkbox" id="setUpdates"><span><b>Check automatically</b>Looks for a new version each time you open the Game Shed, and tells you if there is one. It asks GitHub, so it needs the internet. Nothing’s downloaded, and nothing about you is sent.</span></label>
   </section>
   <p class="note" id="settingsNote">Sound, lighting, wear and full screen are the same for every game. You’ll find them in the shed, under <b>General settings</b>.</p>
   <footer><button type="button" class="plain" data-cancel>Cancel</button><button type="button" class="main" data-keep>Done</button></footer>
@@ -255,6 +260,13 @@
   </footer>
 </dialog>
 
+<dialog id="updateDialog" aria-labelledby="updateTitle">
+  <h2 id="updateTitle"></h2>
+  <p id="updateText"></p>
+  <p class="note" id="updateHow"></p>
+  <footer><button type="button" class="plain" id="updateCopy">Copy address</button><button type="button" class="main" data-close>Done</button></footer>
+</dialog>
+
 <dialog id="askDialog" aria-labelledby="askTitle">
   <h2 id="askTitle"></h2>
   <p id="askText"></p>
@@ -301,6 +313,8 @@
 <p id="noWebGL" hidden>The dice need WebGL 2, which this browser has turned off. Open the game in an up-to-date Edge, Chrome or Firefox with hardware acceleration switched on.</p>
 
 <!-- The list of games, and each one's page. A new game goes at the end of these, and its other files among the ones below. -->
+<!-- All the game's code, in order. It's kept in here, where nothing runs, until the word Loading can be seen: getting everything ready takes a second or so, and nothing can be drawn meanwhile. -->
+<template id="code">
 <script src="games.js"></script>
 <script src="dice-page.js"></script>
 <script src="draughts-page.js"></script>
@@ -368,6 +382,8 @@
 <script src="pinups.js"></script>
 <script src="spider.js"></script>
 <script src="festive.js"></script>
+<script src="plant.js"></script>
+<script src="fir.js"></script>
 <script src="life.js"></script>
 <script src="weather.js"></script>
 <script src="shed.js"></script>
@@ -395,6 +411,17 @@
 <script src="hanoi.js"></script>
 <script src="rulepics.js"></script>
 <script src="online.js"></script>
+<script src="updates.js"></script>
 <script src="main.js"></script>
+</template>
+<script>
+  // A new window may still be finding its size, and whatever's drawn before then is lost. So we wait until it's kept still for a moment, though never for long, and stop for a breath after every few files, so that the word can be drawn again if it has to be. main.js comes after the last of those, as it takes the longest.
+  { const all = [...document.getElementById('code').content.querySelectorAll('script')].map(s => s.getAttribute('src')), last = all.indexOf('main.js'), begin = performance.now(), size = () => innerWidth + ' ' + innerHeight; let was = size(), since = begin, drawn = 0, gone = false, at = 0;
+    const breath = fn => { let done = false; const once = () => { if (!done) { done = true; fn(); } }; requestAnimationFrame(() => requestAnimationFrame(once)); setTimeout(once, 120); }; // nothing's drawn while the window's hidden, so it doesn't wait for ever
+    const more = () => { const end = at < last ? Math.min(last, at + 16) : all.length; let n; for (; at < end; at++) { n = document.createElement('script'); n.src = all[at]; n.async = false; document.body.append(n); } if (at < all.length) n.onload = n.onerror = () => breath(more); };
+    const go = () => { if (!gone) { gone = true; more(); } };
+    const look = () => { const now = performance.now(), is = size(); if (is !== was) { was = is; since = now; drawn = 0; } if (++drawn > 3 && now - since > 180) go(); else if (!gone) requestAnimationFrame(look); };
+    requestAnimationFrame(look); setTimeout(go, 900); }
+</script>
 </body>
 </html>

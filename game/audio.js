@@ -1,6 +1,6 @@
 // Every sound is made here from noise and tones, so there are no audio files.
 const Sound = (() => {
-  let held = false, ctx = null, out = null, noise = null, volume = 0.8, scratch = null, grain = null;
+  let held = false, ctx = null, all = null, out = null, noise = null, volume = 0.8, games = 1, scratch = null, grain = null;
   const surface = { wood: 'wood', table: 'wood' }; // what the tray rim and the table are made of
 
   function start() {
@@ -8,10 +8,10 @@ const Sound = (() => {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ctx = new AC();
-    out = ctx.createGain();
-    out.gain.value = volume;
+    all = ctx.createGain(); all.gain.value = volume;
+    out = ctx.createGain(); out.gain.value = games; out.connect(all); // everything in the games goes through this one, and the Newton's cradle doesn't
     const comp = ctx.createDynamicsCompressor();
-    out.connect(comp); comp.connect(ctx.destination);
+    all.connect(comp); comp.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -21,7 +21,8 @@ const Sound = (() => {
   addEventListener('keydown', start, { capture: true });
 
   function hold(on) { held = on; if (ctx) on ? ctx.suspend() : ctx.resume(); } // for pausing
-  function setVolume(v) { volume = v; if (out) out.gain.value = v; }
+  function setVolume(v) { volume = v; if (all) all.gain.value = v; }
+  function setGames(v) { games = v; if (out) out.gain.value = v; }
 
   function burst(t, dest, { type = 'bandpass', freq, q = 1, gain, decay }) {
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -81,7 +82,7 @@ const Sound = (() => {
   // A steel ball of the Newton's cradle, some way off.
   function clack(v) { // steel balls: a click, and a short ring that dies away as the swing does
     if (v < 0.006 || !start()) return; const t = ctx.currentTime, k = v ** 1.25, // the gentler the knock, the quieter, down to nothing
-      j = 0.985 + Math.random() * 0.03; tone(t, out, 3150 * j, 0.16 * k, 0.10); tone(t, out, 5230 * j, 0.10 * k, 0.07); tone(t, out, 7900 * j, 0.04 * k, 0.04); burst(t, out, { freq: 4200, q: 1.6, gain: 0.30 * k, decay: 0.014 });
+      j = 0.985 + Math.random() * 0.03; tone(t, all, 3150 * j, 0.16 * k, 0.10); tone(t, all, 5230 * j, 0.10 * k, 0.07); tone(t, all, 7900 * j, 0.04 * k, 0.04); burst(t, all, { freq: 4200, q: 1.6, gain: 0.30 * k, decay: 0.014 });
   }
 
   // Graphite on paper: a soft hiss, broken up by the grain of the paper. `speed` is how
@@ -139,7 +140,7 @@ const Sound = (() => {
   function wire(x = 0) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = 0.95 + Math.random() * 0.1; pan.pan.value = x; pan.connect(out); tone(t, pan, 3350 * j, 0.20, 0.09); tone(t, pan, 5480 * j, 0.12, 0.06); tone(t, pan, 1720 * j, 0.09, 0.05); burst(t, pan, { freq: 4300, q: 1.4, gain: 0.30, decay: 0.012 }); burst(t, pan, { type: 'lowpass', freq: 700, gain: 0.20, decay: 0.030 }); }
   function pull(x = 0) { if (!start()) return; const pan = ctx.createStereoPanner(); pan.pan.value = x; pan.connect(out); for (let i = 0; i < 3; i++) burst(ctx.currentTime + 0.03 + i * 0.085, pan, { type: 'lowpass', freq: 620, gain: 0.10, decay: 0.045 }); }
   function chalk(fast) { if (!start()) return; const t = ctx.currentTime, j = 0.9 + Math.random() * 0.2; burst(t, out, { freq: 2300 * j, q: 1.1, gain: 0.035 + 0.05 * fast, decay: 0.05 }); if (Math.random() < 0.3) burst(t, out, { freq: 900, q: 2, gain: 0.09, decay: 0.012 }); } // one short scrape on the slate
-  function card(power = 0.5, x = 0) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = 0.85 + Math.random() * 0.35; pan.pan.value = Math.max(-0.7, Math.min(0.7, x)); pan.connect(out); burst(t, pan, { freq: 2900 * j, q: 0.8, gain: 0.26 * power, decay: 0.035 }); burst(t + 0.012, pan, { type: 'lowpass', freq: 900 * j, gain: 0.42 * power, decay: 0.040 }); }
+  function card(power = 0.5, x = 0) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = 0.85 + Math.random() * 0.35; pan.pan.value = Math.max(-0.7, Math.min(0.7, x)); pan.connect(out); burst(t, pan, { freq: 2100 * j, q: 0.6, gain: 0.050 * power, decay: 0.055 }); burst(t + 0.014, pan, { type: 'lowpass', freq: 620 * j, gain: 0.130 * power, decay: 0.045 }); } // no more than a whisper: it's paper on cloth
 
   // A cardboard box: 0 it's put down, 1 the lid comes off, 2 the bottom's slid away.
   function box(what) {
@@ -150,5 +151,5 @@ const Sound = (() => {
 
   function setSurfaces(rim, table) { surface.wood = rim; surface.table = table; }
 
-  return { dart, wire, pull, card, box, chalk, hold, setVolume, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win };
+  return { dart, wire, pull, card, box, chalk, hold, setVolume, setGames, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win };
 })();

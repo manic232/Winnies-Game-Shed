@@ -17,11 +17,11 @@
     ivory: { name: 'Ivory', hex: '#f1e8d2', pip: '#17171b', clear: 0.12 },
     black: { name: 'Black', hex: '#191a20', pip: '#ffffff', clear: 0.3 },
   };
-  const MAX_PLAYERS = 6, VERSION = 'v1.0';
+  const MAX_PLAYERS = 6, VERSION = 'v1.1';
 
   // ---- saved data ----
   const KEY = 'fivedive.v1';
-  const store = { players: [], games: [], lineup: [], current: null, dice: {}, playing: 'fivedive', table: '', names: {}, online: { uid: '', me: '', friends: [], games: {} }, settings: { diceOf: {}, view: 'medium', zoom: 'out', volume: 0.8, cradleVolume: 0.4, confirmExit: true, wear: true, arachnophobia: false, evening: 'auto', back: false, backVolumes: {}, fullscreen: false, keepWindow: false, look: {} } };
+  const store = { players: [], games: [], lineup: [], current: null, dice: {}, playing: 'fivedive', table: '', names: {}, online: { uid: '', me: '', friends: [], games: {} }, settings: { diceOf: {}, view: 'medium', zoom: 'out', volume: 0.8, gameVolume: 1, cradleVolume: 0.4, confirmExit: true, wear: true, arachnophobia: false, evening: 'auto', back: false, backVolumes: {}, fullscreen: false, keepWindow: false, updates: false, look: {} } };
   for (const g of Games.all) { if (g.make) store[g.name] = { games: [], lineup: [], current: null }; for (const [k, v] of Object.entries(g.defaults)) { if (k in store.settings) throw new Error(`Two games have a setting called ${k}`); store.settings[k] = v; } }
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
@@ -482,7 +482,7 @@
     const narrow = innerWidth <= 860, s = $('sheet').getBoundingClientRect();
     const slip = playing !== 'fivedive', w = slip || narrow || !s.width ? innerWidth : Math.max(260, s.left);
     $('bar').style.width = $('controls').style.width = w + 'px';
-    $('bar').style.paddingRight = slip && s.width ? innerWidth - s.left + 10 + 'px' : '';
+    $('bar').style.paddingRight = slip && s.width && !root.dataset.effect ? innerWidth - s.left + 10 + 'px' : '';
     const bottom = room = $('controls').offsetHeight, h = narrow && !slip ? innerHeight * 0.58 : innerHeight; let top = $('bar').offsetHeight, across = w;
     if (hasGL && slip) { // the slip of paper lies in the corner, unless the board would reach under it
       Table3D.frame(innerWidth, innerHeight, { x: 0, y: top, w, h: Math.max(120, h - top - bottom) });
@@ -700,6 +700,8 @@
   $('setEvening').onchange = e => { store.settings.evening = e.target.value; save(); useLight(); drawEvening(); };
   $('setVolume').oninput = e => { store.settings.volume = +e.target.value; Sound.setVolume(store.settings.volume); save(); useBack(); };
   $('setVolume').onchange = () => Sound.place();
+  $('setGameVolume').oninput = e => { store.settings.gameVolume = +e.target.value; Sound.setGames(store.settings.gameVolume); save(); };
+  $('setGameVolume').onchange = () => Sound.place();
   $('setCradleVolume').oninput = e => { store.settings.cradleVolume = +e.target.value; save(); };
   $('setCradleVolume').onchange = () => cradleSound(0.8);
   const cradleSound = v => Sound.clack(v * store.settings.cradleVolume);
@@ -809,7 +811,7 @@
     const was = before[id], then = was && was !== JSON.stringify(store.settings) && JSON.parse(was); delete before[id]; if (was && id === 'settingsDialog' && full !== wasFull) setFull(wasFull); if (!then) return;
     const zoomed = store.settings.zoom;
     Object.assign(look, then.look); Object.assign(store.settings, then, { look }); save(); nameWindow();
-    Sound.setVolume(then.volume); Table3D.setView(then.view); if (then.zoom !== zoomed) { wide = then.zoom === 'out'; Table3D.setWide(wide); } drawView(); layout(); Table3D.setWear(then.wear); Shed.setWear(then.wear); Spider.show(!then.arachnophobia); useLook(); useBack(); usePaper();
+    Sound.setVolume(then.volume); Sound.setGames(then.gameVolume); Table3D.setView(then.view); if (then.zoom !== zoomed) { wide = then.zoom === 'out'; Table3D.setWide(wide); } drawView(); layout(); Table3D.setWear(then.wear); Shed.setWear(then.wear); Spider.show(!then.arachnophobia); useLook(); useBack(); usePaper();
     if (!busy) refreshSheet(); for (const b of Object.values(boards)) b.refresh(); applyDice();
   }
   for (const id of ['settingsDialog', 'styleDialog', 'playersDialog']) {
@@ -869,11 +871,12 @@
     else if (e.key !== 'Escape') goFull();
   }, { capture: true });
   document.addEventListener('fullscreenchange', () => { // left some other way: respect that
-    $('setFull').checked = !!document.fullscreenElement; if (document.fullscreenElement) keepEsc(); else if (!leaving && Date.now() - asked > 1000) full = false;
+    $('setFull').checked = !!document.fullscreenElement; if (document.fullscreenElement) keepEsc(); else { $('unfull').hidden = true; if (!leaving && Date.now() - asked > 1000) full = false; }
   });
   $('setFull').onchange = e => setFull(e.target.checked);
   // The program that starts the game keeps the window's size and place. It can't see the settings, so a space with no width on the end of the window's name tells it not to.
   const nameWindow = () => { document.title = `Winnie’s Game Shed – ${VERSION}${store.settings.keepWindow ? '' : '\u200B'}`; };
+  $('setUpdates').onchange = e => { store.settings.updates = e.target.checked; save(); };
   $('setKeepWindow').onchange = e => { store.settings.keepWindow = e.target.checked; save(); nameWindow(); };
   // In full screen there's a button in the middle of the very top of the screen for going back to a window, when the mouse is up there. Browsers have one of their own, which the program that starts the game keeps out of the way.
   const TOP_ = location.hash === '#exe'; addEventListener('pointermove', e => {
@@ -898,10 +901,15 @@
     for (const [k, b] of Object.entries(boards)) if ($(k + 'State')) $(k + 'State').textContent = b.state();
     for (const k of Object.keys(GAMES)) if ($(k + 'Picture')) $(k + 'Picture').hidden = !hasGL;
     const ivory = [COLOURS.ivory.hex, COLOURS.ivory.pip, COLOURS.ivory.clear], covers = !hasGL ? [] : Games.all.filter(g => g.facts).map(g => () => { const c = $(g.name + 'Picture'); if (g.cover) g.cover(c, ivory); else Table3D.scenePortrait(c, g.name); });
-    const pictures = () => covers.forEach(paint => paint()), oneByOne = async () => { await wait(350); for (const paint of covers) { if (Shed.near || walking) return; paint(); await wait(40); } }; // the boxes were painted when the shed opened, so there's no hurry with them on the way back
+    const pictures = () => covers.forEach(paint => paint()), oneByOne = async () => { await wait(350); for (const paint of covers) { while (Shed.near === 'window') await wait(400); if (Shed.near || walking) return; paint(); await wait(40); } }; // the boxes were painted when the shed opened, so there's no hurry with them on the way back
     showShed(); Table3D.rest(true); started = true; if (!back) { $('homeDialog').showModal(); $('homeDialog').focus(); $('homeDialog').scrollTop = 0; Shed.redraw(); pictures(); } else Shed.leave($('homeDialog')).then(oneByOne);
   }
   $('openHome').onclick = () => whenStill(openHome);
+  // Clicking on the room round the table does the same as Leave table. It has to be a proper click, and not the end of a drag, or meant for something that's in your hand.
+  { const bare = e => !walking && !document.querySelector('dialog[open]') && !document.body.classList.contains('dragging') && !rival()?.holding && e.target.matches?.('html, body, #near, #near *, #table, #squares') && Shed.offTable(e); let from = null, tip = false;
+    addEventListener('pointerdown', e => { from = !e.button && e.isPrimary && bare(e) ? [e.clientX, e.clientY] : null; }, { capture: true });
+    addEventListener('click', e => { const was = from; from = null; if (was && Math.hypot(e.clientX - was[0], e.clientY - was[1]) < 6 && bare(e)) { tip = false; root.classList.remove('offTable'); whenStill(openHome); } });
+    addEventListener('pointermove', e => { const on = !e.buttons && e.pointerType !== 'touch' && bare(e); if (on !== tip) root.classList.toggle('offTable', tip = on); }); }
   // Puts a game out on the table.
   const GAMES = Games.each(g => g.title);
   function enter(name) {
@@ -928,10 +936,16 @@
   $('homeDialog').addEventListener('cancel', e => e.preventDefault());
   $('homeDialog').addEventListener('close', () => { if (!(rival() ? rival().game : game) && !leaving && !joining) { fromShed = true; openPlayers(); } });
   $('homeExit').onclick = () => $('exit').click();
+  // The size and place that the window has the first time it's opened. An ordinary browser window can't be moved, and doesn't mind being asked.
+  const still = ms => new Promise(r => setTimeout(r, ms));
+  async function middle() {
+    if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch {} await still(400); }
+    const { availWidth: W, availHeight: H, availLeft: x = 0, availTop: y = 0 } = screen, w = Math.min(1440, W), h = Math.min(900, H); resizeTo(w, h); moveTo(x + Math.round((W - w) / 2), y + Math.round((H - h) / 2)); await still(150);
+  }
   // Back to how it was before anything was played. Loading the page again is the surest way of forgetting everything.
   $('homeReset').onclick = async () => {
     if (!await ask('Reset the Game Shed?', 'This ends every game, clears all the scores, results and players, and puts every setting back to how it was at the start. It can’t be undone.', 'Reset everything')) return;
-    leaving = wiped = true; try { localStorage.removeItem(KEY); } catch (e) { console.warn('Could not reset', e); } location.reload();
+    leaving = wiped = true; try { localStorage.removeItem(KEY); } catch (e) { console.warn('Could not reset', e); } await middle(); location.reload();
   };
 
   // ---- playing online ---- What online.js needs to know about the shed, and the windows that ask things on a friend's behalf. They wait for each other.
@@ -944,7 +958,7 @@
   async function playWith(name, ids) {
     joining = true; try {
       for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'homeDialog') { delete before[d.id]; fromShed = false; d.close(); } if (unpaused) pause(false);
-      const until = Date.now() + 9000, still = async test => { while (test() && Date.now() < until) await wait(60); }; await still(() => walking || Shed.moving);
+      const until = Date.now() + 9000, still = async test => { while (test() && Date.now() < until) await wait(60); }; await still(() => walking || Shed.moving); await Shed.lookBack();
       if (playing !== name || $('homeDialog').open) { if (!$('homeDialog').open) { await still(() => busy || anyBoard(b => b.busy)); openHome(); await still(() => Shed.near || Shed.moving); } await choose(name); await still(() => $('homeDialog').open || Shed.moving); }
       await (rival() ? rival().start(ids) : startGame(ids));
     } finally { joining = false; }
@@ -1001,11 +1015,11 @@
       n.disabled = locked; $(row).classList.toggle('locked', locked); $(note).textContent = locked ? o.lockNote || g.lockNote : '';
     }
     hintRows();
-    $('setHints').checked = store.settings.hints; $('setTotals').checked = store.settings.totals; $('setVolume').value = store.settings.volume; $('setCradleVolume').value = store.settings.cradleVolume; howFar();
+    $('setHints').checked = store.settings.hints; $('setTotals').checked = store.settings.totals; $('setVolume').value = store.settings.volume; $('setGameVolume').value = store.settings.gameVolume; $('setCradleVolume').value = store.settings.cradleVolume; howFar();
     $('setExit').checked = store.settings.confirmExit; $('setUndo').checked = store.settings.undo;
     $('setView').value = store.settings.view; $('setZoom').value = store.settings.zoom; $('setEvening').value = store.settings.evening; drawEvening();
     $('setBack').checked = store.settings.back; findBack();
-    $('setWear').checked = store.settings.wear; $('setArachnophobia').checked = store.settings.arachnophobia; $('setFull').checked = !!document.fullscreenElement; $('setStartFull').checked = store.settings.fullscreen; $('setKeepWindow').checked = store.settings.keepWindow;
+    $('setWear').checked = store.settings.wear; $('setArachnophobia').checked = store.settings.arachnophobia; $('setFull').checked = !!document.fullscreenElement; $('setStartFull').checked = store.settings.fullscreen; $('setKeepWindow').checked = store.settings.keepWindow; $('setUpdates').checked = store.settings.updates;
     if (part === 'shared') drawTables(); remember('settingsDialog'); $('settingsDialog').showModal(); widen($('settingsDialog'), $('settingsDialog').querySelector(`section[data-for="${part}"]`)); $('settingsDialog').scrollTop = 0;
   }
   $('overScores').onclick = () => { $('overDialog').close(); openScores(); };
@@ -1027,13 +1041,21 @@
 
   // ---- go ----
   if (store.settings.fullscreen) { setFull(true); if (document.fullscreenElement) keepEsc(); } // index.html has already asked for it
-  Sound.setVolume(store.settings.volume);
+  Sound.setVolume(store.settings.volume); Sound.setGames(store.settings.gameVolume);
   Spider.init($('spider')); Spider.show(!store.settings.arachnophobia); Shed.init($('shed')); Shed.setWear(store.settings.wear); Festive.haunt($('shed').parentElement); // first, so it's getting ready while the table is
   hasGL = Table3D.init($('table'));
   Paper.init({ under: $('pageUnder'), over: $('pageOver'), ear: $('pageEar') });
   $('noWebGL').hidden = hasGL;
   { const look = () => { if (!hasGL || document.querySelector('.room.painted')) setTimeout(loaded, 260); else requestAnimationFrame(look); }; look(); } // the loading screen goes once the shed has been drawn and has faded in
-  const app = { throwable, hasGL: () => hasGL, $, el, wait, calm, store, save, everyone, player, levelOf, ask, look, confetti, usePaper, layout, fits, openPlayers, whereNext, diceTint };
+  // ---- what several games need ----
+  function shapeTo(n, pts, z) { // lays a button over a shape on the screen
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), l = Math.min(...xs), t = Math.min(...ys); if (z !== undefined) n.style.zIndex = z;
+    Object.assign(n.style, { left: l + 'px', top: t + 'px', width: Math.max(...xs) - l + 'px', height: Math.max(...ys) - t + 'px', clipPath: `polygon(${pts.map(p => `${(p[0] - l).toFixed(1)}px ${(p[1] - t).toFixed(1)}px`).join()})` });
+  }
+  function erase(data, id, kept) { if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id); } // takes a player out of a game's results and line-up, unless the results are kept
+  const tally = (n, of, did = 'Won') => of ? `${did} ${n} of ${of}` : 'No games yet'; // for the list of players
+  const noGames = (text = 'No finished games yet. Results appear here at the end of each game.') => [el('p', { className: 'note', textContent: text })];
+  const app = { throwable, hasGL: () => hasGL, $, el, wait, calm, store, save, everyone, player, levelOf, ask, look, confetti, usePaper, layout, fits, openPlayers, whereNext, diceTint, shapeTo, erase, tally, noGames };
   for (const g of [...Games.all]) if (g.make) Games.safely(g, () => { boards[g.name] = g.make(app); }); for (const k of Object.keys(GAMES)) if (!Games.by[k]) delete GAMES[k];
   Table3D.setView(store.settings.view); Table3D.setWide(wide = store.settings.zoom === 'out'); Table3D.setWear(store.settings.wear); Table3D.onView(Shed.follow);
   Cradle.init($('cradle'), { // where a ball is in the window, and how big. There's no cradle by the dartboard
@@ -1041,6 +1063,7 @@
     moved: Shed.swung, clack: cradleSound,
   });
   Online.init(onlineApp); enter(GAMES[store.playing] ? store.playing : 'fivedive'); findBack();
+  Updates.init({ version: VERSION, auto: () => store.settings.updates, home: () => $('homeDialog').open && !Shed.near && !Shed.moving, told: v => { if (v) { store.told = v; save(); } return store.told; } });
   new ResizeObserver(layout).observe($('sheet'));
   new ResizeObserver(layout).observe($('bar'));
   addEventListener('resize', layout);

@@ -21,7 +21,7 @@ const GammonBoard = (() => {
   const dieHome = (i, near) => [-side, GAMMON.die / 2, z + (near ? 1 : -1) * (hz - 0.62 - i * 0.86)], cubeHome = owner => [-side, GAMMON.cube / 2, z + owner * 1.35]; // owner: 1 near, -1 far, 0 nobody yet
 
   const shape = () => ({ v: [], idx: [] });
-  function face(m, kind, ...pts) { const s = m.v.length / 9; for (const p of pts) m.v.push(p[0], p[1], p[2], p[3], p[4], p[5], kind, p[6] ?? 0, p[7] ?? 1); for (let i = 1; i < pts.length - 1; i++) m.idx.push(s, s + i, s + i + 1); }
+  const { face } = Rack;
   const flat = (m, kind, y, ...pts) => face(m, kind, ...pts.map(([x, z0]) => [x, y, z0, 0, 1, 0]));
 
   // The wooden part: a rail all the way round, the bar, and what divides off the trays.

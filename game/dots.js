@@ -1,7 +1,7 @@
 // A game of Dots and Boxes: the sheet of paper, whose turn it is, and the results. Everything on the sheet is drawn by the
 // pencil in hand.js. The rules are in dots-rules.js. `app` holds what main.js shares with every game.
 const Dots = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, confetti, calm, erase, noGames, tally } = app;
   const data = store.dots, set = store.settings; // data: { games, lineup, current }
   const { SIZES } = DotsRules, NS = 'http://www.w3.org/2000/svg', EDGE = 46;
   const svg = (tag, attrs = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids); return n; };
@@ -20,7 +20,7 @@ const Dots = app => {
   }
   if (g) now = read();
   const canPlay = () => active && g && !over && !isCpu(now.turn), inPlay = () => !!(g && !over && g.moves.length);
-  const random = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const { random } = Paper;
 
   // ---- everyone's pencil, and the letters they put in their boxes ----
   const LEAD = '#3d4046', PENCILS = { red: '#c22a24', orange: '#d9640f', yellow: '#b98a00', green: '#1f7f3c', teal: '#0b7f83', blue: '#2257b5', purple: '#6f3aa5', pink: '#cf3f83', ivory: '#85552c', black: '#26272d' };
@@ -217,7 +217,7 @@ const Dots = app => {
   function hide() { active = false; run++; hover = -1; cursor = null; sheet = null; Hand.onto(null); const q = $('page').style; q.transform = q.width = q.height = ''; }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
     const { [id]: gone, ...rest } = set.dotPencils; set.dotPencils = rest;
-    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+    erase(data, id, kept);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } }
   }
 
@@ -234,9 +234,9 @@ const Dots = app => {
 
   // ---- results ----
   const wonBy = (x, id) => { const b = best(x); return b.length === 1 && x.ids[b[0]] === id; }, played = id => data.games.filter(x => x.ids.includes(id));
-  function summary(id) { const list = played(id); return list.length ? `Won ${list.filter(x => wonBy(x, id)).length} of ${list.length}` : 'No games yet'; }
+  function summary(id) { const list = played(id); return tally(list.filter(x => wonBy(x, id)).length, list.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const people = everyone().map(p => { const list = played(p.id), won = list.filter(x => wonBy(x, p.id)).length, drawn = list.filter(x => { const b = best(x); return b.length > 1 && b.some(t => x.ids[t] === p.id); }).length; return { p, n: list.length, won, drawn, boxes: list.reduce((a, x) => a + x.scores[x.ids.indexOf(p.id)], 0) }; }).filter(x => x.n).sort((a, b) => b.won / b.n - a.won / a.n || b.n - a.n);
     const who = x => el('td', { className: 'l name several' }, ...x.scores.flatMap((n, t) => [t ? ', ' : '', el('span', { className: best(x).length === 1 && best(x)[0] === t ? 'won' : '', textContent: `${player(x.ids[t]).name} ${n}` })]));
     return [

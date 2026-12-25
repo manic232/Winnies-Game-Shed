@@ -1,7 +1,7 @@
 // A game of Klondike, for one, on the shed's card table: moving the cards about, and the results.
 // The rules are in klondike-rules.js, the cards and where they go in cards.js, and closeup.js draws them. `app` holds what main.js shares with every game.
 const Klondike = app => {
-  const { $, el, store, save, everyone, player, ask, look, confetti, calm } = app;
+  const { $, el, store, save, everyone, player, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
   const data = store.klondike, set = store.settings, R = KlondikeRules, C = Cards, smooth = Solid.smooth, T = C.THICK; // data: { games, lineup, current }
 
   // As in klondike-rules.js, and ids: who's playing; moves: everything that's been done, for undo; sheet: the marks on the paper and how crooked the cards are.
@@ -108,7 +108,7 @@ const Klondike = app => {
     const on = canPlay(); for (const { b, what } of buttons) {
       const l = what.pile === undefined ? null : g?.piles[what.pile]; b.hidden = !on || l && what.n >= Math.max(1, l.length) || what.waste && !g.waste.length; if (b.hidden) continue; let x, z, h = C.H / 2, k, last = true;
       if (what.stock) [x, z] = C.stock; else if (what.waste) { [x, z] = C.waste; x += (Math.min(3, g.waste.length) - 1) * C.fan; k = g.waste.at(-1); } else if (what.home !== undefined) { [x, z] = C.home(what.home); k = g.homes[what.home].at(-1); } else { const all = C.spread(Math.max(1, l.length), g.down[what.pile]); x = C.column(what.pile); z = all[what.n]; k = l[what.n]; if (what.n < l.length - 1) { last = false; h = (all[what.n + 1] - z) / 2; z += h - C.H / 2; } }
-      const w = C.W / 2, pts = [[x - w, z + h], [x + w, z + h], [x + w, z - h], [x - w, z - h]].map(([a, c]) => Closeup.onTable([a, 0.004, c])), left = Math.min(...pts.map(q => q[0])), top = Math.min(...pts.map(q => q[1])); Object.assign(b.style, { left: left + 'px', top: top + 'px', width: Math.max(...pts.map(q => q[0])) - left + 'px', height: Math.max(...pts.map(q => q[1])) - top + 'px', zIndex: 100 + (what.n || 0), clipPath: `polygon(${pts.map(q => `${(q[0] - left).toFixed(1)}px ${(q[1] - top).toFixed(1)}px`).join()})` });
+      const w = C.W / 2, pts = [[x - w, z + h], [x + w, z + h], [x + w, z - h], [x - w, z - h]].map(([a, c]) => Closeup.onTable([a, 0.004, c])); shapeTo(b, pts, 100 + (what.n || 0));
       const name = k === undefined ? '' : C.called(k)[0].toUpperCase() + C.called(k).slice(1); b.setAttribute('aria-label', what.stock ? g.stock.length ? `The pack, ${plural(g.stock.length, 'card')}` : g.waste.length ? 'Go through the pack again' : 'The pack is empty' : what.waste ? name : what.home !== undefined ? `Home pile ${what.home + 1}, ${name || 'empty'}` : !l.length ? `Column ${what.pile + 1}, empty` : what.n < g.down[what.pile] ? `Column ${what.pile + 1}, face down${last && R.covered(g, what.pile) ? '. Turn it over' : ''}` : `Column ${what.pile + 1}, ${name}${last ? '' : ' and the cards on it'}`); b.setAttribute('aria-pressed', same(picked, what));
     }
   }
@@ -151,7 +151,7 @@ const Klondike = app => {
   }
   function show() { active = true; run++; busy = false; note = ''; picked = hover = drag = null; stuck = false; lay(); refresh(); check(); }
   function hide() { active = false; run++; asked++; busy = false; picked = hover = drag = null; for (const { b } of buttons) b.hidden = true; }
-  function forget(id) { data.games = data.games.filter(y => !y.ids.includes(id)); data.lineup = data.lineup.filter(y => y !== id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } } } // a player has been removed
+  function forget(id) { erase(data, id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } } } // a player has been removed
 
   // ---- what to choose before a game ----
   function picture(three) { const t = document.createElement('template'), back = LOOKS.klonback[look.klonback].hex, card = (x, y, fill, text = '') => `<rect x="${x}" y="${y}" width="17" height="24" rx="1.600" fill="${fill}" stroke="#0007" stroke-width=".6"/>${text && `<text x="${x + 3.2}" y="${y + 8}" font-family="Georgia, serif" font-weight="700" font-size="7.500" text-anchor="middle" fill="#b4161f">${text}</text>`}`; t.innerHTML = `<svg viewBox="0 0 58 40" aria-hidden="true">${card(6, 9, '#f1ead9')}<rect x="7.500" y="10.500" width="14" height="21" rx=".8" fill="${back}"/>${three ? card(27, 8, '#fbf6ea', '9') + card(32.5, 8, '#fbf6ea', '4') + card(38, 8, '#fbf6ea', 'Q') : card(30, 8, '#fbf6ea', 'Q')}</svg>`; return t.content.firstChild; }
@@ -162,9 +162,9 @@ const Klondike = app => {
 
   // ---- results ----
   const played = id => data.games.filter(y => y.ids[0] === id), won = l => l.filter(y => y.home === 52).length;
-  function summary(id) { const l = played(id); return l.length ? `Won ${won(l)} of ${l.length}` : 'No games yet'; }
+  function summary(id) { const l = played(id); return tally(won(l), l.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const rows = everyone().flatMap(p => [false, true].map(three => { const l = played(p.id).filter(y => y.three === three); return { p, three, n: l.length, won: won(l), best: Math.max(...l.map(y => y.home)), mean: Math.round(l.reduce((a, y) => a + y.home, 0) / l.length) }; })).filter(y => y.n);
     return [el('h3', { textContent: 'Player records' }), table([['Player', 1], ['Cards', 1], ['Won'], ['Games'], ['Most home'], ['Average']], rows.map(y => el('tr', {}, name(y.p), cell(called(y.three), 'l'), cell(Hand.number(y.won, 'kw' + y.p.id + y.three), 'pts'), ...[y.n, y.best, y.mean].map(v => cell(String(v)))))),
       el('h3', { textContent: 'Latest games' }), table([['Player', 1], ['Cards', 1], ['Result', 1], ['Date']], data.games.slice(-10).reverse().map(y => el('tr', {}, name(player(y.ids[0])), cell(called(y.three), 'l'), cell(y.home === 52 ? 'Won' : `${y.home} home`, 'l'), cell(day(y.date)))))];

@@ -1,7 +1,7 @@
 // A game of Peg Solitaire: the pegs in the board and the ones lying beside it, and the results. It's the one game here for one player.
 // The boards and rules are in peg-rules.js and the shapes in pegboard.js. `app` holds what main.js shares with every game.
 const Pegs = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm } = app;
+  const { $, el, wait, store, save, everyone, player, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
   const data = store.peg, set = store.settings, { BOARDS } = PegRules; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4), smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   const LIFT = 0.62; // how far a peg is picked up
@@ -153,8 +153,8 @@ const Pegs = app => {
     const on = canPlay(), b = on && filled(), spots = on ? plan().holes : [];
     buttons.forEach((n, i) => {
       n.hidden = !on || i >= spots.length; if (n.hidden) return; const [x, z] = spots[i], high = b[i] ? PEG.top + (i === sel ? LIFT * 0.55 : 0) + PEG.tall - PEG.head : PEG.top, r = b[i] ? PEG.head + 0.07 : 0.36;
-      const pts = Array.from({ length: 12 }, (_, k) => k * Math.PI / 6).map(a => Table3D.toScreen([x + Math.cos(a) * r, high - (b[i] && Math.sin(a) > 0 ? 0.30 : 0), z + Math.sin(a) * r])), l = Math.min(...pts.map(p => p[0])), t = Math.min(...pts.map(p => p[1]));
-      Object.assign(n.style, { left: l + 'px', top: t + 'px', width: Math.max(...pts.map(p => p[0])) - l + 'px', height: Math.max(...pts.map(p => p[1])) - t + 'px', zIndex: b[i] ? 101 + i : 100, clipPath: `polygon(${pts.map(p => `${(p[0] - l).toFixed(1)}px ${(p[1] - t).toFixed(1)}px`).join()})` });
+      const pts = Array.from({ length: 12 }, (_, k) => k * Math.PI / 6).map(a => Table3D.toScreen([x + Math.cos(a) * r, high - (b[i] && Math.sin(a) > 0 ? 0.30 : 0), z + Math.sin(a) * r]));
+      shapeTo(n, pts, b[i] ? 101 + i : 100);
       const row = plan().holes.findIndex(h => Math.abs(h[1] - z) < 0.01), rows = [...new Set(plan().holes.map(h => h[1].toFixed(2)))]; n.setAttribute('aria-label', `Row ${rows.indexOf(z.toFixed(2)) + 1}, hole ${i - row + 1}, ${b[i] ? i === sel ? 'peg, picked up' : 'peg' : 'empty'}${g.middle && i === BOARDS[g.board].end ? ', where the last peg should end' : ''}`);
     });
   }
@@ -240,16 +240,16 @@ const Pegs = app => {
   function show() { active = true; run++; busy = false; drag = null; note = ''; hover = -1; showPegs(); refresh(); }
   function hide() { active = false; run++; drag = null; sel = -1; for (const b of buttons) b.hidden = true; }
   function forget(id) { // a player has been removed
-    data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+    erase(data, id);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else views = []; }
   }
 
   // ---- results ----
   function bestOn(id, name, games = data.games) { const list = games.filter(x => x.ids[0] === id && x.board === name && !x.gave); return list.length ? Math.min(...list.map(x => x.left)) : 0; }
   const played = id => data.games.filter(x => x.ids[0] === id);
-  function summary(id) { const list = played(id), won = list.filter(solved).length; return list.length ? `Solved ${won} of ${list.length}` : 'No games yet'; }
+  function summary(id) { const list = played(id); return tally(list.filter(solved).length, list.length, 'Solved'); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const people = everyone().map(p => { const list = played(p.id), done = list.filter(x => !x.gave); return { p, n: list.length, won: list.filter(solved).length, mid: list.filter(x => solved(x) && x.hit).length, few: done.length ? Math.min(...done.map(x => x.left)) : '–' }; }).filter(x => x.n).sort((a, b) => b.won - a.won || a.n - b.n);
     const boards = Object.keys(BOARDS).map(k => ({ k, list: data.games.filter(x => x.board === k) })).filter(x => x.list.length).map(x => { const done = x.list.filter(r => !r.gave), few = done.length ? Math.min(...done.map(r => r.left)) : 0; return { ...x, few, who: few ? [...new Set(done.filter(r => r.left === few).map(r => player(r.ids[0]).name))] : [] }; });
     return [

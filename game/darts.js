@@ -1,7 +1,7 @@
 // A game of darts on the shed's own dartboard: throwing, the blackboard, whose turn it is and the results.
 // The rules and the computer players' aim are in darts-rules.js, and closeup.js draws the darts. `app` holds what main.js shares with every game.
 const Darts = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, erase, noGames, tally } = app;
   const data = store.darts, set = store.settings, R = DartsRules, S = Furnishings.SLATE, FACE = Closeup.FACE, round = v => v.map(x => Math.round(x * 1e4) / 1e4), unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, smooth = Solid.smooth; // data: { games, lineup, current, arms }, where arms is how hard and how straight each player usually throws
   data.arms ??= {};
 
@@ -83,8 +83,10 @@ const Darts = app => {
     const end = [...at], to = AWAY(end); Table3D.animate(360, k => { if (here !== run) return; const e = k * k; stick = k < 1 ? { p: end.map((v, i) => v + (to[i] - v) * e), u: HOLD } : null; show_(); });
   }
   function show_() { const all = flying.length ? [...flying] : stuck(); if (quiver && all[quiver.i]) all[quiver.i] = { ...all[quiver.i], u: quiver.u }; if (hand) all.push(hand); Closeup.show({ darts: all, chalk: slate, stick }); }
+  let holes = []; // where darts have been in the wall: they stay until the Game Shed is closed
   async function pull(here) { // takes them all out
-    const out = stuck(), A = out.map(d => d.p); flying = out; if (!out.length) return; Sound.pull(0);
+    const out = stuck(), A = out.map(d => d.p), missed = out.filter(d => !d.p[2]).map(d => d.p.slice(0, 2)); flying = out; if (!out.length) return; Sound.pull(0);
+    if (missed.length) { holes = [...holes, ...missed].slice(-48); Shed.show({ holes }); }
     await Table3D.animate(calm.matches ? 60 : 440, k => { if (here !== run) return; out.forEach((d, i) => { const e = smooth(Math.max(0, Math.min(1, k * 1.5 - i * 0.25))); d.p = [A[i][0] + e * 0.5, A[i][1] - e * e * 2.1, A[i][2] + e * 2.4]; }); show_(); });
   }
   // The dart in your hand. From where we are, its point is right over the place it's aimed at.
@@ -210,7 +212,7 @@ const Darts = app => {
   function show() { active = true; run++; busy = false; stick = hold = hand = quiver = writing = boast = null; flying = []; said = ''; if (g?.done && !over) { busy = true; writing = { t: g.turn, k: 0 }; } refresh(); if (busy) endTurn(); else computerTurn(); }
   function hide() { active = false; run++; busy = false; stick = hold = hand = quiver = writing = boast = null; flying = []; oche.hidden = true; drawSlate(); }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
-    const { [id]: gone, ...rest } = set.dartFlights; set.dartFlights = rest; delete data.arms[id]; if (!kept) data.games = data.games.filter(y => !y.ids.includes(id)); data.lineup = data.lineup.filter(y => y !== id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else drawSlate(); }
+    const { [id]: gone, ...rest } = set.dartFlights; set.dartFlights = rest; delete data.arms[id]; erase(data, id, kept); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else drawSlate(); }
   }
 
   // ---- what to choose before a game ----
@@ -225,9 +227,9 @@ const Darts = app => {
 
   // ---- results ----
   const played = id => data.games.filter(y => y.ids.includes(id)), mine = (l, id, k) => l.map(y => y[k][y.ids.indexOf(id)]), sum = l => l.reduce((a, b) => a + b, 0), averaged = (l, id) => average(sum(mine(l, id, 'points')), sum(mine(l, id, 'thrown')));
-  function summary(id) { const l = played(id); return l.length ? `Won ${l.filter(y => y.ids[y.winner] === id).length} of ${l.length}` : 'No games yet'; }
+  function summary(id) { const l = played(id); return tally(l.filter(y => y.ids[y.winner] === id).length, l.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const people = everyone().map(p => { const l = played(p.id); return { p, n: l.length, won: l.filter(y => y.ids[y.winner] === p.id).length, avg: averaged(l, p.id), high: Math.max(...mine(l, p.id, 'high')), close: Math.max(...mine(l, p.id, 'close')) || '–' }; }).filter(y => y.n).sort((a, b) => b.won / b.n - a.won / a.n || b.n - a.n);
     const who = y => el('td', { className: 'l name several' }, ...y.ids.flatMap((id, t) => [t ? ', ' : '', el('span', { className: t === y.winner ? 'won' : '', textContent: player(id).name + (y.legs > 1 ? ` ${y.won[t]}` : '') })]));
     return [el('h3', { textContent: 'Player records' }), table([['Player', 1], ['Won'], ['Lost'], ['Average'], ['Best turn'], ['Best finish']], people.map(y => el('tr', {}, name(y.p), cell(Hand.number(y.won, 'dw' + y.p.id), 'pts'), ...[y.n - y.won, y.avg, y.high, y.close].map(v => cell(String(v)))))), el('p', { className: 'note', textContent: 'The average is for each turn of three darts.' }),

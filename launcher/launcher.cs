@@ -33,7 +33,15 @@ static class Launcher
     static readonly string Here = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Saves = Path.Combine(Here, "saves");
     static readonly string Work = Path.Combine(Folder("TEMP"), "Winnies-Game-Shed-playing");
-    static string size = " --window-size=1440,900";
+    static string size = Middle(1440, 900);
+
+    // The game opens in the middle of the screen, unless it's to be put back where it was. Edge wants its own units, which are bigger than dots on most screens.
+    static string Middle(int wide, int high)
+    {
+        System.Drawing.Rectangle room = Screen.PrimaryScreen.WorkingArea; float scale; using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96;
+        int across = (int)(room.Width / scale), down = (int)(room.Height / scale); wide = Math.Min(wide, across); high = Math.Min(high, down);
+        return " --window-size=" + wide + "," + high + " --window-position=" + ((int)(room.Left / scale) + (across - wide) / 2) + "," + ((int)(room.Top / scale) + (down - high) / 2);
+    }
 
     [STAThread]
     static void Main()
@@ -116,9 +124,17 @@ static class Launcher
         if (window == IntPtr.Zero || thing != 0 || part != 0) return;
         IntPtr game = GetWindow(window, OwnerOf);
         if (game == IntPtr.Zero || Text(window, true) != "Chrome_WidgetWin_1" || !Ours(game)) return;
-        if (IsWindowEnabled(game)) return;
+        if (IsWindowEnabled(game)) { if (IsCross(window, game)) ShowWindow(window, 0); return; }
         ShowWindow(window, 0);
         PostMessage(window, CloseMessage, IntPtr.Zero, IntPtr.Zero);
+    }
+    // Edge's round X for leaving full screen: a small square with no name, in the middle near the top. The strip below keeps it from coming up,
+    // and this is in case it ever does.
+    static bool IsCross(IntPtr window, IntPtr game)
+    {
+        Box a, b; if ((GetWindowLong(game, -16) & 0xC00000) == 0xC00000 || Text(window, false) != "" || !GetWindowRect(window, out a) || !GetWindowRect(game, out b)) return false;
+        int wide = a.Right - a.Left, high = a.Bottom - a.Top, whole = b.Bottom - b.Top;
+        return wide > 0 && Math.Abs(wide - high) < 5 && high < whole / 8 && a.Top - b.Top < whole / 8 && Math.Abs(a.Left + a.Right - b.Left - b.Right) < 12;
     }
     static bool Ours(IntPtr window)
     {
@@ -142,14 +158,24 @@ static class Launcher
         protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x80000 | 0x8000000 | 0x80 | 8; return p; } } // see-through, never in use, not in Alt+Tab, and on top
         public void Follow()
         {
-            IntPtr front = GetForegroundWindow(), found = IntPtr.Zero;
+            IntPtr found = IntPtr.Zero;
             EnumWindows(delegate(IntPtr window, IntPtr nothing) { if (!Ours(window)) return true; found = window; return false; }, IntPtr.Zero);
-            Box all; bool full = found != IntPtr.Zero && (front == found || front == IntPtr.Zero) && (GetWindowLong(found, -16) & 0xC00000) != 0xC00000 && GetWindowRect(found, out all) && IsWindowVisible(found);
+            Box all; bool full = found != IntPtr.Zero && (GetWindowLong(found, -16) & 0xC00000) != 0xC00000 && IsWindowVisible(found) && !IsIconic(found) && GetWindowRect(found, out all) && Clear(found, all);
             game = found; if (!full && found != IntPtr.Zero) KeepBig(found);
             if (!full) { if (here) { here = false; ShowWindow(Handle, 0); } return; }
             GetWindowRect(found, out all); int high = High;
             if (!here) SetLayeredWindowAttributes(Handle, 0, 1, 2);
             here = true; SetWindowPos(Handle, new IntPtr(-1), all.Left, all.Top, all.Right - all.Left, high, 0x50); // on top, shown, but not in use
+        }
+        // Is the game what you can see along the top of the screen? It needn't be the window that's in use: with two screens you may have just clicked on something in the other one.
+        static bool Clear(IntPtr window, Box all)
+        {
+            for (int i = 0; i <= 8; i++)
+            {
+                Spot at; at.X = all.Left + 2 + (all.Right - all.Left - 5) * i / 8; at.Y = all.Top + High + 2;
+                if (GetAncestor(WindowFromPoint(at), 2) != window) return false;
+            }
+            return true;
         }
         // The whole shed always shows, so in a very small window you couldn't read anything. When you let go of a window that's too small, it goes back to the smallest that works.
         static void KeepBig(IntPtr window)
@@ -197,7 +223,9 @@ static class Launcher
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window, int which);
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
-    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [StructLayout(LayoutKind.Sequential)] struct Spot { public int X, Y; }
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Spot at);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint which);
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);

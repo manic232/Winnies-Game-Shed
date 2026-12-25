@@ -1,6 +1,6 @@
 # Winnie's Game Shed
 
-**v1.0**
+**v1.1**
 
 A collection of tabletop games. There are twelve:
 
@@ -29,7 +29,7 @@ A collection of tabletop games. There are twelve:
 
 Download the zip file from [Releases](https://github.com/manic232/Winnies-Game-Shed/releases) and extract all of it to a folder of your own. Windows may check with you before opening the game the first time, because it came from the internet: if it says that it protected your PC, choose **More info** and then **Run anyway**.
 
-Double-click **`Winnie's Game Shed.exe`**. It opens the Game Shed in its own window using Microsoft Edge, which comes with Windows. Nothing needs installing, and everything but playing a friend online works offline.
+Double-click **`Winnie's Game Shed.exe`**. It opens the Game Shed in its own window using Microsoft Edge, which comes with Windows. Nothing needs installing, and everything works offline except playing a friend online and checking for updates.
 
 You can also open `game/index.html` in any up-to-date browser, but the scores are then kept by that browser. Use the `.exe` every time to keep them in one place.
 
@@ -56,7 +56,7 @@ The first screen is the inside of the shed, looking towards one corner, with the
 - When the camera pulls back to show an escaped die, look around the table.
 - A game in progress is saved as you go, so you can close the window and carry on later.
 - **End game** stops a game early. It asks first, and a game ended this way doesn't count towards scores or statistics.
-- When any game is over, you can play again, choose **New game**, or **Leave table**, which takes you back to where you can see the shelf. When somebody wins, you get a shower of tiny pieces from the game.
+- When any game is over, you can play again, choose **New game**, or **Leave table**, which takes you back to where you can see the shelf. Clicking anywhere in the shed away from the table does the same as **Leave table**, at any time. When somebody wins, you get a shower of tiny pieces from the game.
 
 ## Playing Draughts
 
@@ -337,12 +337,15 @@ General settings:
 - **Evening lighting** (by time of day): warm lamplight in the shed and over the table, or daylight. You can have either of them always, but **By time of day** follows the sun outside: the light fades in around sunset and out again around sunrise, earlier in winter and later in summer. It works out roughly where you are from the PC's time zone, without going online.
 - **Used appearance** (on): dented corners on the games' boxes, coffee stains and cup rings (but never on the boards or their slips of paper, which get scuffs), small tears in both felts, knocks on the trays and the boards' frames (dents and digs in wood, chips in stone, scratches on metal), scuffs on the squares, tiny nicks in the dice, pieces and discs, years of handling (grubby patches on pale pieces and boards, the shine rubbed off dark ones, and some more than others), and folds, stains and a turned-down corner on the paper. In the shed, the walls are weathered and damp near the floor, with a few holes from darts that missed. The dartboard is full of holes, the card table is faded and stained, the paint on the sign is flaking, the lamp's rusty, the rug's threadbare, the posters and notes are yellow and torn, and leaves and mud have come in on people's boots. Each new game starts a different sheet. When off, the sheet is clean.
 - **Arachnophobia mode** (off): keeps the spider out of the shed. Only its cobweb is left.
-- **Sound volume** (80%)
+- **Sound volume** (80%): how loud everything in the Game Shed is.
+- **Game sounds** (100%): just the sounds the games make, such as pieces being moved, taken and tossed aside.
 - **Background sound** (off): plays recordings of your own, if you've added any. See below.
 - **Ask before exiting** (on): checks before the Game Shed closes, whether you press **Exit** or the X in the corner of the window.
 - **Full screen** (off): fills the display at its native resolution, as a borderless window. F11 does the same. To leave, move the mouse to the top of the screen and click the button there, or hold Esc.
-- **Remember the window's size and position** (off): opens the Game Shed the size you left it, and in the same place. When off, it opens the same way every time.
+- **Remember the window's size and position** (off): opens the Game Shed the size you left it, and in the same place. When off, it opens at its usual size in the middle of the screen every time.
 - **Start in full screen** (off): goes full screen every time you open the Game Shed. If you open `game/index.html` in a browser yourself, it has to wait for your first click.
+- **Check for updates**: a button that asks GitHub whether there's a newer version.
+- **Check automatically** (off): does that each time you open the Game Shed, and tells you once if there's a new one. It needs the internet, and if it can't get through it says nothing. It only looks: nothing's downloaded, and nothing about you or your games is sent.
 
 ### Background sounds
 
@@ -410,10 +413,12 @@ Scores are stored only in the game's `saves` folder.
 | `game/props.js` | Shapes for the things around the table |
 | `game/shed.js` | Draws the inside of the shed behind the list of games, and turns the page to match the wall |
 | `game/furnishings.js` | The things in the shed: dartboard, window, card table and stools, the cards, the heater, the basket, and what's on the shelf |
-| `game/village.js` | Paints the view from the window for each season, by day and at dusk |
+| `game/plant.js` | The house plant |
+| `game/village.js` | Paints the view from the window for each month, by day and at dusk |
 | `game/life.js` | Smoke, leaves and anything else that moves in the village |
 | `game/weather.js` | The rain and snow outside the window |
 | `game/spider.js` | The spider in the cobweb |
+| `game/updates.js` | Looks for a newer version of the game |
 | `game/litter.js` | The leaves and mud on the shed floor |
 | `game/pinups.js` | The posters and notes on the shed walls, the rug and the clock's face |
 | `game/computer.js` | The ten computer opponents, and how they play Five Dice |

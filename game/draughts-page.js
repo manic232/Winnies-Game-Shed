@@ -18,10 +18,10 @@ Games.add('draughts', {
 [data-box=draughts] b { padding: 3cqw 0 3.4cqw; top: 0; background: linear-gradient(#17284f, #17284ff2); font: 700 13.2cqw/1 "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: .035em; color: #f0d489; text-shadow: 0 .5cqw 0 #0b142b; border-bottom: .9cqw solid #d9b45f; }
   `,
   toolbar: `
-    <button type="button" id="again" hidden>Play again</button>
-    <button type="button" id="undoMove" hidden>Undo last move</button>
-    <button type="button" id="offerDraw" hidden>Offer a draw</button>
-    <button type="button" id="resign" hidden>Resign</button>
+    <button type="button" id="again" class="go" hidden>Play again</button>
+    <button type="button" id="undoMove" class="dim" hidden>Undo last move</button>
+    <button type="button" id="offerDraw" class="dim" hidden>Offer a draw</button>
+    <button type="button" id="resign" class="dim" hidden>Resign</button>
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setDraughtsOwn"><span><b>Spot captures yourself</b>You’re not told when there’s a piece to take, and you make every jump one at a time. If you miss one, the move isn’t allowed.</span></label>

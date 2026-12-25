@@ -1,7 +1,7 @@
 // A game of 4 In Line: the discs in the grid and in the piles beside it, whose turn it is, and the results.
 // The rules are in four-rules.js and the shapes in rack.js. `app` holds what main.js shares with every game.
 const Four = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
   const data = store.four, set = store.settings; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4);
   const PART = { 1: 'ones', [-1]: 'twos' }, EACH = 21, HIGH = 7, OVER = FOUR.top + 0.66, G = 42; // discs each, how many to a pile, where one's held above the grid, and how fast they fall
@@ -167,19 +167,15 @@ const Four = app => {
   pile.addEventListener('pointerdown', grab); pile.addEventListener('pointerenter', () => { if (!drag) glow(0.8); }); pile.addEventListener('pointerleave', () => { if (!drag) glow(0); });
   $('squares').append(pile);
 
-  function over_(n, pts, z) { // lays a button over a shape on the screen
-    const l = Math.min(...pts.map(p => p[0])), t = Math.min(...pts.map(p => p[1])), r = Math.max(...pts.map(p => p[0])), d = Math.max(...pts.map(p => p[1]));
-    Object.assign(n.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: d - t + 'px', zIndex: z, clipPath: `polygon(${pts.map(p => `${(p[0] - l).toFixed(1)}px ${(p[1] - t).toFixed(1)}px`).join()})` });
-  }
   function placeButtons() { // invisible, over each column and the next disc in the pile
     const on = canPlay(), b = on && board();
     buttons.forEach((n, c) => {
       n.hidden = !on; if (n.hidden) return; const x = FOUR.x(c), l = x - (c ? 0.5 : 0.6), r = x + (c < 6 ? 0.5 : 0.6);
-      over_(n, [[l, FOUR.under], [r, FOUR.under], [r, OVER + 0.5], [l, OVER + 0.5]].map(([a, y]) => Table3D.toScreen([a, y, 0.2])), 100);
+      shapeTo(n, [[l, FOUR.under], [r, FOUR.under], [r, OVER + 0.5], [l, OVER + 0.5]].map(([a, y]) => Table3D.toScreen([a, y, 0.2])), 100);
       const full = [0, 1, 2, 3, 4, 5].filter(k => b[k * 7 + c]).length; n.setAttribute('aria-label', `Column ${c + 1}, ${full === 6 ? 'full' : full ? `${full} disc${full > 1 ? 's' : ''} in it` : 'empty'}`);
     });
     const i = on ? nextOf(g.turn) : -1; pile.hidden = i < 0; if (i < 0) return; pile.tabIndex = set.fourPick ? 0 : -1; if (set.fourPick) { pile.removeAttribute('aria-hidden'); pile.setAttribute('aria-label', held >= 0 ? 'Put the disc back on your pile' : 'Pick up a disc'); } else pile.setAttribute('aria-hidden', 'true');
-    const p = g.discs[i].p, r = FOUR.r + 0.06; over_(pile, Array.from({ length: 12 }, (_, k) => k * Math.PI / 6).map(a => Table3D.toScreen([p[0] + Math.cos(a) * r, p[1] + (Math.sin(a) > 0 ? -FOUR.h : FOUR.h), p[2] + Math.sin(a) * r])), 101);
+    const p = g.discs[i].p, r = FOUR.r + 0.06; shapeTo(pile, Array.from({ length: 12 }, (_, k) => k * Math.PI / 6).map(a => Table3D.toScreen([p[0] + Math.cos(a) * r, p[1] + (Math.sin(a) > 0 ? -FOUR.h : FOUR.h), p[2] + Math.sin(a) * r])), 101);
   }
   function showHints() { // the place it would land in
     if (!active) return; const sq = set.fourHint && hover >= 0 && canPlay() ? FourRules.landing(board(), hover) : -1;
@@ -275,15 +271,15 @@ const Four = app => {
   function show() { active = true; run++; busy = false; drag = null; note = ''; showDiscs(); refresh(); computerTurn(); }
   function hide() { active = false; run++; drag = null; held = hover = -1; for (const b of [...buttons, pile]) b.hidden = true; Table3D.setHints([]); }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
-    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+    erase(data, id, kept);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) show(); else views = []; }
   }
 
   // ---- results ----
   const played = id => data.games.filter(x => x.ids.includes(id)), wonBy = (x, id) => x.winner && x.ids[x.winner === 1 ? 0 : 1] === id, discsIn = x => Math.ceil(x.moves / 2);
-  function summary(id) { const list = played(id); return list.length ? `Won ${list.filter(x => wonBy(x, id)).length} of ${list.length}` : 'No games yet'; }
+  function summary(id) { const list = played(id); return tally(list.filter(x => wonBy(x, id)).length, list.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const people = everyone().map(p => {
       const list = played(p.id), won = list.filter(x => wonBy(x, p.id)), drawn = list.filter(x => !x.winner).length, quick = won.filter(x => !x.resigned).map(discsIn);
       return { p, n: list.length, won: won.length, drawn, lost: list.length - won.length - drawn, quick: quick.length ? `${Math.min(...quick)} discs` : '–' };

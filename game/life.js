@@ -3,7 +3,7 @@
 // and the snow in front. Places are in village.js's picture, and the wind's always from the right.
 const Life = (() => {
   const any = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], part = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, MINUTE = 60000;
-  let wake = () => {}, dark = 0;
+  let wake = () => {}, dark = 0, slide = null; // slide: how far something's moved, from where it stands, when you're looking out of the window
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), NIGHT = [15, 20, 36], tone = (h, k = 0.80) => `rgb(${rgb(h).map((v, i) => Math.round(v + (NIGHT[i] - v) * k * dark)).join()})`; // a colour, as it looks at this time of day
   const cold = () => ['autumn', 'winter'].includes(Village.season()), flying = () => Daylight.special() === 'george';
 
@@ -13,22 +13,22 @@ const Life = (() => {
   }
   function smoke(x, t) {
     const LAST = 11, MANY = 22;
-    Village.stacks.forEach(([cx, top, size], c) => {
+    Village.stacks.forEach(([cx, top, size, foot], c) => { x.save(); x.translate(...slide(foot));
       const thick = 0.75 + 0.35 * Math.sin(t * 0.11 + c * 2.1); // some fires burn better than others, and none of them evenly
       for (let i = 0; i < MANY; i++) {
         const go = t / LAST + i / MANY + c * 0.37, n = Math.floor(go), u = go - n, k = i + n * MANY + c * 1000, lean = 30 + 14 * Math.sin(t * 0.13 + c), a = cx - lean * Math.pow(u, 1.5) * (0.85 + 0.3 * part(k, 1)) + Math.sin(u * 7 + t * 0.5 + c) * 3.5 * u + (part(k, 2) - 0.5) * 7 * u, b = top + 5 - 90 * Math.pow(u, 0.80) * (0.9 + 0.2 * part(k, 3)), r = (2.4 + 15 * Math.pow(u, 0.85)) * size * (0.8 + 0.4 * part(k, 4));
         const solid = 0.74 * thick * Math.min(1, 0.35 + u * 14) * Math.pow(1 - u, 1.15); if (solid < 0.01) continue;
         for (const [c_, a_] of [['150, 154, 160', 1 - dark], ['66, 72, 88', dark]]) if (a_ > 0.02) { x.globalAlpha = solid * a_; x.drawImage(puff(c_), a - r, b - r, r * 2, r * 2); }
-      }
+      } x.restore();
     }); x.globalAlpha = 1;
   }
 
   // ---- the flag ---- Flying from the church tower, in a breeze that comes and goes.
   function flag(x, t) {
-    const [px, py, k] = Village.pole, L = 52 * k, T = 31 * k, N = 22, blow = 0.72 + 0.28 * Math.sin(t * 0.37) * Math.sin(t * 0.23 + 1), pts = [];
+    const [px, py, k, foot] = Village.pole, L = 52 * k, T = 31 * k, N = 22, blow = 0.72 + 0.28 * Math.sin(t * 0.37) * Math.sin(t * 0.23 + 1), pts = [];
     for (let i = 0, a = 0; i <= N; i++) { const u = i / N, w = u * 6.6 - t * 5.2, lift = (Math.sin(w) * 3.0 + Math.sin(w * 0.47 + 1.3) * 1.8) * k * Math.pow(u, 0.8) + (1 - blow) * 20 * k * u * u; pts.push([px - a, py + lift, Math.cos(w)]); a += L / N * (0.90 + 0.10 * blow - 0.08 * Math.abs(Math.cos(w)) * u); }
     const strip = (i, p, q, c) => { const [a, b] = pts[i], [d, e] = pts[i + 1]; x.fillStyle = c; x.beginPath(); x.moveTo(a + 0.25, b + T * p); x.lineTo(d - 0.25, e + T * p); x.lineTo(d - 0.25, e + T * q); x.lineTo(a + 0.25, b + T * q); x.fill(); };
-    for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, s = pts[i][2]; strip(i, 0, 1, tone('#f4f2ec')); strip(i, 0.41, 0.59, tone('#c81a28')); if (Math.abs(u - 0.5) < 0.06) strip(i, 0, 1, tone('#c81a28')); strip(i, 0, 1, s > 0 ? `rgba(20, 26, 44, ${0.20 * s * Math.min(1, u * 3)})` : `rgba(255, 255, 255, ${-0.10 * s})`); }
+    x.save(); x.translate(...slide(foot)); for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, s = pts[i][2]; strip(i, 0, 1, tone('#f4f2ec')); strip(i, 0.41, 0.59, tone('#c81a28')); if (Math.abs(u - 0.5) < 0.06) strip(i, 0, 1, tone('#c81a28')); strip(i, 0, 1, s > 0 ? `rgba(20, 26, 44, ${0.20 * s * Math.min(1, u * 3)})` : `rgba(255, 255, 255, ${-0.10 * s})`); } x.restore();
   }
 
   // ---- leaves ---- Off the trees, across the green, and along the ground for a bit when there's a gust.
@@ -36,14 +36,14 @@ const Life = (() => {
   const land = l => 430 + 150 * l.s; // how far down the picture the ground is, for one that size
   function fresh(l = {}) { const tree = pick(TREES), near = tree[2] > 60, s = near ? any(0.85, 1.45) : any(0.45, 0.8); return Object.assign(l, { x: tree[0] + any(-1, 1) * tree[2], y: tree[1] + any(-0.6, 0.8) * tree[2], s, c: pick(LEAF), turn: any(0, 6.3), spin: any(-4, 4), flip: any(0, 6.3), sway: any(0, 6.3), wait: any(0, 5), down: 0, left: any(2, 9) }); }
   function blowing(x, t, dt) {
-    while (leaves.length < 30) { const l = fresh(); if (dt) { l.x -= any(0, 700); l.y = any(l.y, land(l)); } leaves.push(l); }
+    while (leaves.length < Village.falling()) { const l = fresh(); if (dt) { l.x -= any(0, 700); l.y = any(l.y, land(l)); } leaves.push(l); }
     const gust = 0.30 + 0.70 * Math.pow(0.5 + 0.5 * Math.sin(t * 0.31 + 1.7 * Math.sin(t * 0.13)), 2);
     for (const l of leaves) {
       if ((l.wait -= dt) > 0) continue; const g = land(l), wind = gust * (0.8 + 0.4 * Math.sin(l.sway + t * 0.9));
       if (l.y < g) { l.x -= (18 + 105 * wind) * l.s * dt; l.y += (20 - 13 * wind + 11 * Math.sin(t * 2.3 + l.sway)) * l.s * dt; l.turn += l.spin * dt; l.flip += (2 + 5 * wind) * dt; }
       else { l.left -= dt; const hop = Math.max(0, gust - 0.55); l.x -= 170 * hop * l.s * dt; l.turn -= hop * 9 * dt; l.flip += hop * 12 * dt; if (hop > 0.2 && Math.random() < dt * 0.8) l.y = g - any(3, 14) * l.s; else l.y = g; }
       if (l.x < -20 || l.left < 0) { fresh(l); continue; }
-      const long = 4.0 * l.s; x.globalAlpha = Math.min(1, l.left * 1.5); x.fillStyle = tone(l.c); x.save(); x.translate(l.x, l.y); x.rotate(l.turn); x.scale(1, 0.25 + 0.75 * Math.abs(Math.cos(l.flip))); x.beginPath(); x.moveTo(-long, 0); x.quadraticCurveTo(0, -long * 0.85, long, 0); x.quadraticCurveTo(0, long * 0.85, -long, 0); x.fill(); x.restore();
+      const long = 4.0 * l.s; x.globalAlpha = Math.min(1, l.left * 1.5); x.fillStyle = tone(l.c); x.save(); x.translate(...slide(g)); x.translate(l.x, l.y); x.rotate(l.turn); x.scale(1, 0.25 + 0.75 * Math.abs(Math.cos(l.flip))); x.beginPath(); x.moveTo(-long, 0); x.quadraticCurveTo(0, -long * 0.85, long, 0); x.quadraticCurveTo(0, long * 0.85, -long, 0); x.fill(); x.restore();
     } x.globalAlpha = 1;
   }
 
@@ -59,7 +59,7 @@ const Life = (() => {
     const c = cat, foot = c.wall ? Village.wall(c.x) - 7 : onGreen(c.x), s = c.wall ? 1.75 : 1.45 * (foot - 430) / 180, hurry = wet && !c.wall ? 2.6 : wet ? 1.8 : 1; // it hates getting wet
     if (c.sit > 0 && !wet) { c.sit -= dt; c.sat = Math.min(1, c.sat + dt * 2.2); if (Math.random() < dt * 0.7) c.look = Math.random() < 0.4 ? 1 : 0; } else { c.sat = Math.max(0, c.sat - dt * 2.5); if (!c.sat) { const by = 17 * s * hurry * dt; c.x += by * c.way; c.step += by / s * 0.62; if ((c.next -= by) < 0 && !wet) { c.sit = any(3, 9); c.next = any(140, 420); } } }
     const in_ = Math.min(c.x - c.from, c.to - c.x), up = c.wall ? Math.max(0, 1 - in_ / 16) : 0; if (c.way > 0 ? c.x >= c.to : c.x <= c.from) { cat = null; return; }
-    x.save(); if (c.wall && up > 0) { x.beginPath(); x.rect(c.x - 60, foot - 90, 120, 90); x.clip(); } // it jumps up from the other side, and down again
+    x.save(); x.translate(...slide(c.wall ? Village.WALL : foot)); if (c.wall && up > 0) { x.beginPath(); x.rect(c.x - 60, foot - 90, 120, 90); x.clip(); } // it jumps up from the other side, and down again
     x.translate(c.x, foot + up * 34); x.scale(s * c.way, s); const [coat, dim, chest] = c.coat.map(v => tone(v)), e = c.sat * c.sat * (3 - 2 * c.sat), tail = Math.sin(t * (c.sat ? 1.1 : 2.1)); x.lineCap = x.lineJoin = 'round';
     x.globalAlpha = 0.22; x.fillStyle = '#0b0f08'; x.beginPath(); x.ellipse(-1, 0.2, 8 - 2 * e, 1.1, 0, 0, 7); x.fill(); x.globalAlpha = 1;
     x.strokeStyle = coat; x.lineWidth = 1.5; x.beginPath(); // the tail: up when it's walking, round it when it's sitting
@@ -73,10 +73,10 @@ const Life = (() => {
     x.restore();
   }
 
-  // ---- all of it ---- `o` is where the picture is behind the glass: a place in it comes at o.x + x * o.k.
+  // ---- all of it ---- `o` is where the picture is behind the glass: a place in it comes at o.x + x * o.k, and o.slide is for when that also depends on how near things are.
   function draw(x, o, evening, t, dt, wet, still) { // still: for people who'd rather things didn't move
-    dark = evening; x.save(); x.translate(o.x, o.y); x.scale(o.k, o.k); if (cold()) smoke(x, still ? 40 : t); if (flying()) flag(x, still ? 40 : t);
-    if (!still) { if (Village.season() === 'autumn') blowing(x, t, dt); else leaves = []; if (cat) stroll(x, t, dt, wet); } x.restore();
+    dark = evening; slide = o.slide || (() => [0, 0]); x.save(); x.translate(o.x, o.y); x.scale(o.k, o.k); if (cold()) smoke(x, still ? 40 : t); if (flying()) flag(x, still ? 40 : t);
+    if (!still) { if (Village.falling()) blowing(x, t, dt); else leaves = []; if (cat) stroll(x, t, dt, wet); } x.restore();
   }
   const moving = () => cold() || flying() || !!cat;
   function init(fn) { wake = fn; due = setTimeout(send, any(3, 14) * MINUTE); }

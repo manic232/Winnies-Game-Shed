@@ -22,7 +22,6 @@ const LettersRules = (() => {
     let g = 1, e = 0; for (const l of list) { e = step(g, l); if (!e) return 0; g = e >>> 9; } return e >> 5 & 7;
   }
   let slurs = null; const barred = w => { slurs ??= new Set([...atob(WordsBarred)].reverse().join('').split(' ')); w = w.toLowerCase(); return slurs.has(w) || /^nigg(er|a)/.test(w); };
-  const isWord = w => rank([...w.toLowerCase()].map(code)) > 0;
 
   // ---- starting ----
   function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -113,5 +112,5 @@ const LettersRules = (() => {
   // It only ever challenges a word that's wrong, but it may not notice one.
   const doubts = (s, level) => !!s.last?.open && s.last.words.some(w => !w.real && Math.random() < LEVELS[level][3]);
 
-  return { N, CELLS, MID, HAND, ALL, SET, COUNTS, BONUS, WORTH, TILES, ABC, code, char, letterOf, worthOf, isWord, barred, rank, fresh, judge, play, challenge, settle, swap, pass, canSwap, ready, finish, find, cellsOf, think, doubts, empty, keeping };
+  return { N, CELLS, MID, HAND, ALL, SET, COUNTS, BONUS, WORTH, TILES, ABC, code, char, barred, rank, fresh, judge, play, challenge, settle, swap, pass, canSwap, ready, finish, find, cellsOf, think, doubts, empty, keeping };
 })();

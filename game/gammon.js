@@ -1,7 +1,7 @@
 // A game of Backgammon: the checkers, the dice and the doubling cube, whose turn it is, the score of the match and the results.
 // The rules are in gammon-rules.js and the shapes in gammonboard.js. `app` holds what main.js shares with every game.
 const Gammon = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, diceTint } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, diceTint, shapeTo, erase, noGames, tally } = app;
   const data = store.gammon, set = store.settings, R = GammonRules; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4), PART = ['gamfirst', 'gamsecond'], SIZE = GAMMON.die;
 
@@ -203,16 +203,15 @@ const Gammon = app => {
     const mine = () => k === 0 ? 0 : k === 25 ? 25 : mineOf(k), b = el('button', { type: 'button', hidden: true, onclick: () => { if (!dropped) choose(mine()); } });
     b.addEventListener('pointerdown', e => grab(e, mine())); b.addEventListener('pointerenter', () => { hover = k; showHints(); }); b.addEventListener('pointerleave', () => { if (hover === k) hover = -1; showHints(); }); $('squares').append(b); return b;
   });
-  function cover(n, pts) { const l = Math.min(...pts.map(p => p[0])), t = Math.min(...pts.map(p => p[1])), r = Math.max(...pts.map(p => p[0])), d = Math.max(...pts.map(p => p[1])); Object.assign(n.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: d - t + 'px', zIndex: 100, clipPath: `polygon(${pts.map(p => `${(p[0] - l).toFixed(1)}px ${(p[1] - t).toFixed(1)}px`).join()})` }); }
   const overDice = app.throwable(2, () => dice, $('gamRoll'));
   function placeButtons() {
     overDice();
     const on = canMove(), G = GAMMON, a = on && list(g.turn), b = on && list(other(g.turn)), box = (x0, x1, z0, z1, y = 0.15) => [[x0, z1], [x1, z1], [x1, z0], [x0, z0]].map(([x, z]) => Table3D.toScreen([x, y, z]));
     buttons.forEach((n, k) => {
       n.hidden = !on; if (n.hidden) return; const i = k === 0 ? 0 : k === 25 ? 25 : mineOf(k), w = isNear(g.turn) ? 1 : -1; let what;
-      if (k === 0) { cover(n, box(G.half + G.rail / 2, G.hx, ...(w > 0 ? [G.z, G.z + G.deep] : [G.z - G.deep, G.z]))); what = `Your tray, ${a[0]} off`; }
-      else if (k === 25) { cover(n, box(-G.bar, G.bar, G.z - G.deep, G.z + G.deep, 0.4)); what = `The bar, ${a[25] ? plural(a[25], 'checker') + ' of yours' : 'none of yours'}`; }
-      else { const { x, way } = GammonBoard.column(k, true), e = G.z + way * G.deep, c = G.z + way * 0.12; cover(n, box(x - G.wide / 2, x + G.wide / 2, Math.min(e, c), Math.max(e, c))); what = `Point ${i}, ${a[i] ? plural(a[i], 'checker') + ' of yours' : b[25 - i] ? `${b[25 - i]} of ${nameOf(other(g.turn))}’s` : 'empty'}`; }
+      if (k === 0) { shapeTo(n, box(G.half + G.rail / 2, G.hx, ...(w > 0 ? [G.z, G.z + G.deep] : [G.z - G.deep, G.z])), 100); what = `Your tray, ${a[0]} off`; }
+      else if (k === 25) { shapeTo(n, box(-G.bar, G.bar, G.z - G.deep, G.z + G.deep, 0.4), 100); what = `The bar, ${a[25] ? plural(a[25], 'checker') + ' of yours' : 'none of yours'}`; }
+      else { const { x, way } = GammonBoard.column(k, true), e = G.z + way * G.deep, c = G.z + way * 0.12; shapeTo(n, box(x - G.wide / 2, x + G.wide / 2, Math.min(e, c), Math.max(e, c)), 100); what = `Point ${i}, ${a[i] ? plural(a[i], 'checker') + ' of yours' : b[25 - i] ? `${b[25 - i]} of ${nameOf(other(g.turn))}’s` : 'empty'}`; }
       n.setAttribute('aria-label', what); n.setAttribute('aria-pressed', sel === i);
     });
   }
@@ -276,7 +275,7 @@ const Gammon = app => {
   function show() { active = true; run++; busy = false; drag = null; note = said = ''; hover = -1; lay(); refresh(); computerTurn(); }
   function hide() { active = false; run++; drag = null; sel = hover = -1; overDice(false); for (const b of buttons) b.hidden = true; Table3D.setGammon({ dice: [], lit: [], cube: null }); }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
-    if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+    erase(data, id, kept);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else views = []; }
   }
 
@@ -290,9 +289,9 @@ const Gammon = app => {
 
   // ---- results ----
   const played = id => data.games.filter(x => x.ids.includes(id)), wonBy = (x, id) => x.ids[x.winner] === id;
-  function summary(id) { const l = played(id); return l.length ? `Won ${l.filter(x => wonBy(x, id)).length} of ${l.length}` : 'No games yet'; }
+  function summary(id) { const l = played(id); return tally(l.filter(x => wonBy(x, id)).length, l.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game or match.' })];
+    if (!data.games.length) return noGames('No finished games yet. Results appear here at the end of each game or match.');
     const people = everyone().map(p => { const l = played(p.id), won = l.filter(x => wonBy(x, p.id)).length; return { p, n: l.length, won, big: l.reduce((a, x) => a + x.big[x.ids.indexOf(p.id)], 0) }; }).filter(x => x.n).sort((a, b) => b.won / b.n - a.won / a.n || b.n - a.n);
     const who = (x, i) => el('td', { className: 'l name' }, el('span', { className: x.winner === i ? 'won' : '', textContent: player(x.ids[i]).name })), how = x => x.resigned ? `${player(x.ids[x.winner]).name} won (resigned)` : x.to > 1 ? `${player(x.ids[x.winner]).name} won ${Math.max(...x.score)}–${Math.min(...x.score)}` : `${player(x.ids[x.winner]).name} won${x.worth > 1 ? `, ${KIND[x.worth]}` : ''}`;
     return [

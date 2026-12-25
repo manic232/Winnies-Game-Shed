@@ -1,7 +1,7 @@
 // A game of Snakes and Ladders: the counters, the die, whose turn it is and the results.
 // The rules and the layout of each new board are in snakes-rules.js, and the shapes in snakesboard.js. `app` holds what main.js shares with every game.
 const Snakes = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, diceTint } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, diceTint, shapeTo, erase, noGames, tally } = app;
   const data = store.snakes, set = store.settings, R = SnakesRules, B = SnakesBoard, { LAST } = R; // data: { games, lineup, current }
   const round = v => v.map(x => Math.round(x * 1e4) / 1e4), smooth = Solid.smooth, FINISH = { exact: 'exact', bounce: 'bounce', any: 'any' }, rule = () => FINISH[set.snakeFinish] || 'exact';
 
@@ -110,10 +110,10 @@ const Snakes = app => {
   const overDice = app.throwable(1, () => die ? [die] : [], $('snakeRoll'));
   function placeButtons() {
     overDice();
-    const on = canMove(); mine.hidden = !on; if (on) { const pts = outline(), l = Math.min(...pts.map(q => q[0])), t = Math.min(...pts.map(q => q[1])); Object.assign(mine.style, { left: l + 'px', top: t + 'px', width: Math.max(...pts.map(q => q[0])) - l + 'px', height: Math.max(...pts.map(q => q[1])) - t + 'px', zIndex: 101, clipPath: `polygon(${pts.map(q => `${(q[0] - l).toFixed(1)}px ${(q[1] - t).toFixed(1)}px`).join()})` }); }
+    const on = canMove(); mine.hidden = !on; if (on) { const pts = outline(); shapeTo(mine, pts, 101); }
     buttons.forEach((b, n) => {
-      b.hidden = !on || !n && g.at[g.turn] > 0; if (b.hidden) return; const p = n ? B.square(n) : B.waiting(g.turn), [x, z] = n ? p : [p[0], p[2]], r = n ? 0.5 : 0.36, pts = [[x - r, z + r], [x + r, z + r], [x + r, z - r], [x - r, z - r]].map(([a, c]) => Table3D.toScreen([a, n ? 0 : TABLE_Y, c])), l = Math.min(...pts.map(q => q[0])), t = Math.min(...pts.map(q => q[1]));
-      Object.assign(b.style, { left: l + 'px', top: t + 'px', width: Math.max(...pts.map(q => q[0])) - l + 'px', height: Math.max(...pts.map(q => q[1])) - t + 'px', zIndex: 100, clipPath: `polygon(${pts.map(q => `${(q[0] - l).toFixed(1)}px ${(q[1] - t).toFixed(1)}px`).join()})` });
+      b.hidden = !on || !n && g.at[g.turn] > 0; if (b.hidden) return; const p = n ? B.square(n) : B.waiting(g.turn), [x, z] = n ? p : [p[0], p[2]], r = n ? 0.5 : 0.36, pts = [[x - r, z + r], [x + r, z + r], [x + r, z - r], [x - r, z - r]].map(([a, c]) => Table3D.toScreen([a, n ? 0 : TABLE_Y, c]));
+      shapeTo(b, pts, 100);
       b.setAttribute('aria-label', n ? `Square ${n}${n === g.at[g.turn] ? ', where you are' : ''}` : 'Your counter, at the start');
     });
   }
@@ -150,7 +150,7 @@ const Snakes = app => {
   function show() { active = true; run++; high = 0; busy = false; drag = null; note = said = ''; hover = -1; built = moving = null; lay(); refresh(); computerTurn(); }
   function hide() { active = false; run++; high = 0; drag = null; hover = -1; built = null; overDice(false); for (const b of [mine, ...buttons]) b.hidden = true; Table3D.setGammon({ dice: [], lit: [], cube: null }); }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
-    const { [id]: gone, ...rest } = set.snakeMen; set.snakeMen = rest; if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id);
+    const { [id]: gone, ...rest } = set.snakeMen; set.snakeMen = rest; erase(data, id, kept);
     if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } }
   }
 
@@ -164,9 +164,9 @@ const Snakes = app => {
 
   // ---- results ----
   const played = id => data.games.filter(x => x.ids.includes(id)), wonBy = (x, id) => x.ids[x.winner] === id, sum = (l, id, k) => l.reduce((a, x) => a + x[k][x.ids.indexOf(id)], 0);
-  function summary(id) { const l = played(id); return l.length ? `Won ${l.filter(x => wonBy(x, id)).length} of ${l.length}` : 'No games yet'; }
+  function summary(id) { const l = played(id); return tally(l.filter(x => wonBy(x, id)).length, l.length); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const people = everyone().map(p => { const l = played(p.id), won = l.filter(x => wonBy(x, p.id)); return { p, n: l.length, won: won.length, quick: won.length ? Math.min(...won.map(x => x.throws[x.winner])) : '–', up: sum(l, p.id, 'climbs'), down: sum(l, p.id, 'slides') }; }).filter(x => x.n).sort((a, b) => b.won / b.n - a.won / a.n || b.n - a.n);
     const who = x => el('td', { className: 'l name several' }, ...x.ids.flatMap((id, t) => [t ? ', ' : '', el('span', { className: t === x.winner ? 'won' : '', textContent: `${player(id).name} ${x.at[t]}` })]));
     return [el('h3', { textContent: 'Player records' }), table([['Player', 1], ['Won'], ['Lost'], ['Fewest throws'], ['Ladders'], ['Snakes']], people.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.won, 'sw' + x.p.id), 'pts'), ...[x.n - x.won, x.quick, x.up, x.down].map(v => cell(String(v)))))),

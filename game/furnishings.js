@@ -45,7 +45,6 @@ float seg(vec3 p, vec3 a, vec3 b, float r, float s) { vec3 q = p - a, d = b - a;
 float block(vec3 p, vec3 b, float r) { vec3 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r; }
 float rbox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 float plate(float d, float z, float half_, float r) { vec2 q = vec2(d + r, abs(z) - half_ + r); return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; } // an outline given some thickness
-float nail(vec3 p, vec2 at, float out_) { return min(plate(length(p.xy - at) - 0.026, p.z, out_, 0.004), plate(length(p.xy - at) - 0.058, p.z - out_, 0.012, 0.006)); }
 vec3 art(vec2 uv, float across) { return pow(textureLod(uArt, uv, max(0.0, log2(across / (uAt.z * uPx * 100.0 * uLens / uCam.z)))).rgb, vec3(2.2)); } // across: picture pixels to a unit
 void iron(float rust) { base = mix(vec3(0.105, 0.102, 0.10), vec3(0.11, 0.048, 0.020), rust); metal = 0.7 - 0.5 * rust; }
 `;
@@ -67,11 +66,16 @@ vec3 stuff(vec2 at, float s) { return stuffOf(at, s, uPale, uDark, uKind); }
 
   const LOOK = `
 vec3 corner(int i) { return 0.5773 * (2.0 * vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) - 1.0); }
+vec3 toward(vec3 p) {         // the way to the light from a place in the thing's own space
+  vec3 w = vec3(uAt.x + p.x * uAt.z, uAt.y - p.y * uAt.z, p.z * uAt.z); if (uSideOn) w = vec3(uCorner - w.z, w.y, w.x); vec3 l = lampWay(w), day = SUN;
+  if (uSideOn) { l = vec3(l.z, l.y, -l.x); day = normalize(uStand > 1.0 ? vec3(SUN.z, SUN.y, -SUN.x) : vec3(0.35, -0.50, 0.80)); } // what's on the side wall has its back to the window, and by day it's the room that lights it
+  return normalize(mix(day, l, uEve) * vec3(1.0, -1.0, 1.0));
+}
 vec4 look(vec2 P) {           // colour, already multiplied by how solid it is here
-  vec3 rd = ray(P), ro = uCam, light = mix(SUN, LAMP, uEve); float strength = 1.0; scr = P;
-  if (uSideOn) { rd = vec3(rd.z, rd.y, -rd.x); ro = vec3(ro.z, ro.y, uCorner - ro.x); light = mix(vec3(0.35, -0.50, 0.80), vec3(0.50, -0.65, 0.60), uEve); strength = mix(0.62, 0.92, uEve); }
-  if (uSideOn && uStand > 1.0) { light = mix(vec3(0.70, -0.50, -0.62), vec3(0.86, -0.72, 0.40), uEve); strength = 0.92; } // out in the room, where the sun reaches
-  rd.y = -rd.y; light = normalize(light * vec3(1.0, -1.0, 1.0)); ro = vec3(ro.x - uAt.x, uAt.y - ro.y, ro.z) / uAt.z; vec3 at = ro + rd * (rd.z < 0.0 ? max((ro.z - uFrom) / -rd.z, 0.0) : 0.0);
+  vec3 rd = ray(P), ro = uCam, light = toward(vec3(0.0)); float strength = 1.0; scr = P;
+  if (uSideOn) { rd = vec3(rd.z, rd.y, -rd.x); ro = vec3(ro.z, ro.y, uCorner - ro.x); strength = mix(0.62, 0.92, uEve); }
+  if (uSideOn && uStand > 1.0) strength = mix(0.92, 0.66, uEve); // out in the room, where the sun reaches. The lamp's nearly overhead
+  rd.y = -rd.y; ro = vec3(ro.x - uAt.x, uAt.y - ro.y, ro.z) / uAt.z; vec3 at = ro + rd * (rd.z < 0.0 ? max((ro.z - uFrom) / -rd.z, 0.0) : 0.0);
   vec3 p = at, n = vec3(0.0, 0.0, 1.0), from = at, w = vec3(0.37); float m = 0.0, sh = 1.0, ao = 0.0, t = 0.02; int stage = 0, k = 0;
   // (w doesn't start at nought, because Windows' shader compiler then takes it for whole numbers all the way through.)
   // One loop does it all: in from the room until something's there, round it to find which way it faces,
@@ -93,7 +97,7 @@ vec4 look(vec2 P) {           // colour, already multiplied by how solid it is h
     } else {
       float h = 0.035 * float(k); ao += max(h - d.x, 0.0) / h * 0.25; k++; at = p + n * 0.035 * float(k); if (k == 5) break;
     }
-    if (next) { stage = 2; from = p + n * 0.012; at = from + light * t; }
+    if (next) { stage = 2; light = toward(p); from = p + n * 0.012; at = from + light * t; }
   }
   sh = clamp(sh, 0.0, 1.0); sh = sh * sh * (3.0 - 2.0 * sh);
   vec3 where_ = vec3(uAt.x + p.x * uAt.z, uAt.y - p.y * uAt.z, p.z * uAt.z); if (uSideOn) where_ = vec3(uCorner - where_.z, where_.y, where_.x);
@@ -171,14 +175,20 @@ vec2 map(vec3 p) {
   }
   return both(r, vec2(min(seg(p, vec3(-0.16, -0.425, -0.105), vec3(0.16, -0.425, -0.105), 0.008, 0.008), length(p - vec3(0.16, -0.425, -0.105)) - 0.015), 4.0)); // the stay
 }
+uniform float uGoes; // whether the grass goes with the village, as it does except when we're right up at the window
+uniform vec4 uTilt; // how the village leans with the window, backwards, as one side of it and then the other
+uniform vec3 uDial; uniform vec2 uHands; // the church clock, in the village's own units: its middle and its size, and which way its hands point
+float arm(vec2 p, float a, float l, float w, float px) { vec2 d = vec2(sin(a), -cos(a)); return clamp((w - length(p - d * clamp(dot(p, d), -1.4, l))) / px + 0.5, 0.0, 1.0) * min(1.0, 2.4 * w / px); }
 vec3 undo(vec3 y) { y = min(y, 0.97); vec3 a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y; return (-b + sqrt(b * b + 0.56 * a * y)) / (2.0 * a); } // finish() backwards, so the view keeps its own colours
 void paint(float m, vec3 w, vec3 n) {
   if (m > 1.8 && m < 2.2) {
-    vec2 d = GAP - 0.068 - abs(w.xy), wave = vec2(noise(w.xy * vec2(7.0, 3.0)), noise(w.xy * vec2(3.0, 8.0) + 9.0)) - 0.5; // old glass isn't quite flat
-    vec2 uv = (scr - uView.xy) * uView.zw + wave * 0.006; uv.x = 1.0 - abs(1.0 - mod(uv.x, 2.0)); uv.y = abs(uv.y); uv = clamp(uv, 0.004, 0.996) * vec2(1.0, 0.5); float lod = max(0.0, log2(uView.z * 1200.0 / (uPx * 100.0)));
+    vec2 d = GAP - 0.068 - abs(w.xy); if (min(d.x, d.y) < -0.03) { base = vec3(0.030, 0.019, 0.011); shine = 0.0; return; } // past the frame there's only the dark behind it
+    vec2 uv = mat2(uTilt.xy, uTilt.zw) * (scr - uView.xy) * uView.zw; vec2 uv0 = uv; float under = uv.y; vec2 dial = (uv * vec2(1200.0, 760.0) - uDial.xy) / uDial.z; uv.x = 1.0 - abs(1.0 - mod(uv.x, 2.0)); uv.y = abs(uv.y); uv = clamp(uv, 0.004, 0.996) * vec2(1.0, 0.5); float lod = max(0.0, log2(uView.z * float(textureSize(uArt, 0).x) / (uPx * 100.0)));
     vec3 view = mix(textureLod(uArt, uv, lod).rgb, textureLod(uArt, uv + vec2(0.0, 0.5), lod).rgb, uEve);
-    float under = (scr.y - uView.y) * uView.w; if (under > 0.97 && gaze.y < 0.0) { // past the foot of the garden wall there's grass, right up to the shed. It's a real place, not a picture, so it's seen from wherever we are
-      vec3 g = w + gaze * ((-uLawn.x - w.y) / gaze.y); vec2 at = g.xz * 1.6 + wave * 0.05; float far = length(gaze) / (uLens * uPx * 100.0) * (uLawn.x + abs(g.z)) * 2.0;
+    if (length(dial) < 10.0) { float px = uView.z * 1200.0 / (uPx * 100.0 * uDial.z); view = mix(view, mix(vec3(0.94, 0.86, 0.58), vec3(0.46, 0.45, 0.45), uEve), max(arm(dial, uHands.x, 5.2, 0.90, px), arm(dial, uHands.y, 8.6, 0.62, px))); }
+    if (under > 0.97 && gaze.y < 0.0) { // past the foot of the garden wall there's grass, right up to the shed. The wall has to stay put on it: when the grass kept to its own place, and the village came along with the window, the wall seemed to rush at us over the lawn. So it carries on from the picture, as the same ground getting nearer. Up at the window it's a real place, and seen from wherever we are
+      vec3 g = w + gaze * ((-uLawn.x - w.y) / gaze.y); vec2 at = g.xz * 1.6; float far = length(gaze) / (uLens * uPx * 100.0) * (uLawn.x + abs(g.z)) * 2.0;
+      if (uGoes > 0.5) { float z = 5400.0 / (under * 760.0 - 430.0) / 1.3; g = vec3((uv0.x * 1200.0 - 600.0) * z / 900.0, 0.0, 2.0 - z); at = vec2(g.x, z) * 0.62; far = uView.z * 1200.0 / (uPx * 100.0) * z * z / 2600.0; } // the same sums as in weather.js: the horizon's at 430, and the ground's 5400 below it a metre away
       vec2 bent = at + 0.05 * (vec2(noise(at * 9.0), noise(at * 9.0 + 5.0)) - 0.5); float tuft = noise(at * 6.3) * 0.45 + noise(at * 15.0 + 7.0) * 0.35 + noise(at * 1.1 + 3.0) * 0.4, blade = mix(max(max(noise(bent * vec2(125.0, 21.0)), noise(turn(1.05) * bent * vec2(118.0, 20.0) + 9.0)), noise(turn(-1.05) * bent * vec2(132.0, 22.0) + 4.0)), 0.66, clamp(far * 7.0, 0.0, 1.0)); bool cold = uLawn.y > 0.5; // blade: the grass, lying every way
       vec3 lawn = cold ? uLawn.yzw * (0.90 + 0.09 * tuft + 0.03 * blade) : uLawn.yzw * (0.62 + 0.42 * tuft) * (0.36 + 1.10 * blade); if (cold) lawn = mix(lawn, vec3(0.40, 0.42, 0.30), 0.55 * smoothstep(0.80, 0.90, noise(at * 9.0) * 0.55 + noise(at * 31.0) * 0.45)); // a few blades come through the snow
       lawn = mix(lawn, lawn * vec3(0.16, 0.19, 0.30), uEve); lawn += uEve * vec3(0.30, 0.18, 0.06) * exp(-dot(vec2(g.x * 0.55, g.z + 1.2), vec2(g.x * 0.55, g.z + 1.2)) * 0.9) * (0.4 + 0.6 * tuft); // after dark the window lights a patch of it
@@ -208,7 +218,7 @@ void paint(float m, vec3 w, vec3 n) {
     glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
   }
   if (m > 4.5) { // the front of the box has a picture on it, and the rest is plain
-    float big = uAt.z * uPx * 100.0 * uLens / uCam.z; base = uBack * (0.94 + 0.12 * noise(w.xy * 60.0)); shine = 0.6;
+    float big = uAt.z * uPx * 100.0 * uLens / uCam.z; base = uBack * (0.94 + 0.12 * noise(w.xy * 60.0)); shine = 0.12;
     if (w.z > uDeckSize.z - 0.004) { vec2 q = w.xy / uDeckSize.xy; base = pow(textureLod(uLid, vec2(0.25 + 0.246 * q.x, 0.5 - 0.5 * q.y), max(0.0, log2(256.0 / (2.0 * uDeckSize.x) / big))).rgb, vec3(2.2)); }
     if (uWear > 0.5) { vec3 e = uDeckSize - abs(w); float near = min(max(e.x, e.y), min(max(e.y, e.z), max(e.x, e.z))); base = mix(base, vec3(0.50, 0.44, 0.34), 0.7 * smoothstep(0.006, 0.001, near) * smoothstep(0.35, 0.65, noise(w.xy * 50.0 + w.z * 40.0))); } // its corners are rubbed
     base = mix(base, vec3(dot(base, vec3(0.36, 0.50, 0.14))), 0.12) * 0.72; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
@@ -490,7 +500,7 @@ void paint(float m, vec3 w, vec3 n) {
   base = mix(base, mix(vec3(0.012), vec3(0.14, 0.052, 0.018), rough(w.xz * 33.0)), chip); shine *= 1.0 - chip;
   if (in_) glow = base * vec3(2.6, 1.55, 0.66) * uEve * (1.0 - 0.45 * r); else glow = vec3(0.012, 0.010, 0.003) * uEve;
 }`;
-  const LAMPLIGHT = LOOK.replace('  o = s * 0.25;', `  o = s * 0.25; float d = length(vP - uBulb.xy) / uBulb.z; vec2 fade = smoothstep(vec2(3.4, 2.6), vec2(1.6, 1.0), abs(vP - uBulb.xy) / uBulb.z);
+  const LAMPLIGHT = LOOK.replace('l = lampWay(w), day', 'l = normalize(vec3(0.40, -0.72, 0.86)), day').replace('  o = s * 0.25;', `  o = s * 0.25; float d = length(vP - uBulb.xy) / uBulb.z; vec2 fade = smoothstep(vec2(3.4, 2.6), vec2(1.6, 1.0), abs(vP - uBulb.xy) / uBulb.z);
   o.rgb += vec3(1.0, 0.62, 0.27) * uEve * fade.x * fade.y * (0.42 * exp(-d * 2.6) + 0.14 * exp(-d * 0.9)); // the glow round it`).replace('for (int i = 0; i < 4; i++) s +=', 'if (abs(vP.x - uBulb.x) < 1.25 * uBulb.z && vP.y - uBulb.y < 0.6 * uBulb.z) for (int i = 0; i < 4; i++) s +=');
 
   // What's laid on top of the table: a game of klondike, which is yours if you've one going. `game` is as in klondike-rules.js, and without one there's nothing,

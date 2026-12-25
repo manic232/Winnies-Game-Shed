@@ -1,7 +1,7 @@
 // A game of Mahjong for one: taking the tiles off in pairs, and the results.
 // The layouts and rules are in mahjong-rules.js, and the tiles and their pictures in mahjongset.js. `app` holds what main.js shares with every game.
 const Mahjong = app => {
-  const { $, el, wait, store, save, everyone, player, ask, look, confetti, calm } = app;
+  const { $, el, store, save, everyone, player, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
   const data = store.mahjong, set = store.settings, R = MahjongRules, M = MahjongSet, { LAYOUTS } = R, smooth = Solid.smooth; // data: { games, lineup, current }
 
   // ids: who's playing; board: the layout; tiles: the picture on each; gone: the pairs that have been taken off, in order; hints: how many were asked for; sheet: the marks on the paper.
@@ -44,8 +44,8 @@ const Mahjong = app => {
   const buttons = Array.from({ length: 144 }, (_, i) => { const b = el('button', { type: 'button', hidden: true, onclick: () => choose(i) }); b.dataset.for = 'mahjong'; b.addEventListener('pointerenter', () => { hover = i; light(); }); b.addEventListener('pointerleave', () => { if (hover === i) hover = -1; light(); }); $('squares').append(b); return b; });
   function placeButtons() {
     const on = canPlay(), w = M.W / 2, d = M.L / 2; buttons.forEach((b, i) => {
-      b.hidden = !on || !there[i]; if (b.hidden) return; const [x, y, z] = sitting(i), top = y + M.H / 2, pts = [[x - w, z + d, top - M.H], [x + w, z + d, top - M.H], [x + w, z + d, top], [x + w, z - d, top], [x - w, z - d, top], [x - w, z + d, top]].map(([a, c, h]) => Table3D.toScreen([a, h, c])), l = Math.min(...pts.map(q => q[0])), t = Math.min(...pts.map(q => q[1])); // its near side counts as well as its face
-      Object.assign(b.style, { left: l + 'px', top: t + 'px', width: Math.max(...pts.map(q => q[0])) - l + 'px', height: Math.max(...pts.map(q => q[1])) - t + 'px', zIndex: 10 + LAYOUTS[g.board].places[i][2] * 20 + LAYOUTS[g.board].places[i][1], clipPath: `polygon(${pts.map(q => `${(q[0] - l).toFixed(1)}px ${(q[1] - t).toFixed(1)}px`).join()})` });
+      b.hidden = !on || !there[i]; if (b.hidden) return; const [x, y, z] = sitting(i), top = y + M.H / 2, pts = [[x - w, z + d, top - M.H], [x + w, z + d, top - M.H], [x + w, z + d, top], [x + w, z - d, top], [x - w, z - d, top], [x - w, z + d, top]].map(([a, c, h]) => Table3D.toScreen([a, h, c])); // its near side counts as well as its face
+      shapeTo(b, pts, 10 + LAYOUTS[g.board].places[i][2] * 20 + LAYOUTS[g.board].places[i][1]);
       b.setAttribute('aria-label', R.called(g.tiles[i])); b.setAttribute('aria-pressed', picked === i);
     });
   }
@@ -80,7 +80,7 @@ const Mahjong = app => {
   function show() { active = true; run++; busy = false; note = ''; picked = hover = -1; shown = []; lay(); refresh(); }
   function hide() { active = false; run++; picked = hover = -1; leaving = []; for (const b of buttons) b.hidden = true; }
   function forget(id) { // a player has been removed
-    data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } }
+    erase(data, id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } }
   }
 
   // ---- what to choose before a game ----
@@ -95,9 +95,9 @@ const Mahjong = app => {
 
   // ---- results ----
   const played = id => data.games.filter(x => x.ids[0] === id), solved = l => l.filter(x => !x.left).length;
-  function summary(id) { const l = played(id); return l.length ? `Cleared ${solved(l)} of ${l.length}` : 'No games yet'; }
+  function summary(id) { const l = played(id); return tally(solved(l), l.length, 'Cleared'); }
   function results(table, cell, name, day) {
-    if (!data.games.length) return [el('p', { className: 'note', textContent: 'No finished games yet. Results appear here at the end of each game.' })];
+    if (!data.games.length) return noGames();
     const boardOf = k => (LAYOUTS[k] || { name: '?' }).name, rows = everyone().flatMap(p => Object.keys(LAYOUTS).map(k => { const l = played(p.id).filter(x => x.board === k); return { p, k, n: l.length, won: solved(l), best: Math.min(...l.map(x => x.left)) }; })).filter(x => x.n);
     return [el('h3', { textContent: 'Player records' }), table([['Player', 1], ['Layout', 1], ['Cleared'], ['Games'], ['Fewest left']], rows.map(x => el('tr', {}, name(x.p), cell(boardOf(x.k), 'l'), cell(Hand.number(x.won, 'mw' + x.p.id + x.k), 'pts'), ...[x.n, x.best].map(v => cell(String(v)))))),
       el('h3', { textContent: 'Latest games' }), table([['Player', 1], ['Layout', 1], ['Result', 1], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, name(player(x.ids[0])), cell(boardOf(x.board), 'l'), cell((x.left ? `${x.left} left` : 'Cleared') + (x.hints ? `, ${plural(x.hints, 'hint')}` : ''), 'l'), cell(day(x.date)))))];
