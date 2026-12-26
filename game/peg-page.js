@@ -3,6 +3,7 @@ Games.add('peg', {
   title: 'Peg Solitaire', files: ['peg.js', 'peg-rules.js', 'pegboard.js', 'pegtoss.js'],
   make: app => Pegs(app),
   table: [0, 'board', 'frame'],
+  above: true,
   facts: ['1', '6+', '10'], cover: c => Table3D.pegPortrait(c),
   parts: ['pegboard', 'pegs', 'table', 'tablewood'], styles: { pegboard: 'Board', pegs: 'Pegs' },
   defaults: { pegMoves: false, undoPeg: false, pegBoard: 'classic', pegMiddle: false },

@@ -75,12 +75,11 @@ const Paper = (() => {
     c.translate(-1.6, -1.6); c.strokeStyle = 'rgba(70,48,22,.22)'; c.stroke(path); c.restore();
   }
 
-  // Works out how the sheet bends, then how brightly each point is lit from the top left.
-  function drawOver(w, h, dpr, path, m) {
-    const W = over.width = Math.round(w * dpr), H = over.height = Math.round(h * dpr), c = over.getContext('2d');
-    const img = c.createImageData(W, H), out = img.data, wear = want.wear, o = m.off, inv = 1 / dpr;
+  // Works out how the sheet bends, then how brightly each point is lit from the top left. It's a lot of sums, so it can be stopped after any row and carried on with later.
+  function* shade(w, h, dpr, m) {
+    const W = Math.round(w * dpr), H = Math.round(h * dpr), img = new ImageData(W, H), out = img.data, wear = want.wear, o = m.off, inv = 1 / dpr;
     const height = new Float32Array((W + 1) * (H + 1)), rub = new Float32Array((W + 1) * (H + 1));
-    for (let j = 0, i = 0; j <= H; j++) for (let k = 0; k <= W; k++, i++) {
+    for (let j = 0, i = 0; j <= H; j++, yield) for (let k = 0; k <= W; k++, i++) {
       const x = k * inv, y = j * inv;
       let z = noise(x * 0.9 + o, y * 0.55) * 0.055 + noise(x * 0.31, y * 0.37 + o) * 0.05 + (noise(x / 95 + o, y / 130) + noise(x / 210, y / 170 + o)) * 4.2;
       if (wear) {
@@ -100,7 +99,7 @@ const Paper = (() => {
       }
       height[i] = z;
     }
-    for (let j = 0, p = 0; j < H; j++) for (let k = 0; k < W; k++, p += 4) {
+    for (let j = 0, p = 0; j < H; j++, yield) for (let k = 0; k < W; k++, p += 4) {
       const i = j * (W + 1) + k, x = k * inv, y = j * inv;
       const slope = ((height[i + 1] - height[i]) + (height[i + W + 1] - height[i])) * dpr;
       // Brighter towards the lamp, and a little mottled, as paper is.
@@ -122,8 +121,11 @@ const Paper = (() => {
       const worn = 0.6 * Math.min(1, rub[i]), tone = v => 127.5 * (v > 1 ? 1 + (v - 1) * 0.9 : v);
       out[p] = tone(R * L) + worn * 110; out[p + 1] = tone(G * L) + worn * 104; out[p + 2] = tone(B * L) + worn * 92; out[p + 3] = 255;
     }
-    c.putImageData(img, 0, 0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (wear) { // the shadow under the folded corner
+    return img;
+  }
+  function drawOver(img, w, h, dpr, path) {
+    over.width = img.width; over.height = img.height; const c = over.getContext('2d'); c.putImageData(img, 0, 0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (want.wear) { // the shadow under the folded corner
       c.globalCompositeOperation = 'multiply'; c.filter = `blur(${2.2 * dpr}px)`; c.fillStyle = 'rgba(60,40,25,.6)';
       c.beginPath(); c.moveTo(w + 4, h - EAR + 1); c.lineTo(w - EAR - 1, h - EAR - 1); c.lineTo(w - EAR + 1, h + 4); c.fill(); c.filter = 'none';
     }
@@ -131,15 +133,18 @@ const Paper = (() => {
     c.globalCompositeOperation = 'destination-out'; c.lineWidth = 1.8; c.stroke(path); // keeps just inside the edge, where there's paper behind it
   }
 
+  let job = 0, sort = ''; // job: which picture's being made; sort: what sort of paper it was the last time
   function draw() {
-    timer = 0;
-    const page = under.parentElement, w = page.offsetWidth, h = page.offsetHeight; if (!w || !h) return;
-    const dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(3e6 / (w * h))), who = page.querySelector('th.who'), quiet = who ? who.offsetLeft : w * 0.5;
+    timer = 0; const mine = ++job;
+    // --k is how big the page is beside its usual size, if it's one that gets bigger as we go nearer: then everything on the paper does, so the fold and the marks are always the same.
+    const page = under.parentElement, k = parseFloat(page.style.getPropertyValue('--k')) || 1, w = page.offsetWidth / k, h = page.offsetHeight / k; if (!w || !h) return;
+    const dpr = Math.min(2 * k, (devicePixelRatio || 1) * k, Math.sqrt(3e6 / (w * h))), who = page.querySelector('th.who'), quiet = who ? who.offsetLeft / k : w * 0.5;
     const key = [w, h, dpr, quiet, want.wear, want.cup, want.seed].join(), all = `${key},${want.color}`; if (all === drawn) return;
     const m = marksFor(w, h, quiet), path = outline(w, h, m);
-    drawUnder(w, h, dpr, path, m);
-    if (!drawn.startsWith(`${key},`)) drawOver(w, h, dpr, path, m);
-    ear.hidden = !want.wear; drawn = all;
+    const now = JSON.stringify(want), same = drawn && now === sort, work = drawn.startsWith(`${key},`) ? null : shade(w, h, dpr, m), done = img => { drawUnder(w, h, dpr, path, m); if (img) drawOver(img, w, h, dpr, path); ear.hidden = !want.wear; drawn = all; sort = now; };
+    if (!work || !same) { let r; if (work) do r = work.next(); while (!r.done); return done(r?.value); }
+    // The same sheet, only bigger or smaller, as when the view's zoomed in or out: the last picture of it does until this one's ready, so it's made a little at a time and nothing has to wait for it.
+    const some = () => { if (mine !== job) return; const until = performance.now() + 3; let r; do r = work.next(); while (!r.done && performance.now() < until); if (r.done) done(r.value); else setTimeout(some, 4); }; some();
   }
 
   function init(els) { ({ under, over, ear } = els); new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(draw, drawn ? 120 : 0); }).observe(under.parentElement); }

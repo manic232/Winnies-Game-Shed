@@ -183,7 +183,7 @@ const Gammon = app => {
     if (!canMove()) { drag = null; return; } if (sel !== drag.i) { if (sel >= 0) putDown(); if (!routes(drag.i).size) { note = steps().length ? whyStuck(drag.i) : whyNone() + ' Press Done.'; drag = null; return refresh(); } pick(drag.i); }
     const v = views[top(g.turn, sel)], at = Table3D.fromScreen(drag.sx, drag.sy, v.p[1]); Object.assign(drag, { live: true, v, off: [v.p[0] - at[0], v.p[2] - at[1]] }); v.job = null; v.glow = 0; document.body.classList.add('dragging'); refresh(); requestAnimationFrame(t => follow(t, t - 16, drag));
   }
-  const held = (v, m) => Math.max(-m, Math.min(m, v)), aimed = d => { const [x, z] = Table3D.fromScreen(d.x, d.y, 0.75); return [held(x + d.off[0], GAMMON.hx + 0.6), GAMMON.z + held(z + d.off[1] - GAMMON.z, GAMMON.deep + 0.6)]; };
+  const aimed = d => { const [x, z] = Table3D.fromScreen(d.x, d.y, 0.75); return Table3D.onCloth([x + d.off[0], z + d.off[1]]); };
   function follow(now, before, d) { // each frame, the checker catches up with the pointer
     if (drag !== d) return; const dt = Math.min(0.05, (now - before) / 1000), near = 1 - Math.exp(-dt * 30), [x, z] = aimed(d), v = d.v; v.p = [v.p[0] + (x - v.p[0]) * near, v.p[1] + (0.95 - v.p[1]) * (1 - Math.exp(-dt * 18)), v.p[2] + (z - v.p[2]) * near]; Table3D.redraw(); requestAnimationFrame(t => follow(t, now, d));
   }

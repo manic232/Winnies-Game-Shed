@@ -3,6 +3,7 @@ Games.add('snakes', {
   title: 'Snakes and Ladders', files: ['snakes.js', 'snakes-rules.js', 'snakesboard.js'],
   make: app => Snakes(app),
   table: [0, 'snakeboard', 'snakeframe'], scene: () => SnakesBoard,
+  above: true,
   facts: ['2–6', '4+', '15'],
   parts: ['snakeboard', 'snakeframe', 'serpents', 'ladders', 'snaketray', 'table', 'tablewood'], styles: { snakeboard: 'Board', snakeframe: 'Board frame', serpents: 'Snakes', ladders: 'Ladders', snaketray: 'Dice tray' },
   defaults: { snakeFinish: 'exact', snakeSix: false, snakeAuto: false, snakeMen: {} },

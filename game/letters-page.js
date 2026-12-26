@@ -3,6 +3,7 @@ Games.add('letters', {
   title: 'Letter Grid', files: ['letters.js', 'letters-rules.js', 'lettersboard.js', 'words.js'],
   make: app => Letters(app),
   table: [0, 'letfield', 'letframe'], scene: () => LettersBoard,
+  above: true,
   facts: ['2–4', '10+', '60'],
   parts: ['lettiles', 'letracks', 'letfield', 'letframe', 'letbag', 'table', 'tablewood'], styles: { lettiles: 'Letters', letracks: 'Racks', letfield: 'Board', letframe: 'Board frame', letbag: 'Letter bag' },
   defaults: { letCheck: false, letFree: false, letScore: false, letStuck: false, letHide: true },

@@ -15,15 +15,15 @@ const Darts = app => {
   const STEADY = { steady: [0.017, 0.60, 0.010], natural: [0.030, 1, 0.014], shaky: [0.055, 1.4, 0.022] }, nerve = () => STEADY[set.dartHand] || STEADY.natural; // how far the hand wanders, how much the flick matters, and what's left to chance
 
   // ---- everyone's flights ---- They're the colour nearest to their own, unless they've picked another. No two are the same.
-  const PIECES = LOOKS.klonback, NEAR = { red: 'red', blue: 'blue', orange: 'yellow', teal: 'green', purple: 'mahogany', pink: 'white', ivory: 'ivory', black: 'black' }, wish = id => PIECES[set.dartFlights[id]] ? set.dartFlights[id] : NEAR[player(id).colour] || 'red';
+  const PIECES = { ...LOOKS.klonback, ...Flags.LIST }, NEAR = { red: 'red', blue: 'blue', orange: 'yellow', teal: 'green', purple: 'mahogany', pink: 'white', ivory: 'ivory', black: 'black' }, wish = id => PIECES[set.dartFlights[id]] ? set.dartFlights[id] : NEAR[player(id).colour] || 'red';
   function held(ids) { const out = [], taken = []; for (const first of [true, false]) ids.forEach((id, t) => { if (!!set.dartFlights[id] !== first) return; const k = wish(id); taken.push(out[t] = !taken.includes(k) ? k : Object.keys(PIECES).find(x => !taken.includes(x) && !ids.some(i => wish(i) === x))); }); return out; }
   function swap(ids, t, k) { const now = held(ids), o = now.indexOf(k), to = { ...set.dartFlights, [ids[t]]: k }; if (o >= 0 && o !== t) to[ids[o]] = now[t]; set.dartFlights = to; save(); if (active) refresh(); } // if someone else has those, they get yours
   function pencils(ids, prefix, then) { // a row to pick from for each player
     const has = held(ids); return ids.map((id, t) => { const row = el('div', { className: 'pencils counters', role: 'radiogroup' }, el('span', { className: 'name', textContent: player(id).name }), ...Object.keys(PIECES).map(k => {
       const i = el('input', { type: 'radio', name: prefix + id, value: k, checked: k === has[t], onchange: () => { swap(ids, t, k); then(); } }), o = has.indexOf(k); i.setAttribute('aria-label', PIECES[k].name);
-      return el('label', { title: PIECES[k].name + (o >= 0 && o !== t ? `. ${player(ids[o]).name} has these, so you’d swap` : '') }, i, disc(PIECES[k].hex)); })); row.setAttribute('aria-label', `${player(id).name}’s flights`); return row; });
+      return el('label', { title: PIECES[k].name + (o >= 0 && o !== t ? `. ${player(ids[o]).name} has these, so you’d swap` : '') }, i, disc(PIECES[k])); })); row.setAttribute('aria-label', `${player(id).name}’s flights`); return row; });
   }
-  const colour = t => PIECES[held(g.ids)[t]].hex;
+  const wings = t => { const f = PIECES[held(g.ids)[t]]; return { colour: f.hex, flag: f.flag ?? -1 }; }; // a plain colour, or one of the flags
 
   // ---- the blackboard ---- A canvas the size of the slate, which closeup.js and shed.js both draw.
   const slate = document.createElement('canvas'), CW = slate.width = 816, CH = slate.height = 1104, x = slate.getContext('2d'), lengths = {}, WHITE = a => `rgba(238, 240, 234, ${a})`; slate.changed = 0;
@@ -63,14 +63,15 @@ const Darts = app => {
         if (t) stroke([t * w, 30], [t * w, 940], seed + 'l' + t, 4, 0.45); const now_ = writing?.t === t ? writing.k : 1, k = Math.max(0, Math.min(1, (now_ - 0.26) / 0.74)), cross = Math.min(1, now_ / 0.16), all = [g.from, ...g.rows[t]], skip = Math.max(0, all.length - fits);
         all.slice(skip).forEach((v, i) => { const back = all.length - skip - 1 - i, y = top + i * pitch + 8; if (!back && k <= 0) return; chalk(v, mid, y, 48, { seed: seed + 'r' + t + (i + skip), k: back ? 1 : k, most: w - 36 }); if (back > 1 || back && now_ > 0) stroke([mid - 46, y + 33], [mid + 46, y + 17], seed + 'x' + t + (i + skip), 5, 0.85, back > 1 ? 1 : cross); }); // the old ones are crossed out, and the last of them just before the new one's written
       });
-      stroke([24, 962], [CW - 24, 960], seed + 'b', 4, 0.6); for (let i = 0; i < 3; i++) { const d = g.darts[i], mid = (i + 0.5) * CW / 3; if (d) chalk(R.short(d), mid, 994, 66, { seed: seed + 'd' + g.turn + g.thrown[g.turn] + i, most: 200 }); else stroke([mid - 18, 1030], [mid + 18, 1029], seed + 'e' + i, 4, 0.35); }
+      // How crooked each dart's writing is goes by how many had been thrown before this turn, so it doesn't change when the next one lands.
+      stroke([24, 962], [CW - 24, 960], seed + 'b', 4, 0.6); for (let i = 0; i < 3; i++) { const d = g.darts[i], mid = (i + 0.5) * CW / 3; if (d) chalk(R.short(d), mid, 994, 66, { seed: seed + 'd' + g.turn + (g.thrown[g.turn] - g.darts.length) + i, most: 200 }); else stroke([mid - 18, 1030], [mid + 18, 1029], seed + 'e' + i, 4, 0.35); }
     }
     x.globalCompositeOperation = 'destination-out'; x.fillStyle = grain ??= speckle(); x.fillRect(0, 0, CW, CH); slate.changed++;
   }
 
   // ---- the darts ----
   const LEFT = Furnishings.left.darts.map((p, i) => ({ p: [...p, FACE], u: Furnishings.left.tilt[i], roll: i, colour: PIECES.red.hex })); // what somebody left in the board, until there's a game
-  const stuck = () => !g ? LEFT.map(d => ({ ...d })) : g.darts.filter(d => !d.fell).map(d => ({ p: d.p, u: d.u, roll: d.roll, colour: colour(g.turn) })), tilted = () => unit([(Math.random() - 0.5) * 0.36, 0.05 + Math.random() * 0.22, 0.9]);
+  const stuck = () => !g ? LEFT.map(d => ({ ...d })) : g.darts.filter(d => !d.fell).map(d => ({ p: d.p, u: d.u, roll: d.roll, ...wings(g.turn) })), tilted = () => unit([(Math.random() - 0.5) * 0.36, 0.05 + Math.random() * 0.22, 0.9]);
   let flying = []; // ones being thrown or taken out, with any that are still in the board
   // The stick of chalk: it comes up from below, crosses out the last score, writes the new one and goes away again. `spot` is a place on the slate, like `tip`.
   let stick = null; const onSlate = ([a, b, off]) => [S.x + (a / CW - 0.5) * 2 * S.hx, (0.5 - b / CH) * 2 * S.hy, S.z + 0.004 + off], AWAY = p => [p[0] + 0.55, p[1] - 1.5, p[2] + 1.1], HOLD = unit([0.42, -0.62, 0.62]);
@@ -91,7 +92,7 @@ const Darts = app => {
   }
   // The dart in your hand. From where we are, its point is right over the place it's aimed at.
   const HELD = () => Math.max(1.45, Closeup.eye()[2] - 4.4), before = (p, z) => { const e = Closeup.eye(), k = (e[2] - z) / (e[2] - FACE); return [e[0] + (p[0] - e[0]) * k, e[1] + (p[1] - e[1]) * k, z]; };
-  function lift(at, push = 0, back = 0) { hand = { p: before(at, HELD() + back - push * 0.45), u: unit([0.15 - push * 0.05, -0.36 + push * 0.2, 0.93]), roll: 0.5, colour: colour(g.turn), shadow: false }; }
+  function lift(at, push = 0, back = 0) { hand = { p: before(at, HELD() + back - push * 0.45), u: unit([0.15 - push * 0.05, -0.36 + push * 0.2, 0.93]), roll: 0.5, ...wings(g.turn), shadow: false }; }
 
   // ---- throwing your own ---- Hold the button, push the mouse forwards, and let go. Speeds allow for the size of the window.
   const track = [], size = () => Math.max(500, innerHeight) / 900, SLOW = 0.42; let noise = [];
@@ -134,7 +135,7 @@ const Darts = app => {
     const d = { p: round(p), u: round(tilted()), roll: Math.round(Math.random() * 157) / 100, n: h.n, m: h.m, fell }; g.darts.push(d); g.thrown[t]++;
     if (r.bust) { g.left[t] = began.left; g.open[t] = began.open; g.done = 'next'; } else { g.left[t] = r.left; g.open[t] = r.open; if (r.won) { g.won[t]++; g.done = g.won[t] >= g.legs ? 'game' : 'leg'; } else if (g.darts.length === 3) g.done = 'next'; }
     if (g.done) { const got = began.left - g.left[t]; g.rows[t].push(g.left[t]); g.points[t] += got; g.high[t] = Math.max(g.high[t], got); if (r.won) g.close[t] = Math.max(g.close[t], got); writing = { t, k: 0 }; } if (g.done === 'game') record(t); save();
-    const from = hand || { p: [0.9, -1.1, Closeup.eye()[2] - 2.8], u: unit([0.2, -0.3, 0.93]), colour: colour(t), roll: 0 }, A = from.p, U = from.u, one = { ...from, shadow: true }, flat = [d.u[0] * 0.4, d.u[1] * 0.4, d.u[2]]; hand = null; flying = [...there, one]; controls();
+    const from = hand || { p: [0.9, -1.1, Closeup.eye()[2] - 2.8], u: unit([0.2, -0.3, 0.93]), ...wings(t), roll: 0 }, A = from.p, U = from.u, one = { ...from, shadow: true }, flat = [d.u[0] * 0.4, d.u[1] * 0.4, d.u[2]]; hand = null; flying = [...there, one]; controls();
     await Table3D.animate(calm.matches ? 60 : ms, k => { if (here !== run) return; const e = k * (0.86 + 0.14 * k), w = k < 0.8 ? flat : d.u; one.p = A.map((v, i) => v + (p[i] - v) * e + (i === 1 ? Math.sin(k * Math.PI) * 0.07 : 0)); one.u = unit(U.map((v, i) => v + (w[i] - v) * Math.min(1, k * 1.3))); one.roll = from.roll + (d.roll - from.roll) * k; show_(); }); if (here !== run) return;
     if (fell) {
       wire ? Sound.wire(p[0] * 0.35) : Sound.dart(true, -0.4); const b = one.p, w = one.u, off = wire ? 1.1 : 0.5; await Table3D.animate(calm.matches ? 60 : 430, k => { if (here !== run) return; one.p = [b[0] + k * 0.1, b[1] - 3.4 * k * k + 0.15 * k, b[2] + 0.06 + k * off]; one.u = unit([w[0] + k * 1.2, w[1] + k * 2.4, w[2]]); show_(); }); if (here !== run) return; Sound.piece('metal', 'table', 0.2, -3); flying = [];
@@ -168,7 +169,7 @@ const Darts = app => {
   const average = (points, thrown) => thrown ? (points / thrown * 3).toFixed(1) : '0.0';
   async function finish() {
     const here = run, r = data.games.at(-1), w = r.winner; await wait(700); if (here !== run) return; busy = false; $('overTitle').textContent = `${nameOf(w)} wins`; $('overNote').textContent = r.legs > 1 ? `${nameOf(w)} won ${r.legs} legs of ${r.from}, with a best finish of ${r.close[w]}.` : `${nameOf(w)} went from ${r.from} to nothing in ${plural(r.thrown[w], 'dart')}, with ${r.close[w]} in the last turn.`;
-    $('overList').replaceChildren(...g.ids.map((_, t) => t).sort((a, b) => (b === w) - (a === w) || r.won[b] - r.won[a] || g.left[a] - g.left[b]).map(t => el('li', {}, disc(colour(t)), el('span', { className: 'name', textContent: nameOf(t) }), el('span', { className: 'flag plainFlag', textContent: `${r.legs > 1 ? plural(r.won[t], 'leg') + ', ' : t !== w ? `${g.left[t]} left, ` : ''}averaged ${average(r.points[t], r.thrown[t])}` }))));
+    $('overList').replaceChildren(...g.ids.map((_, t) => t).sort((a, b) => (b === w) - (a === w) || r.won[b] - r.won[a] || g.left[a] - g.left[b]).map(t => el('li', {}, disc(PIECES[held(g.ids)[t]]), el('span', { className: 'name', textContent: nameOf(t) }), el('span', { className: 'flag plainFlag', textContent: `${r.legs > 1 ? plural(r.won[t], 'leg') + ', ' : t !== w ? `${g.left[t]} left, ` : ''}averaged ${average(r.points[t], r.thrown[t])}` }))));
     Sound.win(); if (!isCpu(w) || g.ids.every((_, t) => isCpu(t))) confetti(220); $('overDialog').showModal(); refresh();
   }
 
@@ -188,7 +189,7 @@ const Darts = app => {
   }
 
   // ---- messages and buttons ----
-  function disc(c) { const t = document.createElement('template'); t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.500 16.600 4.600v8.200L10 18.600 3.400 12.800V4.600z" fill="${c}" stroke="#0008" stroke-width=".8" stroke-linejoin="round"/><path d="M10 1.500v17.100" stroke="#0007" stroke-width="1"/><path d="M5 5.600 8.600 4v10.600L5 11.900z" fill="#fff3"/></svg>`; return t.content.firstChild; }
+  function disc(k) { const c = k.hex || k, t = document.createElement('template'); t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.500 16.600 4.600v8.200L10 18.600 3.400 12.800V4.600z" fill="${c}" stroke="#0008" stroke-width=".8" stroke-linejoin="round"/>${k.draw ? `<image href="${Flags.url(k)}" x="3.400" y="1.500" width="13.200" height="17.100" preserveAspectRatio="none" style="clip-path: path('M10 1.500 16.600 4.600v8.200L10 18.600 3.400 12.800V4.600z')"/>` : ''}<path d="M10 1.500v17.100" stroke="#0007" stroke-width="1"/><path d="M5 5.600 8.600 4v10.600L5 11.900z" fill="#fff3"/></svg>`; return t.content.firstChild; }
   const counter = () => disc(PIECES.red.hex);
   function controls() {
     const done = !!g && over && !busy; $('dartAgain').hidden = !!g && !done; $('dartAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('darts', done); $('dartEnd').hidden = !g || over; $('dartEnd').disabled = busy; $('status').textContent = message(); if (!app.fits()) placeButtons();
@@ -235,13 +236,13 @@ const Darts = app => {
     return [el('h3', { textContent: 'Player records' }), table([['Player', 1], ['Won'], ['Lost'], ['Average'], ['Best turn'], ['Best finish']], people.map(y => el('tr', {}, name(y.p), cell(Hand.number(y.won, 'dw' + y.p.id), 'pts'), ...[y.n - y.won, y.avg, y.high, y.close].map(v => cell(String(v)))))), el('p', { className: 'note', textContent: 'The average is for each turn of three darts.' }),
       el('h3', { textContent: 'Latest games' }), table([['Players', 1], ['Game'], ['Date']], data.games.slice(-10).reverse().map(y => el('tr', {}, who(y), cell(String(y.from)), cell(day(y.date)))))];
   }
-  drawSlate();
+  drawSlate(); Closeup.show({ flags: Flags.sheet() }); Shed.show({ flags: Flags.sheet() });
 
   // What comes down when somebody wins: see bits.js.
   const bits = () => {
-    const steel = LOOKS.dartbarrels[look.dartbarrels].hex; return (g ? held(g.ids) : ['red', 'blue']).map(k => { const c = PIECES[k].hex, wing = turn => Bits.block({ ...(turn ? { w: 0.01, d: 0.52 } : { w: 0.52, d: 0.01 }), h: 0.44, colour: c, at: [0, 0.72, 0] }); return [Bits.turned([[0, 0], [0.012, 0.02, '#c9ccd0'], [0.020, 0.34, steel], [0.060, 0.38, steel], [0.085, 0.60, steel], [0.080, 0.98, steel], [0.045, 1.04, '#26262a'], [0.035, 1.70, '#26262a'], [0, 1.72]], steel), wing(0), wing(1)]; });
+    const steel = LOOKS.dartbarrels[look.dartbarrels].hex; return (g ? held(g.ids) : ['red', 'blue']).map(k => { const c = PIECES[k].hex, own = PIECES[k].draw && ((x, w, h) => Flags.on(PIECES[k], x, w, h)), wing = turn => Bits.block({ ...(own && (turn ? { sides: [own, own] } : { front: own })),  ...(turn ? { w: 0.01, d: 0.52 } : { w: 0.52, d: 0.01 }), h: 0.44, colour: c, at: [0, 0.72, 0] }); return [Bits.turned([[0, 0], [0.012, 0.02, '#c9ccd0'], [0.020, 0.34, steel], [0.060, 0.38, steel], [0.085, 0.60, steel], [0.080, 0.98, steel], [0.045, 1.04, '#26262a'], [0.035, 1.70, '#26262a'], [0, 1.72]], steel), wing(0), wing(1)]; });
   };
 
   return { bits, name: 'Darts', proper: true, place: 'darts', seats: 4, noun: 'darts', parts: [], rim: 'dartframe', rules: 'dartsRules', choices, about, data, start, again, show, hide, refresh, placeButtons, arrive: refresh, forget, summary, results, inPlay, counter, disc, pencils: then => pencils(g ? g.ids : data.lineup, 'stylePencil-', then), slate, throwAt,
-    get stuck() { return g ? stuck().map(d => ({ p: d.p, tilt: d.u, colour: d.colour })) : null; }, get game() { return g; }, get over() { return over; }, get busy() { return busy; } };
+    get stuck() { return g ? stuck().map(d => ({ p: d.p, tilt: d.u, colour: d.colour, flag: d.flag })) : null; }, get game() { return g; }, get over() { return over; }, get busy() { return busy; } };
 };

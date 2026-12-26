@@ -16,6 +16,20 @@ const Festive = (() => {
   }
   const RED = ['#7d1013', '#b51c20', '#d8343a', '#f07a72'], SILVER = ['#4f565e', '#7d858d', '#a8b0b7', '#ccd3d8'];
 
+  // ---- needles ---- What the Christmas tree's dropped, seen from above: most of it under the ends of the boughs. It's measured in metres from the trunk.
+  const FELL = { x: 0.47, back: 0.33, front: 0.47 };
+  function needles(worn) {
+    const K = 1500, x = sheet(Math.ceil(2 * FELL.x * K), Math.ceil((FELL.back + FELL.front) * K)); x.scale(K, K); x.translate(FELL.x, FELL.back); x.lineCap = 'round'; seed = start;
+    const one = (a, b, turn, l) => {
+      const bend = rand(-0.16, 0.16) * l, c = Math.cos(turn), s = Math.sin(turn), path = d => { x.beginPath(); x.moveTo(a + d, b + d); x.quadraticCurveTo(a + c * l / 2 - s * bend + d, b + s * l / 2 + c * bend + d, a + c * l + d, b + s * l + d); x.stroke(); };
+      x.globalAlpha = 0.5; x.strokeStyle = '#0d0905'; x.lineWidth = 0.0034; path(0.0014); x.globalAlpha = 1; x.strokeStyle = pick(['#6f9446', '#87a24c', '#9ca850', '#b9a558', '#c4985a']); x.lineWidth = rand(0.0025, 0.0033); path(0);
+    };
+    const spot = () => { for (;;) { const a = rand(0, 6.283), r = 0.09 + 0.36 * Math.pow((rand() + rand()) / 2, 0.85), p = [Math.cos(a) * r, Math.sin(a) * r]; if (p[1] > 0.03 - FELL.back) return p; } };
+    for (let i = 0; i < (worn ? 560 : 220); i++) one(...spot(), rand(0, 6.283), rand(0.014, 0.023));
+    for (let i = 0; i < (worn ? 9 : 4); i++) { const [a, b] = spot(), t = rand(0, 6.283); for (let k = 0; k < 9; k++) one(a + Math.cos(t) * k * 0.0024, b + Math.sin(t) * k * 0.0024, t + (k % 2 ? 1 : -1) * rand(0.4, 0.9), rand(0.013, 0.018)); } // a few came off still in a tuft
+    return x.canvas;
+  }
+
   // ---- fireworks ---- Somebody else's, a mile or two off behind the hills. Everything's measured on the village's own picture.
   const COLOURS = [[255, 96, 72], [120, 220, 130], [120, 170, 255], [255, 214, 120], [226, 130, 255], [255, 240, 214]];
   let rockets = [], sparks = [], flashes = [], next = 1.5, air = null;
@@ -76,5 +90,5 @@ const Festive = (() => {
     x.fillStyle = '#8f1a2a'; x.font = '600 52px "Segoe Script", "Segoe Print", cursive'; x.fillText('To my favourite', 216, 462, 372); x.fillText('opponent', 216, 526, 372); const g = x.createLinearGradient(0, 0, 60, 0); g.addColorStop(0, '#5a2a1a50'); g.addColorStop(1, '#5a2a1a00'); x.fillStyle = g; x.fillRect(0, 0, 60, H); x.globalCompositeOperation = 'multiply'; x.fillStyle = '#c9bfb4'; x.fillRect(0, 0, W, H); return x.canvas; // it's in the brightest place in the room
   }
 
-  return { card, CARD, tinsel, RED, SILVER, fireworks, haunt };
+  return { card, CARD, needles, FELL, tinsel, RED, SILVER, fireworks, haunt };
 })();

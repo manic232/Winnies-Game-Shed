@@ -46,9 +46,6 @@ const Sound = (() => {
     if (kind === 'dice') {
       burst(t, pan, { freq: 3600 * j, q: 2.5, gain: 0.9 * power, decay: 0.03 });
       tone(t, pan, 2500 * j, 0.22 * power, 0.035); tone(t, pan, 4150 * j, 0.12 * power, 0.025);
-    } else if (kind === 'stone') {
-      burst(t, pan, { freq: 2500 * j, q: 2, gain: 0.8 * power, decay: 0.03 });
-      tone(t, pan, 1750 * j, 0.26 * power, 0.035); tone(t, pan, 3300 * j, 0.12 * power, 0.025); tone(t, pan, 240 * j, 0.2 * power, 0.04);
     } else if (kind === 'metal') {
       burst(t, pan, { freq: 3000 * j, q: 1.5, gain: 0.45 * power, decay: 0.025 });
       tone(t, pan, 890 * j, 0.16 * power, 0.22); tone(t, pan, 2370 * j, 0.10 * power, 0.17); tone(t, pan, 4480 * j, 0.05 * power, 0.11);
@@ -133,6 +130,7 @@ const Sound = (() => {
     });
   }
   const fivedive = () => chime([523, 659, 784, 1047, 1319, 1568]);
+  const message = () => { if (start()) [698, 932].forEach((f, i) => tone(ctx.currentTime + i * 0.08, out, f, 0.10, 0.35)); }; // your friend's said something
   const win = () => chime([392, 523, 659, 784, 659, 784, 1047], 0.13);
 
   // A dart going into the board, or into the wall beside it, or off one of the wires; darts being pulled out; and a card sliding or being put down.
@@ -151,5 +149,5 @@ const Sound = (() => {
 
   function setSurfaces(rim, table) { surface.wood = rim; surface.table = table; }
 
-  return { dart, wire, pull, card, box, chalk, hold, setVolume, setGames, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win };
+  return { dart, wire, pull, card, box, chalk, hold, setVolume, setGames, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win, message };
 })();

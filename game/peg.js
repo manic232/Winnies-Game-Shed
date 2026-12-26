@@ -123,7 +123,7 @@ const Pegs = app => {
   function follow(now, before, d) { // each frame, the peg catches up with the pointer, and is drawn towards a hole it can go in
     if (drag !== d) return;
     const dt = Math.min(0.05, (now - before) / 1000), v = views[d.i], near = 1 - Math.exp(-dt * 26), m = under(d); let [x, z] = aimed(d); if (m) { const h = plan().holes[m[2]]; x += (h[0] - x) * 0.6; z += (h[1] - z) * 0.6; }
-    x = Math.max(-8, Math.min(8, x)); z = Math.max(-6, Math.min(7, z)); v.p = [v.p[0] + (x - v.p[0]) * near, v.p[1] + (HELD - v.p[1]) * near, v.p[2] + (z - v.p[2]) * near];
+    [x, z] = Table3D.onCloth([x, z]); v.p = [v.p[0] + (x - v.p[0]) * near, v.p[1] + (HELD - v.p[1]) * near, v.p[2] + (z - v.p[2]) * near];
     Table3D.redraw(); requestAnimationFrame(t => follow(t, now, d));
   }
   let dropped = 0; // when a drag last ended, so the click that follows it is ignored

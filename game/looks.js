@@ -2,18 +2,23 @@
 // Every game, including any added later, picks from the same lists: `solid` for tables, trays, frames and plain boards, `board`
 // for chequered ones, `felts` for anything covered in felt, and `pieces` for what you play with. So whatever one game offers, they all do.
 const LOOKS = (() => {
-  const solid = { // `hex` is for little pictures
+  const solid = { // all of them wood. `hex` is for little pictures
     oak: { name: 'Oak', hex: '#a8713f', id: 0, sound: 'wood' },
     walnut: { name: 'Walnut', hex: '#5c4030', id: 1, sound: 'wood' },
     mahogany: { name: 'Mahogany', hex: '#74381f', id: 3, sound: 'wood' },
     pine: { name: 'Pine', hex: '#d6a965', id: 2, sound: 'wood' },
     maple: { name: 'Maple', hex: '#dcc293', id: 13, sound: 'wood' },
     ebony: { name: 'Ebony', hex: '#2c2522', id: 4, sound: 'wood' },
-    marble: { name: 'White marble', hex: '#e2e1de', id: 5, sound: 'stone' },
-    nero: { name: 'Black marble', hex: '#2d2c31', id: 6, sound: 'stone' },
-    granite: { name: 'Granite', hex: '#a48d84', id: 10, sound: 'stone' },
-    slate: { name: 'Slate', hex: '#58616b', id: 9, sound: 'stone' },
-    steel: { name: 'Steel', hex: '#b4b8bf', id: 7, sound: 'metal' },
+  };
+  const steel = { name: 'Steel', hex: '#b4b8bf', id: 7, sound: 'metal' }; // only for what's usually grey metal: the barrels of the darts, and warships
+  // What the barrels of darts are really made of, and coated with. `rgb` is how each differs from steel.
+  const metals = {
+    steel,
+    tungsten: { name: 'Tungsten', hex: '#86827a', id: 7, rgb: [0.52, 0.49, 0.44], sound: 'metal' },
+    copper: { name: 'Copper', hex: '#c07a50', id: 7, rgb: [1.25, 0.58, 0.32], sound: 'metal' },
+    blacktitanium: { name: 'Black titanium', hex: '#34343a', id: 7, rgb: [0.11, 0.11, 0.125], sound: 'metal' },
+    goldtitanium: { name: 'Gold titanium', hex: '#d8ae48', id: 7, rgb: [1.55, 1.02, 0.30], sound: 'metal' },
+    bluetitanium: { name: 'Blue titanium', hex: '#3d66b4', id: 7, rgb: [0.14, 0.34, 1.10], sound: 'metal' },
   };
   const felts = { // linear colour
     green: { name: 'Green', rgb: [0.012, 0.150, 0.085] },
@@ -35,9 +40,9 @@ const LOOKS = (() => {
     black: { name: 'Black', hex: '#26262b', id: 20, rgb: [0.012, 0.012, 0.015], clear: 0.25, sound: 'dice' },
     ...solid,
   };
-  const black = [0.012, 0.012, 0.013], pale = [0.50, 0.40, 0.25], brassy = [0.62, 0.40, 0.13]; // lines on the board
+  const black = [0.012, 0.012, 0.013], pale = [0.50, 0.40, 0.25]; // lines on the board
   // The whole of Reversi's board is one material, with lines that stand out on it.
-  const lines = { oak: black, walnut: pale, mahogany: pale, pine: [0.060, 0.026, 0.012], maple: [0.060, 0.026, 0.012], ebony: pale, marble: [0.045, 0.047, 0.055], nero: brassy, granite: black, slate: [0.42, 0.43, 0.44], steel: [0.030, 0.032, 0.036] };
+  const lines = { oak: black, walnut: pale, mahogany: pale, pine: [0.060, 0.026, 0.012], maple: [0.060, 0.026, 0.012], ebony: pale };
   // Draughts and chess boards. `ids` are the light and dark squares; 20 is printed, 21 is printed on a board that folds.
   const board = {
     maple: { name: 'Maple and walnut', ids: [13, 1], sound: 'wood' },
@@ -45,11 +50,6 @@ const LOOKS = (() => {
     ebony: { name: 'Maple and ebony', ids: [13, 4], sound: 'wood' },
     oak: { name: 'Oak and walnut', ids: [0, 1], sound: 'wood' },
     oakebony: { name: 'Oak and ebony', ids: [0, 4], sound: 'wood' },
-    marble: { name: 'Black and white marble', ids: [5, 6], sound: 'stone' },
-    slate: { name: 'White marble and slate', ids: [5, 9], sound: 'stone' },
-    granite: { name: 'Granite and slate', ids: [10, 9], sound: 'stone' },
-    steel: { name: 'Steel and slate', ids: [7, 9], sound: 'metal' },
-    steelebony: { name: 'Steel and ebony', ids: [7, 4], sound: 'wood' },
     black: { name: 'Cream and black', ids: [20, 20], ink: [[0.64, 0.58, 0.44], [0.018, 0.017, 0.019]], sound: 'place' },
     green: { name: 'Cream and green', ids: [20, 20], ink: [[0.64, 0.57, 0.40], [0.022, 0.100, 0.050]], sound: 'place' },
     blue: { name: 'Cream and blue', ids: [20, 20], ink: [[0.64, 0.59, 0.46], [0.022, 0.058, 0.170]], sound: 'place' },
@@ -57,8 +57,9 @@ const LOOKS = (() => {
     red: { name: 'Folding red and black', ids: [21, 21], ink: [[0.27, 0.014, 0.012], [0.017, 0.016, 0.017]], sound: 'place' },
   };
   const cloths = Object.fromEntries(Object.entries(felts).map(([k, x]) => [k, { name: `${x.name} cloth`, id: 22, rgb: x.rgb, sound: 'felt' }]));
-  // Card backs and flights are only printed, so they go by their colours. They're still kept under the same names as everything else.
-  const COLOURS = { oak: 'Tan', walnut: 'Brown', mahogany: 'Rusty brown', pine: 'Gold', maple: 'Cream', ebony: 'Dark brown', marble: 'Light grey', nero: 'Charcoal', granite: 'Warm grey', slate: 'Blue-grey', steel: 'Silver' }, printed = Object.fromEntries(Object.entries(pieces).map(([k, x]) => [k, { ...x, name: COLOURS[k] || x.name }]));
+  // Card backs and flights are only printed, so they go by their colours, and there are a few greys that nothing else has.
+  const COLOURS = { oak: 'Tan', walnut: 'Brown', mahogany: 'Rusty brown', pine: 'Gold', maple: 'Cream', ebony: 'Dark brown' }, GREYS = { marble: ['Light grey', '#e2e1de'], nero: ['Charcoal', '#2d2c31'], granite: ['Warm grey', '#a48d84'], slate: ['Blue-grey', '#58616b'], steel: ['Silver', '#b4b8bf'] };
+  const printed = Object.fromEntries([...Object.entries(pieces).map(([k, x]) => [k, { ...x, name: COLOURS[k] || x.name }]), ...Object.entries(GREYS).map(([k, [name, hex]]) => [k, { name, hex }])]);
   const all = {
     felt: felts,
     table: { ...cloths, ...solid }, // one table for every game, and the one in the shed. See CARDTABLE, below
@@ -94,11 +95,11 @@ const LOOKS = (() => {
     // Backgammon. The lining comes in everything that Reversi's board does, and the points in the same pairs as a draughts board.
     gamrail: solid, gampoints: board, gamfirst: pieces, gamsecond: pieces,
 
-    // Snakes and Ladders. Everyone picks what their own counter's made of, from the same list as the ladders.
-    snakeboard: board, snakeframe: solid, serpents: { mixed: { name: 'Mixed', hex: '#17794a', id: 20, rgb: [0.010, 0.150, 0.055], clear: 0.35, sound: 'dice' }, ...pieces }, ladders: pieces, // mixed: each snake's a colour of its own
+    // Snakes and Ladders. Everyone picks what their own counter's made of, from the same list as those, but not mixed.
+    snakeboard: board, snakeframe: solid, serpents: { mixed: { name: 'Mixed', hex: '#17794a', id: 20, rgb: [0.010, 0.150, 0.055], clear: 0.35, sound: 'dice' }, ...pieces }, ladders: { mixed: { name: 'Mixed', hex: '#d6a965', id: 2, sound: 'wood' }, ...pieces }, // mixed: each one's a colour of its own
 
     // Battle at Sea.
-    seaframe: solid, ships: pieces, hitpegs: pieces, misspegs: pieces,
+    seaframe: solid, ships: { ...pieces, steel }, hitpegs: pieces, misspegs: pieces,
 
     // Mahjong.
     mahtiles: pieces, mahbacks: pieces, mahframe: solid,
@@ -106,15 +107,15 @@ const LOOKS = (() => {
     // The letter tile game. Its board is printed, on any of the grounds that Reversi's comes in.
     lettiles: pieces, letracks: solid, letframe: solid, letbag: cloths,
 
-    // Darts and Klondike, which are played in the shed. Everyone picks their own flights, from the same list as the card backs.
-    dartbarrels: solid, dartframe: solid, klonback: printed,
+    // Darts and Klondike, which are played in the shed. Everyone picks their own flights, from the same list as the card backs or from flags.js.
+    dartbarrels: metals, dartframe: solid, klonback: printed, klonpattern: Object.fromEntries(Object.entries(Cards.PATTERNS).map(([k, p]) => [k, { name: p.name }])),
   };
   all.gamfield = all.snaketray = all.seagrid = all.mahfield = all.letfield = all.mat; for (const g of [...Games.all]) if (g.looks) Games.safely(g, () => Object.assign(all, g.looks({ solid, pieces, printed, cloths, board, lined: all.mat }))); return all; // anything that's lined comes in everything that Reversi's board does
 })();
-const FIRST_LOOK = { felt: 'green', table: 'green', tablewood: 'oak', tray: 'mahogany', board: 'maple', frame: 'mahogany', dark: 'ebony', light: 'maple', mat: 'green', edge: 'mahogany', darkside: 'black', lightside: 'ivory', set: 'traditional', chequers: 'maple', surround: 'walnut', darkmen: 'ebony', lightmen: 'maple', grid: 'blue', stand: 'blue', ones: 'red', twos: 'yellow', pegboard: 'maple', pegs: 'red', bones: 'ivory', spots: 'black', gamfield: 'green', gampoints: 'brown', gamrail: 'mahogany', gamfirst: 'black', gamsecond: 'ivory', snakeboard: 'maple', snakeframe: 'mahogany', serpents: 'green', ladders: 'pine', snaketray: 'green', seagrid: 'paintblue', seaframe: 'walnut', ships: 'steel', hitpegs: 'red', misspegs: 'white', mahtiles: 'ivory', mahbacks: 'oak', mahfield: 'green', mahframe: 'mahogany', lettiles: 'maple', letracks: 'mahogany', letfield: 'paintcream', letframe: 'walnut', letbag: 'green', dartbarrels: 'steel', dartframe: 'pine', klonback: 'red', ...Object.assign({}, ...Games.all.map(g => g.first)) };
+const FIRST_LOOK = { felt: 'green', table: 'green', tablewood: 'oak', tray: 'pine', board: 'maple', frame: 'mahogany', dark: 'ebony', light: 'maple', mat: 'maple', edge: 'mahogany', darkside: 'black', lightside: 'ivory', set: 'traditional', chequers: 'maple', surround: 'walnut', darkmen: 'ebony', lightmen: 'maple', grid: 'blue', stand: 'blue', ones: 'red', twos: 'yellow', pegboard: 'maple', pegs: 'red', bones: 'ivory', spots: 'black', gamfield: 'green', gampoints: 'pine', gamrail: 'mahogany', gamfirst: 'ebony', gamsecond: 'maple', snakeboard: 'pine', snakeframe: 'pine', serpents: 'mixed', ladders: 'mixed', snaketray: 'green', seagrid: 'paintblue', seaframe: 'pine', ships: 'steel', hitpegs: 'red', misspegs: 'white', mahtiles: 'ivory', mahbacks: 'oak', mahfield: 'black', mahframe: 'mahogany', lettiles: 'maple', letracks: 'mahogany', letfield: 'paintcream', letframe: 'walnut', letbag: 'green', dartbarrels: 'steel', dartframe: 'pine', klonback: 'red', klonpattern: 'rosette', ...Object.assign({}, ...Games.all.map(g => g.first)) };
 // Which of them each game uses, in the order they're shown.
 const PARTS = Games.each(g => g.parts);
 // The card table that everything's played on. Its own measurements go from the middle of its top: how far across and down the middle of its edging is, half how
 // wide that is and how rounded its corners are, how high the edging and the playing surface are above the middle of the top, and how high the top
 // is off the floor. BACK is how far its middle is from the shed's side wall. K is how many of table3d.js's units (a die is one) go to one of these, and z where its middle is in them.
-const CARDTABLE = { hx: 1.085, hz: 0.945, half: 0.065, corner: 0.085, rim: 0.046, cloth: 0.034, TOP: 1.46, BACK: 1.27, K: 9.6, z: 0.35 };
+const CARDTABLE = { hx: 1.085, hz: 0.945, half: 0.065, corner: 0.085, rim: 0.046, cloth: 0.034, TOP: 1.563, BACK: 1.27, K: 9.6, z: 0.35 };

@@ -24,7 +24,7 @@ Games.add('sea', {
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setSeaHide"><span><b>Hide ships between turns</b>When two people are playing, your ships stay out of sight until you ask to see them.</span></label>
-  <label class="setting"><input type="checkbox" id="setSeaClear"><span><b>Take sunk ships off the board</b>When a ship is sunk, it’s lifted out and put beside the board, as the printed rules say. That goes for yours and the other player’s. Your red pegs stay in the upright part, so you can see where you’ve fired. When off, yours stay where they were and theirs stay hidden.</span></label>
+  <label class="setting"><input type="checkbox" id="setSeaClear"><span><b>Take sunk ships off the board</b>When a ship is sunk, it’s lifted out and put beside the board, as the printed rules say. That goes for yours and the other player’s. Your red pegs stay in the upright part, in a duller red, so you can see where you’ve fired. When off, yours stay where they were and theirs stay hidden.</span></label>
   <p class="note">Whether a hit gets another shot is under <b>New game</b>.</p>
   `,
   rules: `
@@ -50,7 +50,7 @@ Games.add('sea', {
       <li>The upright part is the other player’s stretch of sea. Click a place on it to fire.</li>
       <li>A peg goes in to show whether you hit something. It only tells you there’s a ship there, not which one.</li>
       <li>Take turns, one shot each. If you turn on <b>Another shot after a hit</b> under <b>New game</b>, you keep firing until you miss.</li>
-      <li>A ship is sunk when every place it covers has been hit. You’re told when that happens, and which one it was. It’s then taken off the board and put to one side, but your red pegs stay where they are.</li>
+      <li>A ship is sunk when every place it covers has been hit. You’re told when that happens, and which one it was. It’s then taken off the board and put to one side, but your red pegs stay where they are. They turn a duller red, so you can tell them from hits on a ship that’s still afloat.</li>
       <li>The other player’s shots show up on the flat part, among your ships.</li>
       <li><b>Whoever sinks all five first wins.</b></li>
     </ul>

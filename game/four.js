@@ -140,7 +140,7 @@ const Four = app => {
   function follow(now, before, d) { // each frame, the disc catches up with the pointer, going over the grid and not through it
     if (drag !== d) return;
     const dt = Math.min(0.05, (now - before) / 1000), v = views[d.i], c = under(d), near = 1 - Math.exp(-dt * 26); let [x, y] = aimed(d); d.t = Math.min(1, d.t + dt * 5);
-    x = Math.max(-7.5, Math.min(7.5, x)); const inside = Math.abs(x) < EDGE, high = v.p[1] > OVER - 0.12; y = inside ? Math.max(OVER, Math.min(OVER + 0.5, y)) : Math.max(TABLE_Y + FOUR.r + 0.05, Math.min(OVER + 0.5, y));
+    [x] = Table3D.onCloth([x, 0], FOUR.r + 0.1); const inside = Math.abs(x) < EDGE, high = v.p[1] > OVER - 0.12; y = inside ? Math.max(OVER, Math.min(OVER + 0.5, y)) : Math.max(TABLE_Y + FOUR.r + 0.05, Math.min(OVER + 0.5, y));
     if (c >= 0) x += (FOUR.x(c) - x) * 0.6; if (inside && !high && Math.abs(v.p[0]) > EDGE - 0.01) x = Math.sign(v.p[0]) * EDGE; else if (!inside && Math.abs(v.p[0]) < EDGE - 0.01) y = Math.max(y, OVER);
     v.p = [v.p[0] + (x - v.p[0]) * near, v.p[1] + (y - v.p[1]) * near, v.p[2] + (0 - v.p[2]) * near]; v.q = Q.slerp(d.base, d.to, d.t);
     if (c !== hover) { hover = c; showHints(); }

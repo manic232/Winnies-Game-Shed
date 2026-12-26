@@ -7,6 +7,7 @@
 //   place   what you're standing at, if it isn't the table: it's what the buttons for leaving and looking say
 //   css     its box's colours, and anything else        toolbar   its buttons. New game and Leave table are added after them, and then `lastly`
 //   table   the number table3d.js's shaders know the board by, or 0, and the parts of Table style that its top and frame go by
+//   above   true if it can be played looking straight down on it
 //   scene   what's on the table, for a game that says so for itself (see SCENES in table3d.js)
 //   cover   draws the picture on the box, if that isn't its scene
 //   parts   the parts of Table style it uses, and `styles` what those are called, for the ones that are its alone

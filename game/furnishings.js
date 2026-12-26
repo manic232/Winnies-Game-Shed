@@ -13,20 +13,21 @@ const Furnishings = (() => {
     const tilt = darts.map(() => { const v = [any(-0.30, 0.30), any(0.06, 0.26), 0.9], l = Math.hypot(...v); return v.map(k => k / l); });
     // The mug and the Newton's cradle are always at the far end of the table, the cradle near the left corner and the mug near the right one, and they stay there whatever's played. No game reaches that far. Each is [across, towards the player, how far it's turned], and the mug's handle never points at the game.
     const cradle = [any(-0.81, -0.70), any(-0.745, -0.718), any(-0.20, 0.20)], mug = [any(0.75, 0.87), any(-0.752, -0.715), any(-0.65, 0.90)];
-    // A pack of cards leaning against the window, on its sill: where the bottom of its back is, half its size, and which way across, up and out it faces.
-    const lean = any(0.33, 0.39), yaw = any(-0.10, 0.10), c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(lean), b = Math.sin(lean), sill = { at: [one([any(-0.73, -0.67), any(0.58, 0.62)]), -0.464, -0.066], hw: 0.076, hh: 0.106, hd: 0.021, across: [c, 0, -s], up: [-b * s, a, -b * c], out: [a * s, b, a * c] };
+    // A pack of cards leaning against the window, on its sill: where the bottom of its back is, half its size, which is right for the cards that come out of it, and which way across, up and out it faces.
+    const lean = any(0.33, 0.39), yaw = any(-0.10, 0.10), c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(lean), b = Math.sin(lean), sill = { at: [one([any(-0.73, -0.67), any(0.58, 0.62)]), -0.464, -0.066], hw: 0.053, hh: 0.074, hd: 0.015, across: [c, 0, -s], up: [-b * s, a, -b * c], out: [a * s, b, a * c] };
     // Places on the table are [across, towards the player], and the last of each three is how far it's turned.
     // Beside it a pad of paper leans there too, in the same way, with a pencil lying in front.
-    const lean2 = any(0.29, 0.33), yaw2 = any(-0.12, 0.12), c2 = Math.cos(yaw2), s2 = Math.sin(yaw2), a2 = Math.cos(lean2), b2 = Math.sin(lean2), pad = { at: [sill.at[0] - Math.sign(sill.at[0]) * any(0.22, 0.25), -0.464, -0.058], hw: 0.104, hh: 0.130, hd: 0.009, across: [c2, 0, -s2], up: [-b2 * s2, a2, -b2 * c2], out: [a2 * s2, b2, a2 * c2], pencil: [any(-0.03, 0.03), any(0.050, 0.075), any(-0.16, 0.16)] };
+    const lean2 = any(0.29, 0.33), yaw2 = any(-0.12, 0.12), c2 = Math.cos(yaw2), s2 = Math.sin(yaw2), a2 = Math.cos(lean2), b2 = Math.sin(lean2), pad = { at: [sill.at[0] - Math.sign(sill.at[0]) * any(0.20, 0.23), -0.464, -0.058], hw: 0.104, hh: 0.130, hd: 0.009, across: [c2, 0, -s2], up: [-b2 * s2, a2, -b2 * c2], out: [a2 * s2, b2, a2 * c2], pencil: [any(-0.03, 0.03), any(0.050, 0.075), any(-0.16, 0.16)] };
     // And a little puzzle in the middle: three posts on a base, with discs to move between them.
     const yaw3 = any(-0.10, 0.10), c3 = Math.cos(yaw3), s3 = Math.sin(yaw3), tower = { at: [any(-0.012, 0.012) + (sill.at[0] > 0 ? -0.062 : 0.010), -0.464, any(-0.075, -0.060)], hw: 0.200, hh: 0.0605, hd: 0.069, across: [c3, 0, -s3], up: [0, 1, 0], out: [s3, 0, c3] };
-    return { sill, pad, tower, darts, tilt, cradle, mug, pack: [...Cards.stock, 0], stool: pushed(1), stool2: pushed(-1), bin: [any(0, 1), any(0.03, 0.14), any(0, 6.28), one([-1, 1]) * any(0.95, 1.25), any(0.35, 0.8)], cube: [any(-0.95, -0.82), any(0.32, 0.46), any(0, 1.57)], ledge: -Math.sign(sill.at[0]) * any(0.56, 0.60), heater: [any(-0.04, 0.04), any(-0.10, 0.24), any(0, 1)] };
+    return { sill, pad, tower, darts, tilt, cradle, mug, big: { village: 0.925, near: 0.8881, mug: 1, stool: 1, stool2: 1, cube: 1, web: 1, spider: 1, tall: { stool: 1.1412, stool2: 1.1376 } }, pack: [...Cards.stock, 0], stool: pushed(1), stool2: pushed(-1), bin: [any(0, 1), any(0.03, 0.14), any(0, 6.28), one([-1, 1]) * any(0.95, 1.25), any(0.35, 0.8)], cube: [any(-0.95, -0.82), any(0.32, 0.46), any(0, 1.57)], ledge: -Math.sign(sill.at[0]) * any(0.56, 0.60), crate: [any(0, 1), any(-0.09, 0.09), any(0.20, 0.27)], pile: Array.from({ length: 6 }, () => any(-1, 1)), heater: [any(-0.04, 0.04), any(-0.10, 0.24), any(0, 1)] };
   })();
   const SHAPES = `
 in vec2 vP;
 uniform vec3 uAt;             // where its middle is on the wall, and its size
 uniform float uFrom;          // how far out it reaches
 uniform bool uSideOn;         // on the side wall
+uniform float uCut; // for drawing only what's nearer than this, over the top of something that's under it
 uniform float uStand;         // how far out the shelf or floor it stands on goes, or 0 if it's hanging up
 uniform sampler2D uArt;
 uniform vec4 uView;           // how the view outside fits the picture
@@ -51,18 +52,20 @@ void iron(float rust) { base = mix(vec3(0.105, 0.102, 0.10), vec3(0.11, 0.048, 0
 
   // For the things you can choose a material for. The numbers are from MADE, below.
   const STUFF = `
-uniform vec3 uPale, uDark; uniform float uKind; // 0 wood, 1 marble, 2 granite, 3 slate, 4 steel
+uniform vec3 uPale, uDark; uniform float uKind; // 0 wood, 1 steel
 vec3 stuffOf(vec2 at, float s, vec3 pale, vec3 dark, float kind) {
   if (kind < 0.5) return timber(at, s, pale, dark).rgb;
-  float a = fbm(at * 1.6 + s), b = kind < 1.5 ? 1.5 * a * smoothstep(0.075, 0.0, abs(noise(at * 1.5 + a * 2.6 + s) - 0.5)) : kind < 2.5 ? smoothstep(0.42, 0.66, rough(at * 34.0 + s) * 0.6 + rough(at.yx * 71.0 + s) * 0.4) : kind < 3.5 ? a : 0.7 * noise(vec2(at.x * 3.0, at.y * 130.0));
-  if (kind > 3.5) metal = 0.85; return mix(pale, dark, clamp(b, 0.0, 1.0)) * (0.90 + 0.2 * a);
+  metal = 0.85; return mix(pale, dark, clamp(0.7 * noise(vec2(at.x * 3.0, at.y * 130.0)), 0.0, 1.0)) * (0.90 + 0.2 * fbm(at * 1.6 + s));
 }
 vec3 stuff(vec2 at, float s) { return stuffOf(at, s, uPale, uDark, uKind); }
 `;
   const MADE = { // the pale and dark of each material in looks.js, and which kind it is
     oak: [[0.43, 0.262, 0.125], [0.225, 0.122, 0.052], 0], walnut: [[0.205, 0.122, 0.072], [0.088, 0.047, 0.027], 0], mahogany: [[0.30, 0.150, 0.064], [0.130, 0.056, 0.022], 0], pine: [[0.56, 0.365, 0.175], [0.345, 0.205, 0.088], 0], maple: [[0.60, 0.455, 0.275], [0.42, 0.29, 0.155], 0], ebony: [[0.055, 0.043, 0.037], [0.016, 0.012, 0.011], 0],
-    marble: [[0.60, 0.595, 0.58], [0.24, 0.24, 0.25], 1], nero: [[0.026, 0.026, 0.030], [0.34, 0.335, 0.32], 1], granite: [[0.40, 0.31, 0.275], [0.105, 0.088, 0.085], 2], slate: [[0.105, 0.128, 0.152], [0.052, 0.066, 0.082], 3], steel: [[0.50, 0.51, 0.53], [0.36, 0.37, 0.39], 4],
+    steel: [[0.50, 0.51, 0.53], [0.36, 0.37, 0.39], 1], tungsten: [[0.27, 0.255, 0.235], [0.19, 0.18, 0.165], 1], copper: [[0.62, 0.29, 0.165], [0.44, 0.20, 0.11], 1], blacktitanium: [[0.055, 0.056, 0.065], [0.035, 0.036, 0.042], 1], goldtitanium: [[0.76, 0.51, 0.155], [0.55, 0.36, 0.10], 1], bluetitanium: [[0.075, 0.175, 0.57], [0.05, 0.12, 0.40], 1],
   };
+
+  // The woods as they are in table3d.js, for things on the windowsill that are there as well.
+  const TURNED = { oak: [[0.36, 0.165, 0.066], [0.105, 0.040, 0.016]], walnut: [[0.125, 0.056, 0.027], [0.026, 0.011, 0.006]], pine: [[0.66, 0.40, 0.17], [0.40, 0.195, 0.068]], mahogany: [[0.21, 0.075, 0.028], [0.050, 0.016, 0.007]], maple: [[0.68, 0.49, 0.275], [0.46, 0.295, 0.140]], ebony: [[0.036, 0.029, 0.026], [0.006, 0.005, 0.005]] };
 
   const LOOK = `
 vec3 corner(int i) { return 0.5773 * (2.0 * vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) - 1.0); }
@@ -102,6 +105,7 @@ vec4 look(vec2 P) {           // colour, already multiplied by how solid it is h
   sh = clamp(sh, 0.0, 1.0); sh = sh * sh * (3.0 - 2.0 * sh);
   vec3 where_ = vec3(uAt.x + p.x * uAt.z, uAt.y - p.y * uAt.z, p.z * uAt.z); if (uSideOn) where_ = vec3(uCorner - where_.z, where_.y, where_.x);
   float l = lit(where_), key = l / (l + 0.28) * strength;              // how much of the light here comes from the one lamp or window
+  if (uCut > 0.0 && (m < 0.5 || length(p - ro) * uAt.z > uCut)) return vec4(0.0);
   if (m < 0.5) return vec4(0.0, 0.0, 0.0, 1.0 - (1.0 - 0.62 * key * (1.0 - sh)) * (1.0 - 0.34 * ao));
   base = vec3(0.10, 0.095, 0.09); glow = vec3(0.0); metal = 0.0; gaze = p - ro; paint(m, w, n);
   float ndl = max(dot(n, light), 0.0); vec3 E = -rd, H = normalize(light + E), R = reflect(rd, n);
@@ -122,6 +126,7 @@ void main() {
   const SLATE = { x: '-1.86', hx: '0.68', hy: '0.92', z: '0.045' }; // where the blackboard is, and half its size, in the dartboard's own units
   const DARTS = `
 uniform vec3 uDart[3], uTilt[3], uFlight[3]; // where each one went in, and which way it droops
+uniform vec3 uFlagOf; uniform sampler2D uFlags; // which flag is on each one's flight, or -1
 uniform vec4 uBarrel; uniform sampler2D uChalk; uniform float uChalky; // what's written on the blackboard, if anything is
 vec2 map(vec3 p) {
   vec3 b = p - vec3(0.0, 0.0, 0.10); loc = b; vec2 r = vec2(plate(length(b.xy) - 0.95, b.z, 0.10, 0.03), 1.0);
@@ -142,7 +147,7 @@ void paint(float m, vec3 w, vec3 n) {
     else base = mix(vec3(0.012, 0.012, 0.013), vec3(0.16, 0.125, 0.085), uWear * smoothstep(0.50, 0.75, rough(w.xy * 13.0 + w.z * 9.0))); // the rim, scuffed through to the fibre
     shine = 0.06;
   } else if (m < 2.5) { float l = length(w); bool mid = l > 0.10 && l < 0.32; base = mid ? uBarrel.rgb : l < 0.10 ? vec3(0.30) : vec3(0.05); metal = mid ? uBarrel.a : l < 0.10 ? 1.0 : 0.2; shine = 0.8; }
-  else if (m < 3.5) { base = uFlight[int((m - 2.95) * 10.0)]; shine = 0.7; }
+  else if (m < 3.5) { int i = int((m - 2.95) * 10.0); base = uFlight[i]; if (uFlagOf[i] > -0.5) { float t = dot(w, uTilt[i]); vec2 at = clamp(vec2((t - 0.455) / 0.225, 1.0 - length(w - t * uTilt[i]) / 0.092), 0.02, 0.98); base = pow(textureLod(uFlags, vec2((uFlagOf[i] + at.x) / (float(textureSize(uFlags, 0).x) / 256.0), at.y), 2.0).rgb, vec3(2.2)); } shine = 0.7; }
   else if (m < 4.5) {
     bool up = abs(w.x) - ${SLATE.hx} > abs(w.y) - ${SLATE.hy}; vec2 at = up ? w.yx : w.xy; base = stuff(at * vec2(1.6, 2.4) + w.z, 21.0 + (up ? 3.0 + sign(w.x) : sign(w.y))); shine = 0.4;
     base *= 1.0 - 0.6 * smoothstep(0.004, 0.0, abs(abs(w.x) - ${SLATE.hx} - abs(w.y) + ${SLATE.hy})); if (uKind < 0.5) base *= 1.0 - 0.35 * uWear * smoothstep(0.5, 0.75, rough(at * vec2(4.0, 17.0)));
@@ -155,7 +160,7 @@ void paint(float m, vec3 w, vec3 n) {
   // The window: an opening in the side wall, lined and framed in the shed's own timber. One unit is the width of a game
   // box. Made of: 1 the boards round it, 1.4 the part that opens, 1.6 the lining, 2 glass, 3 sill, 4 iron, 5 a pack of cards leaning on it, 6 a pad of paper beside that, 7 its pencil, 8 the posts and base of the puzzle, 9 and 10 its discs.
   const WINDOW = `
-uniform vec3 uDeck, uDeckSize, uBack; uniform vec3 uPad, uPadSize, uPencil; uniform vec3 uTower, uTowerA, uTowerB, uTowerC; uniform mat3 uTowerWay; uniform mat3 uDeckWay, uPadWay; uniform sampler2D uLid; // where the foot of the pack is, half its size, and which way it faces
+uniform vec3 uDeck, uDeckSize, uBack; uniform vec3 uPad, uPadSize, uPencil, uPaint, uLead; uniform vec3 uTower, uTurned[3], uGrain[3]; uniform mat3 uTowerWay; uniform mat3 uDeckWay, uPadWay; uniform sampler2D uLid; // where the foot of the pack is, half its size, and which way it faces
 const vec2 GAP = vec2(0.87, 0.47);
 vec2 map(vec3 p) {
   hole = GAP; loc = p; vec2 q = abs(p.xy) - GAP; float in_ = max(q.x, q.y);
@@ -167,7 +172,7 @@ vec2 map(vec3 p) {
   r = both(r, vec2(block(p - vec3(0.0, -0.560, 0.018), vec3(0.950, 0.050, 0.018), 0.006), 1.2));
   vec3 k = (p - uDeck) * uDeckWay - vec3(0.0, uDeckSize.yz); float deck = block(k, uDeckSize, 0.003); if (deck < r.x) { r = vec2(deck, 5.0); loc = k; }
   k = (p - uPad) * uPadWay - vec3(0.0, uPadSize.yz); deck = block(k, uPadSize, 0.002); if (deck < r.x) { r = vec2(deck, 6.0); loc = k; }
-  k = p - vec3(uPad.x + uPencil.x, -0.452, uPencil.y); k.xz = turn(uPencil.z) * k.xz; float tip = smoothstep(-0.095, -0.135, k.x); deck = max(max(abs(k.y), max(abs(k.y * 0.5 + k.z * 0.866), abs(k.y * 0.5 - k.z * 0.866))) - mix(0.0115, 0.0015, tip), abs(k.x) - 0.135) * 0.8; if (deck < r.x) { r = vec2(deck, 7.0); loc = k; }
+  k = p - vec3(uPad.x + uPencil.x, -0.4550, uPencil.y); k.xz = turn(uPencil.z) * k.xz; float tip = clamp((-0.0963 - k.x) / 0.0387, 0.0, 1.0); deck = max((k.x < 0.0954 ? max(abs(k.y), max(abs(k.y * 0.5 + k.z * 0.866), abs(k.y * 0.5 - k.z * 0.866))) : length(k.yz)) - mix(k.x > 0.0954 && k.x < 0.1148 ? 0.0094 : 0.0089, 0.0006, tip), abs(k.x) - 0.135) * 0.8; if (deck < r.x) { r = vec2(deck, 7.0); loc = k; }
   k = (p - uTower) * uTowerWay - vec3(0.0, 0.0605, 0.069); if (block(k, vec3(0.202, 0.062, 0.071), 0.0) < r.x) { // sized as it is on the table: see hanoiset.js
     k = (k + vec3(0.0, 0.0605, 0.0)) / 0.0298; vec3 o = vec3(abs(k.x) > 2.175 ? k.x - sign(k.x) * 4.35 : k.x, k.yz);
     deck = min(block(k - vec3(0.0, 0.21, 0.0), vec3(6.72, 0.21, 2.32), 0.10), max(length(o.xz) - 0.15, abs(o.y - 2.1) - 1.9)) * 0.0298; if (deck < r.x) { r = vec2(deck, 8.0); loc = k; }
@@ -175,6 +180,7 @@ vec2 map(vec3 p) {
   }
   return both(r, vec2(min(seg(p, vec3(-0.16, -0.425, -0.105), vec3(0.16, -0.425, -0.105), 0.008, 0.008), length(p - vec3(0.16, -0.425, -0.105)) - 0.015), 4.0)); // the stay
 }
+uniform float uPlain; // zoomed out, so there's plain sky above what's painted
 uniform float uGoes; // whether the grass goes with the village, as it does except when we're right up at the window
 uniform vec4 uTilt; // how the village leans with the window, backwards, as one side of it and then the other
 uniform vec3 uDial; uniform vec2 uHands; // the church clock, in the village's own units: its middle and its size, and which way its hands point
@@ -183,7 +189,7 @@ vec3 undo(vec3 y) { y = min(y, 0.97); vec3 a = 2.51 - 2.43 * y, b = 0.03 - 0.59 
 void paint(float m, vec3 w, vec3 n) {
   if (m > 1.8 && m < 2.2) {
     vec2 d = GAP - 0.068 - abs(w.xy); if (min(d.x, d.y) < -0.03) { base = vec3(0.030, 0.019, 0.011); shine = 0.0; return; } // past the frame there's only the dark behind it
-    vec2 uv = mat2(uTilt.xy, uTilt.zw) * (scr - uView.xy) * uView.zw; vec2 uv0 = uv; float under = uv.y; vec2 dial = (uv * vec2(1200.0, 760.0) - uDial.xy) / uDial.z; uv.x = 1.0 - abs(1.0 - mod(uv.x, 2.0)); uv.y = abs(uv.y); uv = clamp(uv, 0.004, 0.996) * vec2(1.0, 0.5); float lod = max(0.0, log2(uView.z * float(textureSize(uArt, 0).x) / (uPx * 100.0)));
+    vec2 uv = mat2(uTilt.xy, uTilt.zw) * (scr - uView.xy) * uView.zw; vec2 uv0 = uv; float under = uv.y; vec2 dial = (uv * vec2(1200.0, 760.0) - uDial.xy) / uDial.z; uv.x = 1.0 - abs(1.0 - mod(uv.x, 2.0)); uv.y = uPlain > 0.5 ? max(uv.y, 0.0) : abs(uv.y); uv = clamp(uv, 0.004, 0.996) * vec2(1.0, 0.5); float lod = max(0.0, log2(uView.z * float(textureSize(uArt, 0).x) / (uPx * 100.0)));
     vec3 view = mix(textureLod(uArt, uv, lod).rgb, textureLod(uArt, uv + vec2(0.0, 0.5), lod).rgb, uEve);
     if (length(dial) < 10.0) { float px = uView.z * 1200.0 / (uPx * 100.0 * uDial.z); view = mix(view, mix(vec3(0.94, 0.86, 0.58), vec3(0.46, 0.45, 0.45), uEve), max(arm(dial, uHands.x, 5.2, 0.90, px), arm(dial, uHands.y, 8.6, 0.62, px))); }
     if (under > 0.97 && gaze.y < 0.0) { // past the foot of the garden wall there's grass, right up to the shed. The wall has to stay put on it: when the grass kept to its own place, and the village came along with the window, the wall seemed to rush at us over the lawn. So it carries on from the picture, as the same ground getting nearer. Up at the window it's a real place, and seen from wherever we are
@@ -207,10 +213,11 @@ void paint(float m, vec3 w, vec3 n) {
     glow = undo(pow(view, vec3(2.2))); base = vec3(0.004); shine = 0.25; tight = 90.0; return;
   }
   if (m > 7.5) { // turned wood
-    vec3 c = m < 8.5 ? uTowerC : m < 9.5 ? uTowerA : uTowerB; float g = fbm(m < 8.5 ? vec2(w.x * 0.5, w.z * 5.0 + w.y * 3.0) : vec2(w.x * 1.2 + w.y, w.z * 6.0 + w.y * 2.0)); base = c * (0.72 + 0.50 * g); shine = 0.8; tight = 40.0; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
+    int i = m < 8.5 ? 2 : m < 9.5 ? 0 : 1; float n = floor(w.y / 3.0 + 0.1); vec2 at = i == 2 ? vec2(w.x, w.z + w.y) * vec2(0.04, 0.10) : (turn((8.0 - n) * 1.7) * w.xz + vec2(0.0, w.y * 0.3)) * vec2(0.05, 0.11); // each disc's turned as it is in the game
+    base = timber(at, 30.0 + n, uTurned[i], uGrain[i]).rgb * 0.62; /* it's brighter by the window than on the table */ shine = 0.8; tight = 40.0; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
   }
-  if (m > 6.5) { // yellow paint, a bare point, a metal band and a rubber
-    float x = w.x; base = x < -0.127 ? vec3(0.03) : x < -0.095 ? vec3(0.62, 0.41, 0.20) : x < 0.108 ? vec3(0.80, 0.46, 0.012) : x < 0.122 ? vec3(0.42, 0.40, 0.34) : vec3(0.60, 0.22, 0.19); shine = 0.7; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
+  if (m > 6.5) { // a bare point, paint, a metal band and a rubber, like the one that draws the lines. The paint comes down in points between its sides
+    float x = w.x, cut = -0.0963 - 0.0045 * abs(cos(atan(w.z, w.y) * 3.0)) + 0.0010; base = x < -0.1236 ? uLead : x < cut ? vec3(0.62, 0.41, 0.20) : x < 0.0954 ? uPaint : x < 0.1148 ? vec3(0.42, 0.44, 0.45) * (0.55 + 0.45 * step(0.3, fract((x - 0.0954) * 230.0))) : vec3(0.72, 0.22, 0.22); shine = 0.7; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
   }
   if (m > 5.5) { // a game's been left on the top sheet, and the rest show as lines along the edges
     float big = uAt.z * uPx * 100.0 * uLens / uCam.z; base = vec3(0.70, 0.67, 0.57) * (0.80 + 0.20 * step(0.4, fract(w.z * 420.0))); shine = 0.1;
@@ -242,25 +249,27 @@ void paint(float m, vec3 w, vec3 n) {
   const TABLE = `
 const float STOOL = 1.25; // its size. It's a bit lower than that makes it, so that there's room for your knees
 uniform vec3 uMug, uPack, uStool, uStool2; // where each has been left, and how far it's turned
+uniform vec3 uBig; // how big the mug and each of the stools are, beside their usual size
+uniform vec2 uTall; // and how tall the stools are for their size
 uniform vec3 uTopPale, uTopDark; uniform float uTopKind; // what the top's made of, if it isn't cloth. uPale, uDark and uKind are its edging and legs
 uniform vec3 uBaize, uBack; uniform float uCards, uCloth; // how thick the rest of the pack is, and whether there's a cloth on the table
-const float TOP = ${CARDTABLE.TOP}, BACK = ${CARDTABLE.BACK}; const vec2 HALF = vec2(${CARDTABLE.hx}, ${CARDTABLE.hz}); // how high the table is, and how far its middle is from the wall
+uniform vec3 uTop; const vec2 USUAL = vec2(${CARDTABLE.hx}, ${CARDTABLE.hz}); // how broad the table is beside its usual size, how high, and how far its middle is from the wall
 vec2 map(vec3 p) {
-  vec3 c = vec3(BACK - p.z, p.y - TOP, p.x), t = c, a = vec3(abs(c.x), c.y, abs(c.z)); loc = c;
+  vec2 HALF = USUAL * uTop.x; vec3 c = vec3(uTop.z - p.z, p.y - uTop.y, p.x), t = c, a = vec3(abs(c.x), c.y, abs(c.z)); loc = c;
   vec2 r = vec2(plate(abs(rbox(c.xz, HALF, ${CARDTABLE.corner})) - ${CARDTABLE.half}, c.y, ${CARDTABLE.rim}, 0.020), 2.0);
   r = both(r, vec2(block(c, vec3(HALF.x - 0.015, ${CARDTABLE.cloth}, HALF.y - 0.015), 0.008), 1.0));
-  a.xz -= HALF - 0.945; float legs = block(vec3(a.x - 0.83, c.y + 0.68, a.z - 0.83), vec3(0.040, 0.65, 0.040), 0.012);
+  a.xz -= HALF - 0.945; float legs = block(vec3(a.x - 0.83, c.y + (uTop.y + 0.03) * 0.5, a.z - 0.83), vec3(0.040, (uTop.y - 0.03) * 0.5, 0.040), 0.012); // right down to the floor
   legs = min(legs, min(block(vec3(a.x - 0.85, c.y + 0.115, c.z), vec3(0.018, 0.075, HALF.y - 0.145), 0.006), block(vec3(c.x, c.y + 0.115, a.z - 0.85), vec3(HALF.x - 0.145, 0.075, 0.018), 0.006))); r = both(r, vec2(legs, 2.5));
   r = both(r, vec2(min(seg(a, vec3(0.83, -0.52, 0.80), vec3(0.83, -0.17, 0.50), 0.011, 0.011), seg(a, vec3(0.80, -0.52, 0.83), vec3(0.50, -0.17, 0.83), 0.011, 0.011)), 9.0)); // the stays that lock the legs
   vec3 b, k = c - vec3(uPack.x, 0.046, uPack.y); k.xz = turn(uPack.z) * k.xz;
   r = both(r, vec2(uCards > 0.0 ? block(k + vec3(0.0, 0.012 - uCards, 0.0), vec3(${Cards.W / 2}, uCards, ${Cards.H / 2}), min(uCards, 0.003)) : 1.0, 3.0)); // the rest of the pack
-  b = c - vec3(uMug.x, 0.034, uMug.y); float l = length(b.xz), cup = max(plate(l - 0.122, b.y - 0.145, 0.145, 0.005), -max(l - 0.111, 0.214 - b.y)); // straight sided, with the coffee an inch from the top
-  b.xz = turn(uMug.z) * b.xz; cup = min(cup, max(length(max(abs(vec2(rbox(vec2(b.x - 0.150, b.y - 0.180), vec2(0.062, 0.070), 0.036), b.z)) - vec2(0.002, 0.010), 0.0)) - 0.009, 0.116 - l)); r = both(r, vec2(cup, 6.0));
-  // The stool: a round seat, dished a little, on four legs that lean outwards, with a rail between each pair.
+  b = (c - vec3(uMug.x, 0.034, uMug.y)) / uBig.x; float l = length(b.xz), cup = max(plate(l - 0.122, b.y - 0.145, 0.145, 0.005), -max(l - 0.111, 0.214 - b.y)); // straight sided, with the coffee an inch from the top
+  b.xz = turn(uMug.z) * b.xz; cup = min(cup, max(length(max(abs(vec2(rbox(vec2(b.x - 0.150, b.y - 0.180), vec2(0.062, 0.070), 0.036), b.z)) - vec2(0.002, 0.010), 0.0)) - 0.009, 0.116 - l)); r = both(r, vec2(cup * uBig.x, 6.0));
+  // The stool: a round seat, dished a little, on four legs that lean outwards, with a rail between each pair. A taller one only has longer legs, with the rails as far up them as ever.
   vec3 st = t.z > 0.0 ? uStool : uStool2; r.x = min(r.x, abs(t.z) + 0.30); // one on each side. The other one's never nearer than that
-  c = (t + vec3(-st.x, TOP, -st.y)) / STOOL; c.y /= 0.80; c.xz = turn(st.z) * c.xz; l = length(c.xz); vec3 q = vec3(abs(c.x), c.y, abs(c.z));
-  float seat = plate(l - 0.335, c.y - 0.800 + 0.016 * smoothstep(0.30, 0.05, l), 0.042, 0.020) * STOOL * 0.80; if (seat < r.x) { r = vec2(seat, 5.0); loc = c; }
-  float leg = min(seg(q, vec3(0.170, 0.77, 0.170), vec3(0.262, 0.0, 0.262), 0.036, 0.027), min(seg(q, vec3(0.0, 0.27, 0.230), vec3(0.230, 0.27, 0.230), 0.019, 0.019), seg(q, vec3(0.214, 0.40, 0.0), vec3(0.214, 0.40, 0.214), 0.019, 0.019))) * STOOL * 0.80;
+  float big = STOOL * (t.z > 0.0 ? uBig.y : uBig.z); c = (t + vec3(-st.x, uTop.y, -st.y)) / big; c.y /= 0.80; c.xz = turn(st.z) * c.xz; l = length(c.xz); vec3 q = vec3(abs(c.x), c.y, abs(c.z)); float more = 0.80 * ((t.z > 0.0 ? uTall.x : uTall.y) - 1.0), rail = (0.77 + more) / 0.77;
+  float seat = plate(l - 0.335, c.y - more - 0.800 + 0.016 * smoothstep(0.30, 0.05, l), 0.042, 0.020) * big * 0.80; if (seat < r.x) { r = vec2(seat, 5.0); loc = c; }
+  float leg = min(seg(q, vec3(0.170, 0.77 + more, 0.170), vec3(0.262, 0.0, 0.262), 0.036, 0.027), min(seg(q, vec3(0.0, 0.27 * rail, 0.230), vec3(0.230, 0.27 * rail, 0.230), 0.019, 0.019), seg(q, vec3(0.214, 0.40 * rail, 0.0), vec3(0.214, 0.40 * rail, 0.214), 0.019, 0.019))) * big * 0.80;
   if (leg < r.x) { r = vec2(leg, 4.0); loc = c; }
   return r;
 }
@@ -272,7 +281,7 @@ vec4 laid(vec3 w) {
 void paint(float m, vec3 w, vec3 n) {
   if (m > 8.5) { iron(0.45 * uWear); return; }
   if (m > 5.5) {                                  // a seventies mug: rows of orange squares pressed into dark brown glaze, and coffee
-    float h = w.y - 0.034; vec2 at = w.xz - uMug.xy; float l = length(at); shine = 1.5; tight = 80.0;
+    float h = (w.y - 0.034) / uBig.x; vec2 at = (w.xz - uMug.xy) / uBig.x; float l = length(at); shine = 1.5; tight = 80.0;
     if (l < 0.1125 && h < 0.217) { base = mix(vec3(0.300, 0.190, 0.105), vec3(0.420, 0.300, 0.190), smoothstep(0.090, 0.110, l) * 0.8 + 0.25 * noise(w.xz * 46.0) * smoothstep(0.030, 0.100, l)); shine = 0.7; return; } // made with plenty of milk
     if (l < 0.1185) { base = vec3(0.30, 0.185, 0.030) * (0.85 + 0.3 * noise(w.xz * 30.0)); return; } // it's mustard inside
     base = vec3(0.040, 0.0145, 0.0095) * (0.9 + 0.2 * noise(vec2(l * 40.0, h * 40.0)));
@@ -361,8 +370,8 @@ vec2 map(vec3 p) {
   // Its flex runs along the floor to a double socket on the wall, with its two switches side by side in the middle. The other half's for the tree's lights, in December: uTree is how far off the floor's flex comes up.
   // It droops out of the back, wanders over the boards and curls up to its plug, the way a cord does: each of these is where it's heading, and it turns gently half way to the next.
   vec2 foot = vec2(-0.40, -0.13) * turn(uFire.y); vec3 a0 = vec3(foot.x, 0.22, foot.y + uFire.x), a1 = vec3(foot.x - 0.20, 0.012, foot.y + uFire.x + 0.03), a2 = vec3(-0.90, 0.012, 0.60), a3 = vec3(-0.98, 0.012, 0.26), a4 = vec3(-0.722, 0.012, 0.13), a5 = vec3(-0.722, 0.38, 0.090);
-  float flex = min(min(bend(p, a0, a1, (a1 + a2) * 0.5), bend(p, (a1 + a2) * 0.5, a2, (a2 + a3) * 0.5)), min(bend(p, (a2 + a3) * 0.5, a3, (a3 + a4) * 0.5), bend(p, (a3 + a4) * 0.5, a4, a5))) - 0.012;
-  vec3 k = p - vec3(-0.81, 0.44, 0.020); vec3 q1 = k - vec3(0.088, -0.010, 0.052); if (uTree > 0.5) { q1.x = min(abs(k.x), 1.0) - 0.088; flex = min(flex, min(bend(p, vec3(-0.898, 0.38, 0.090), vec3(-0.898, 0.012, 0.13), vec3(-1.12, 0.012, 0.10)) - 0.012, seg(p, vec3(-1.12, 0.012, 0.10), vec3(-1.30, 0.012, 0.10), 0.012, 0.012))); }
+  float flex = min(min(bend(p, a0, a1, (a1 + a2) * 0.5), bend(p, (a1 + a2) * 0.5, a2, (a2 + a3) * 0.5)), min(bend(p, (a2 + a3) * 0.5, a3, (a3 + a4) * 0.5), bend(p, (a3 + a4) * 0.5, a4, a5))) - 0.012; if (uTree > 1.5) { r = vec2(9.0, 1.0); flex = 9.0; } // the heater's been put away, and there's only the socket
+  vec3 k = p - vec3(-0.81, 0.44, 0.020); vec3 q1 = k - vec3(0.088, -0.010, 0.052); if (uTree > 0.5) { q1.x = (uTree > 1.5 ? -k.x : min(abs(k.x), 1.0)) - 0.088; flex = min(flex, min(bend(p, vec3(-0.898, 0.38, 0.090), vec3(-0.898, 0.012, 0.13), vec3(-1.12, 0.012, 0.10)) - 0.012, seg(p, vec3(-1.12, 0.012, 0.10), vec3(-1.30, 0.012, 0.10), 0.012, 0.012))); }
   flex = min(flex, min(block(q1, vec3(0.047, 0.050, 0.030), 0.014), block(q1 + vec3(0.0, 0.052, -0.004), vec3(0.015, 0.016, 0.014), 0.006))); r = both(r, vec2(flex, 5.0));
   float plate_ = min(block(k, vec3(0.158, 0.094, 0.020), 0.012), block(vec3(abs(k.x) - 0.0205, k.y - 0.0445, k.z - 0.019) * vec3(1.0, 0.985, 1.0) + vec3(0.0, 0.0, 0.09 * (k.y - 0.0445)), vec3(0.0125, 0.0230, 0.008), 0.003)); if (plate_ < r.x) { r = vec2(plate_, 6.0); loc = k; }
   return r;
@@ -459,6 +468,79 @@ void paint(float m, vec3 w, vec3 n) {
   base = mix(base, base * vec3(0.62, 0.58, 0.55), uWear * smoothstep(0.45, 0.75, rough(vec2(a * 2.0, w.y * 3.0) + 3.0))); base = mix(base, vec3(0.50, 0.40, 0.25), uWear * 0.5 * smoothstep(0.72, 0.85, rough(vec2(a * 9.0, w.y * 15.0))));
 }`;
 
+  // The box that the game on the table came out of, stood on the floor and leaning back against the wall. One unit is half its width.
+  const CRATE = `
+uniform vec3 uFoot, uBoxSide; uniform mat3 uBoxWay; uniform float uDeep_; uniform sampler2D uFront; // the middle of the bottom edge of its back, its colour, which way it faces and half how deep it is
+vec2 map(vec3 p) {
+  vec3 q = (p - uFoot) * uBoxWay - vec3(0.0, 1.0, uDeep_); loc = q; float lid = uDeep_ * 0.58; // the lid comes most of the way down over the bottom half
+  return vec2(min(block(q + vec3(0.0, 0.0, uDeep_ - lid), vec3(0.975, 0.975, lid), 0.012), block(q - vec3(0.0, 0.0, uDeep_ - lid), vec3(1.0, 1.0, lid), 0.014)), 1.0);
+}
+void paint(float m, vec3 w, vec3 n) {
+  if (w.z > uDeep_ - 0.012) { vec2 uv = vec2(0.5 + w.x * 0.5, 0.5 - w.y * 0.5); base = pow(textureLod(uFront, clamp(uv, 0.002, 0.998), max(0.0, log2(512.0 * length(gaze) / (uPx * 100.0 * uLens)))).rgb, vec3(2.2)); shine = 0.55; return; }
+  float d = (w.z + uDeep_) / (2.0 * uDeep_); shine = 0.5; base = uBoxSide * (d < 0.42 ? 0.72 : 1.0);
+  base = mix(base, base + 0.10, smoothstep(0.96, 1.0, d) * 0.7); base = mix(base, vec3(0.50, 0.40, 0.26), uWear * smoothstep(0.62, 0.80, noise(vec2(w.x + w.y, w.y - w.x) * vec2(9.0, 6.0))) * smoothstep(0.93, 1.0, d) * 0.7);
+}`;
+
+  // The boxes that the games were delivered in, piled up in the corner by the window and never thrown away. One unit is half a metre: x is along the wall, and nought is where the pile starts.
+  // Made of: 1 to 5 the boxes, the last of them left open, and 6 one that's been flattened and stood behind the rest.
+  const CARTONS = `
+uniform vec4 uPile[6]; uniform vec3 uPileBy[6], uPileOn[6]; uniform float uAway; uniform sampler2D uLabels; // where the middle of each is and how it's turned, half its size, and what's stuck or printed on its front, its right side and its top. uAway: how far the pile is off the wall
+vec2 map(vec3 p) {
+  vec2 r = vec2(9.0, 0.0); loc = p; p.z -= uAway;
+  for (int i = 0; i < 6; i++) {
+    vec3 q = p - uPile[i].xyz, b = uPileBy[i]; if (i == 5) q.yz = turn(-0.10) * q.yz; q.xz = turn(uPile[i].w) * q.xz; float d = block(q, b, 0.010);
+    if (i == 4 && d < 0.6) { // its flaps are folded out
+      d = max(d, -block(q - vec3(0.0, 0.10, 0.0), b - vec3(0.014, 0.0, 0.014), 0.004));
+      vec3 e = vec3(q.x, q.y - b.y, abs(q.z) - b.z); e.zy = turn(q.z > 0.0 ? 0.62 : -0.35) * e.zy; d = min(d, block(e - vec3(0.0, 0.0, b.z * 0.92), vec3(b.x - 0.006, 0.007, b.z * 0.92), 0.004));
+      e = vec3(abs(q.x) - b.x, q.y - b.y, q.z); e.xy = turn(q.x > 0.0 ? 0.95 : 0.40) * e.xy; d = min(d, block(e - vec3(b.z * 0.92, 0.0, 0.0), vec3(b.z * 0.92, 0.007, b.z - 0.006), 0.004)) * 0.9;
+    }
+    if (d < r.x) { r = vec2(d, float(i) + 1.0); loc = q; }
+  }
+  return r;
+}
+void stick(float which, vec2 at) { // one of the pictures from labels(), with \`at\` from -1 to 1 across it
+  if (which < 0.0 || max(abs(at.x), abs(at.y)) > 1.0) return; vec2 uv = (vec2(mod(which, 2.0), floor(which / 2.0)) + 0.5 + vec2(at.x, -at.y) * 0.496) * 0.5;
+  vec4 k = textureLod(uLabels, uv, max(0.0, log2(512.0 / 0.52 * length(gaze) / (uPx * 100.0 * uLens)) - 0.4)); base = base * (1.0 - k.a) + pow(k.rgb / max(k.a, 0.004), vec3(2.2)) * k.a * 0.86; shine = mix(shine, 0.35, k.a);
+}
+void paint(float m, vec3 w, vec3 n) {
+  int i = int(m - 0.5); vec3 b = uPileBy[i], on = uPileOn[i], s = abs(w) - b; float id = m * 7.3, big = length(gaze) / (uPx * 100.0 * uLens); // big: how much of it there is to a dot
+  bool top = s.y > s.x && s.y > s.z, side = !top && s.x > s.z; vec2 at = top ? w.xz : side ? vec2(-w.z, w.y) : w.xy, half_ = top ? b.xz : side ? b.zy : b.xy; if (side && w.x < 0.0) at.x = -at.x;
+  base = mix(vec3(0.49, 0.312, 0.160), vec3(0.57, 0.380, 0.205), h11(id)) * (0.88 + 0.20 * fbm(at * vec2(9.0, 5.0) + id) + 0.06 * noise(at * 190.0)); shine = 0.08; tight = 14.0;
+  base *= 1.0 - 0.10 * smoothstep(0.012, 0.004, big) * (0.5 + 0.5 * cos(at.x * 420.0)); // the ridges inside it show through
+  float edge = min(half_.x - abs(at.x), half_.y - abs(at.y)); base = mix(base, base * 1.22 + 0.02, smoothstep(0.022, 0.004, edge) * (0.4 + 0.6 * noise(at * 34.0 + id))); // rubbed pale along the folds
+  base *= 1.0 - uWear * 0.34 * smoothstep(0.62, 0.80, fbm(at * 3.4 + id * 2.0)); base *= 1.0 - uWear * 0.30 * smoothstep(0.010, 0.0, abs(at.x * 0.55 + at.y - 0.55 * half_.x * (h11(id + 2.0) - 0.2) - 0.03 * noise(at * 7.0)) ) * step(0.0, at.x); // marks, and a crease
+  if (i == 5) { base *= 1.0 - 0.45 * smoothstep(0.012, 0.003, min(abs(abs(at.x) - half_.x * 0.52), abs(at.y - half_.y * 0.50))); return; } // where it used to fold
+  if (i == 4 && (w.y > b.y - 0.02 || max(s.x, s.z) > 0.002 || s.x < -0.012 && s.z < -0.012 && !top)) { base *= w.y > b.y - 0.02 || max(s.x, s.z) > 0.002 ? 1.05 : 0.30 + 0.70 * smoothstep(-b.y, b.y, w.y); return; } // the flaps, and inside
+  float tape = top ? abs(w.z) : side && w.y > b.y - 0.17 - 0.012 * noise(vec2(w.z * 60.0, id)) ? abs(w.z) : 1.0;
+  if (top) base *= 1.0 - 0.6 * smoothstep(0.005, 0.001, abs(w.z));
+  if (tape < 0.052 && i != 4) { base = mix(base, vec3(0.42, 0.235, 0.085) * (0.90 + 0.16 * noise(vec2(at.x * 5.0, at.y * 60.0))), 0.72); shine = 0.9; tight = 30.0; }
+  float which = top ? on.z : side ? (w.x > 0.0 ? on.y : -1.0) : w.z > 0.0 ? on.x : -1.0; vec2 to = vec2(h11(id + 4.0) - 0.5, h11(id + 9.0) - 0.5) * 0.10; stick(which, (at - to) / min(0.27, min(half_.x, half_.y) * 0.86));
+}`;
+  const pile = ([a, b, c, d, e, f]) => [ // [its middle, how it's turned], half its size, and which of the labels are on it
+    [[0.50, 0.37, 0.47, -0.05 + a * 0.04], [0.46, 0.37, 0.38], [1, 3, -1]], [[0.46 + b * 0.03, 0.99, 0.43, 0.16 + b * 0.10], [0.37, 0.25, 0.31], [0, 1, -1]], [[0.50 + c * 0.06, 1.37, 0.42, -0.30 + c * 0.22], [0.23, 0.13, 0.17], [1, -1, 0]],
+    [[1.58, 0.55, 0.52 + d * 0.04, 0.05 + d * 0.04], [0.52, 0.55, 0.44], [3, 1, -1]], [[1.60 + e * 0.05, 1.41, 0.50, -0.12 + e * 0.08], [0.42, 0.31, 0.34], [2, 0, -1]], [[0.92 + f * 0.05, 0.93, 0.115, 0], [0.60, 0.93, 0.010], [-1, -1, -1]]];
+  function labels() { // two labels and two things that are printed on the cardboard, a quarter of the picture each
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 1024; const INK = '#2b211a', HAND = '"Segoe Print", "Ink Free", cursive', FONT = 'Bahnschrift, "Segoe UI", sans-serif', at = (i, draw) => { x.save(); x.translate(i % 2 * 512, (i >> 1) * 512); draw(); x.restore(); };
+    const text = (t, a, b, font, fill = INK, align = 'left') => { x.font = font; x.fillStyle = fill; x.textAlign = align; x.textBaseline = 'middle'; x.fillText(t, a, b); };
+    const stamp = (a, b, w, h, colour, price, draw, tilt = 0) => { x.save(); x.translate(a, b); x.rotate(tilt); x.shadowColor = '#0006'; x.shadowBlur = 5; x.fillStyle = '#f8f3e6'; x.fillRect(0, 0, w, h); x.shadowColor = 'transparent'; x.globalCompositeOperation = 'destination-out'; const nick = (p, q) => { x.beginPath(); x.arc(p, q, 2.6, 0, 7); x.fill(); }; x.globalCompositeOperation = 'source-over'; x.fillStyle = '#cdbfa6'; for (let p = 5; p < w; p += 9) { nick(p, 0); nick(p, h); } for (let q = 5; q < h; q += 9) { nick(0, q); nick(w, q); }
+      x.fillStyle = colour; x.fillRect(7, 7, w - 14, h - 14); x.save(); x.translate(w / 2, h / 2 - 4); x.fillStyle = x.strokeStyle = '#fbf6ea'; draw(); x.restore(); text(price, w - 12, h - 18, `700 15px ${FONT}`, '#fbf6ea', 'right'); x.restore(); };
+    const die = () => { x.save(); x.rotate(0.2); x.beginPath(); x.roundRect(-18, -18, 36, 36, 7); x.fill(); x.fillStyle = '#7a1c1c'; for (const [a, b] of [[-9, -9], [9, 9], [0, 0], [9, -9], [-9, 9]]) { x.beginPath(); x.arc(a, b, 3.6, 0, 7); x.fill(); } x.restore(); }, piece = t => () => { x.font = '46px "Segoe UI Symbol", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 2); };
+    const postmark = (a, b) => { x.save(); x.translate(a, b); x.rotate(-0.12); x.strokeStyle = '#1d1d24b0'; x.fillStyle = '#1d1d24b0'; x.lineWidth = 3; for (const r of [38, 26]) { x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); } x.font = `700 12px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('6 DEC', 0, 0); for (let i = 0; i < 5; i++) { x.beginPath(); for (let k = 0; k <= 24; k++) x.lineTo(42 + k * 6, -24 + i * 12 + 4 * Math.sin(k * 0.8)); x.stroke(); } x.restore(); };
+    const paper = (a, b, w, h, fill) => { x.save(); x.shadowColor = '#0007'; x.shadowBlur = 8; x.fillStyle = fill; x.fillRect(a, b, w, h); x.restore(); };
+    at(0, () => { // a white one, written by hand
+      paper(14, 70, 484, 372, '#f3ecdb'); stamp(300, 86, 84, 100, '#a8322b', '2nd', die, -0.03); stamp(394, 82, 84, 100, '#27538c', '66p', piece('♞'), 0.05); postmark(292, 130); text('FROM: DICE & BOARD CO.', 34, 100, `600 17px ${FONT}`); x.fillStyle = '#a8322b'; x.fillRect(34, 116, 200, 4);
+      ['Winnie', 'The Game Shed', 'Bottom of the Garden', 'Little Pipping  DB6 6SX'].forEach((t, i) => { x.save(); x.translate(34 + i * 3, 214 + i * 57); x.rotate(-0.015); text(t, 0, 0, `700 ${i ? 34 : 44}px ${HAND}`, '#1b2550'); x.restore(); }); });
+    at(1, () => { // this way up
+      x.strokeStyle = x.fillStyle = '#3a1712'; x.lineWidth = 9; x.strokeRect(40, 60, 432, 392); for (const a of [140, 372]) { x.beginPath(); x.moveTo(a, 92); x.lineTo(a + 62, 172); x.lineTo(a + 24, 172); x.lineTo(a + 24, 290); x.lineTo(a - 24, 290); x.lineTo(a - 24, 172); x.lineTo(a - 62, 172); x.fill(); } x.fillRect(74, 304, 364, 10);
+      text('THIS WAY UP', 256, 350, `800 50px ${FONT}`, '#3a1712', 'center'); text('FRAGILE', 256, 412, `800 60px ${FONT}`, '#3a1712', 'center'); });
+    at(2, () => { // one that's come by air
+      paper(20, 100, 472, 312, '#e9dcc0'); x.save(); x.beginPath(); x.rect(20, 100, 472, 312); x.rect(38, 118, 436, 276); x.clip('evenodd'); for (let i = -14; i < 34; i++) { x.fillStyle = ['#b5342e', '#f1e9d8', '#2a4f8d', '#f1e9d8'][(i + 16) % 4]; x.beginPath(); x.moveTo(20 + i * 24, 100); x.lineTo(44 + i * 24, 100); x.lineTo(-268 + 312 + i * 24 - 120, 412); x.lineTo(-292 + 312 + i * 24 - 120, 412); x.fill(); } x.restore();
+      stamp(376, 126, 86, 102, '#2f6b46', '£1.20', piece('♛'), -0.04); postmark(330, 176); text('BY AIR', 56, 144, `800 24px ${FONT}`, '#2a4f8d'); ['Winnie,', 'The Game Shed,', 'Little Pipping'].forEach((t, i) => text(t, 62 + i * 6, 214 + i * 60, `700 38px ${HAND}`, '#241d18')); });
+    at(3, () => { // what's in it
+      x.strokeStyle = x.fillStyle = '#26323f'; x.lineWidth = 8; x.beginPath(); x.roundRect(156, 60, 200, 200, 34); x.stroke(); for (const [a, b] of [[206, 110], [306, 110], [206, 160], [306, 160], [206, 210], [306, 210]]) { x.beginPath(); x.arc(a, b, 17, 0, 7); x.fill(); } text('BOARD GAMES', 256, 316, `800 58px ${FONT}`, '#26323f', 'center'); text('KEEP DRY   ·   6 PIECES', 256, 376, `600 31px ${FONT}`, '#26323f', 'center'); x.fillRect(66, 410, 380, 7); });
+    return c;
+  }
+
   // The clock on the wall, which tells the right time. One unit is half its width. Made of: 1 its wooden rim, 2 the face.
   const CLOCK = `
 uniform vec2 uTime; // which way the hands point
@@ -501,7 +583,7 @@ void paint(float m, vec3 w, vec3 n) {
   if (in_) glow = base * vec3(2.6, 1.55, 0.66) * uEve * (1.0 - 0.45 * r); else glow = vec3(0.012, 0.010, 0.003) * uEve;
 }`;
   const LAMPLIGHT = LOOK.replace('l = lampWay(w), day', 'l = normalize(vec3(0.40, -0.72, 0.86)), day').replace('  o = s * 0.25;', `  o = s * 0.25; float d = length(vP - uBulb.xy) / uBulb.z; vec2 fade = smoothstep(vec2(3.4, 2.6), vec2(1.6, 1.0), abs(vP - uBulb.xy) / uBulb.z);
-  o.rgb += vec3(1.0, 0.62, 0.27) * uEve * fade.x * fade.y * (0.42 * exp(-d * 2.6) + 0.14 * exp(-d * 0.9)); // the glow round it`).replace('for (int i = 0; i < 4; i++) s +=', 'if (abs(vP.x - uBulb.x) < 1.25 * uBulb.z && vP.y - uBulb.y < 0.6 * uBulb.z) for (int i = 0; i < 4; i++) s +=');
+  o.rgb += vec3(1.0, 0.62, 0.27) * uEve * step(uCut, 0.0) * fade.x * fade.y * (0.42 * exp(-d * 2.6) + 0.14 * exp(-d * 0.9)); // the glow round it`).replace('for (int i = 0; i < 4; i++) s +=', 'if (abs(vP.x - uBulb.x) < 1.25 * uBulb.z && vP.y - uBulb.y < 0.6 * uBulb.z) for (int i = 0; i < 4; i++) s +=');
 
   // What's laid on top of the table: a game of klondike, which is yours if you've one going. `game` is as in klondike-rules.js, and without one there's nothing,
   // as closeup.js does the cards when we're sitting at the table. The box they came in stays on the windowsill.
@@ -608,5 +690,5 @@ void paint(float m, vec3 w, vec3 n) {
   }
 
   const of = part => SHAPES + (part === DARTS || part === TABLE || part === PUMPKIN ? STUFF : '') + part + (part === LAMP ? LAMPLIGHT : LOOK);
-  return { lid, onSill, darts: of(DARTS), window: of(WINDOW), table: of(TABLE), shelf: of(SHELF), heater: of(HEATER), bin: of(BIN), pumpkin: () => of(PUMPKIN), clock: of(CLOCK), lamp: of(LAMP), art, crumple, patience, dealt, left, MADE, SLATE: { x: +SLATE.x, hx: +SLATE.hx, hy: +SLATE.hy, z: +SLATE.z }, TOP: CARDTABLE.TOP, BACK: CARDTABLE.BACK };
+  return { lid, onSill, darts: of(DARTS), window: of(WINDOW), table: of(TABLE), shelf: of(SHELF), heater: of(HEATER), bin: of(BIN), crate: of(CRATE), cartons: of(CARTONS), pile, labels, pumpkin: () => of(PUMPKIN), clock: of(CLOCK), lamp: of(LAMP), art, crumple, patience, dealt, left, MADE, TURNED, SLATE: { x: +SLATE.x, hx: +SLATE.hx, hy: +SLATE.hy, z: +SLATE.z }, TOP: CARDTABLE.TOP, BACK: CARDTABLE.BACK };
 })();

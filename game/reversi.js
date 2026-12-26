@@ -137,8 +137,8 @@ const Reversi = app => {
     views[i].job = {}; views[i].glow = 0; views[i].over = false; document.body.classList.add('dragging'); refresh(); requestAnimationFrame(t => follow(t, t - 16, drag));
   }
   function aimed(d) { // the place under the pointer: the disc rises straight up from there
-    const [x, z] = Table3D.fromScreen(d.x, d.y, DISC.h), on = Math.abs(x - BOARD.x) < BOARD.hx + RIM && Math.abs(z - BOARD.z) < BOARD.hz + RIM, [a, b] = on ? [x, z] : Table3D.fromScreen(d.x, d.y, d.level), keep = (v, m) => Math.max(-m, Math.min(m, v));
-    return [BOARD.x + keep(a + (on ? 0 : d.off[0]) - BOARD.x, BOARD.hx + YARD), BOARD.z + keep(b + (on ? 0 : d.off[1]) - BOARD.z, BOARD.hz + 1.2)];
+    const [x, z] = Table3D.fromScreen(d.x, d.y, DISC.h), on = Math.abs(x - BOARD.x) < BOARD.hx + RIM && Math.abs(z - BOARD.z) < BOARD.hz + RIM, [a, b] = on ? [x, z] : Table3D.fromScreen(d.x, d.y, d.level);
+    return Table3D.onCloth([a + (on ? 0 : d.off[0]), b + (on ? 0 : d.off[1])]);
   }
   const under = d => { // the square it would go down on
     const [x, z] = aimed(d); let sq = -1, best = SQUARE * 0.62; for (let s = 0; s < 64; s++) { const c = centre(s), l = Math.hypot(c[0] - x, c[1] - z); if (l < best) { best = l; sq = s; } } return sq;

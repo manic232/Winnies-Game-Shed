@@ -3,8 +3,9 @@ Games.add('klondike', {
   title: 'Klondike', files: ['klondike.js', 'klondike-rules.js', 'cards.js'],
   make: app => Klondike(app),
   table: [0, 'mahfield', 'mahframe'], scene: () => CardSet,
+  above: true,
   way: '#playPack',
-  parts: ['klonback', 'table', 'tablewood'], styles: { klonback: 'Card backs' },
+  parts: ['klonback', 'klonpattern', 'table', 'tablewood'], styles: { klonback: 'Card backs: colour', klonpattern: 'Card backs: pattern' },
   defaults: { klonThree: false, klonTurn: false, klonShow: false, klonStuck: false, undoKlon: false, klonDouble: 'off' },
   options: [
     { id: 'setKlonTurn', key: 'klonTurn', then: 'refresh' },

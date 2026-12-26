@@ -3,6 +3,7 @@ Games.add('dominoes', {
   title: 'Dominoes', files: ['dominoes.js', 'domino-rules.js', 'bones.js', 'effect.js'],
   make: app => Dominoes(app),
   table: [0, 'board', 'frame'],
+  above: true,
   facts: ['2–4', '6+', '20'], lid: '<i>Dominoes</i>', cover: c => Table3D.dominoPortrait(c),
   parts: ['bones', 'spots', 'table', 'tablewood'], styles: { bones: 'Dominoes', spots: 'Spots' },
   defaults: { dominoGame: 'draw', dominoOne: false, dominoPairs: false, dominoOwn: true, dominoHint: false, dominoStuck: false, dominoHide: true, undoDomino: false },

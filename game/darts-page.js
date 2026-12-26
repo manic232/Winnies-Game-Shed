@@ -1,6 +1,6 @@
 // Darts: everything about it that isn't its rules or how it's played. games.js says what each of these is.
 Games.add('darts', {
-  title: 'Darts', files: ['darts.js', 'darts-rules.js', 'dartset.js'],
+  title: 'Darts', files: ['darts.js', 'darts-rules.js', 'dartset.js', 'flags.js'],
   make: app => Darts(app),
   table: [0, 'mahfield', 'mahframe'], scene: () => DartSet,
   way: '#playDarts', place: 'board',

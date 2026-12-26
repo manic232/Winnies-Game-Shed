@@ -27,22 +27,28 @@ const Dominoes = app => {
   const spinAt = line => GAMES[s().game].spin ? line.findIndex(m => DOUBLE[m.t]) : -1, jog = (t, k) => { const v = Math.sin((t + 1) * 12.9898 + k * 78.233 + (g?.s.round || 0) * 37.7) * 43758.5; return (v - Math.floor(v) - 0.5) * 2; }; // always the same for the same domino
   const YAW = [0, -Math.PI / 2, Math.PI, Math.PI / 2], STAND = Q.axis(1, 0, 0, Math.PI / 2), OVER = Q.axis(0, 0, 1, Math.PI), yaw = a => Q.axis(0, 1, 0, a);
   const placed = (b, t = 0) => ({ p: [middle() + b.x * BONE.w + jog(t, 1) * 0.005, FLAT, -0.1 + b.z * BONE.w + jog(t, 2) * 0.005], q: yaw(Math.atan2(b.dx, b.dz) + jog(t, 3) * 0.007) });
+  // The line has the whole width of the table to itself. As it gets near what's at the sides, the spare dominoes and everyone who's sitting there move out, a bit at a time, and the view goes back to take them in.
+  const wide = () => g && g.ids.length > 2 ? 8.65 : 7.3, spread = () => Math.max(0, Shed.cloth.x - 0.3 - wide()), further = () => (spread() + (spares() ? 0 : 1.2)) / BONE.w, lineOf = line => Bones.line(line, spinAt(line), rules().sevens, further());
+  let outFor = '', out_ = 0; function out() { // how far out they are now
+    if (!g || !s().line.length) return 0; const key = [spread(), middle(), ...s().line.map(m => [m.t, m.arm, m.f])].join(); if (key === outFor) return out_; outFor = key; const m = middle(), xs = lineOf(s().line).map(b => [m + b.x * BONE.w, (Math.abs(b.dx) > 0.5 ? BONE.l : BONE.w) / 2]), right = Math.max(...xs.map(([x, h]) => x + h)), left = Math.max(...xs.map(([x, h]) => h - x)), need = Math.max(right - (spares() ? 3.6 : 6.2), left - 6.2); return out_ = need > 0 ? Math.min(spread(), Math.ceil(need / 1.5) * 1.5) : 0;
+  }
   const LOWER = 0.65; // how far towards us things at the sides are with three or four players, to clear the slip of paper
   function inHand(p, i, n) { // the `i`th of this player's dominoes, of `n`: standing up facing them, or lying face up once the round's over
-    const seat = seatOf(p), long = seat % 2 === 0, per = long ? 21 : 11, row = Math.floor(i / per), across = (i % per - (Math.min(n - row * per, per) - 1) / 2) * GAP, lying = !!s().end || over, t = s().hands[p][i];
-    const away = (lying ? long ? 4.25 : 8.02 : long ? seat ? 4.5 : 4.72 : 8.0) + row * 0.42 + jog(t, 8) * (lying ? 0.05 : 0.075), slip = jog(t, 9) * 0.022, way = YAW[seat] + (seat === 0 && !lying && !open() ? Math.PI : 0), sx = Math.sin(YAW[seat]), cz = Math.cos(YAW[seat]);
-    return { p: [sx * away + cz * (across + slip), lying ? FLAT : TALL, cz * away - sx * (across + slip) + (long ? 0 : LOWER)], q: lying ? yaw(YAW[seat] + jog(t, 4) * 0.032) : Q.mul(yaw(way + jog(t, 4) * 0.075), STAND) }; // nobody stands them in a perfect line
+    const seat = seatOf(p), long = seat % 2 === 0, per = long ? 21 : 11, row = Math.floor(i / per), across = (i % per - (Math.min(n - row * per, per) - 1) / 2) * GAP, done = !!s().end || over, lying = done || seat === 0 && app.above(), t = s().hands[p][i]; // looking straight down, yours lie on the table so that you can see them
+    const away = (long ? 0 : out()) + (lying ? long ? 4.25 : 8.02 : long ? seat ? 4.5 : 4.72 : 8.0) + row * (lying && !done ? 1.36 : 0.42) + jog(t, 8) * (lying ? 0.05 : 0.075), slip = jog(t, 9) * 0.022, way = YAW[seat] + (seat === 0 && !lying && !open() ? Math.PI : 0), sx = Math.sin(YAW[seat]), cz = Math.cos(YAW[seat]);
+    return { p: [sx * away + cz * (across + slip), lying ? FLAT : TALL, cz * away - sx * (across + slip) + (long ? 0 : LOWER)], q: lying ? Q.mul(yaw(YAW[seat] + jog(t, 4) * 0.032), !done && !open() ? OVER : [0, 0, 0, 1]) : Q.mul(yaw(way + jog(t, 4) * 0.075), STAND) }; // nobody stands them in a perfect line
   }
-  const yardTop = () => -(Math.ceil(spares() / 3) - 1) / 2 * 1.40 - 0.05 + (g.ids.length > 2 ? LOWER : 0), inYard = t => { const i = g.slots[t] ?? 0; return { p: [5.35 + (i % 3) * 0.80 + jog(t, 5) * 0.05, FLAT, yardTop() + Math.floor(i / 3) * 1.40 + jog(t, 6) * 0.04], q: Q.mul(yaw(jog(t, 7) * 0.10), OVER) }; };
+  const yardTop = () => -(Math.ceil(spares() / 3) - 1) / 2 * 1.40 - 0.05 + (g.ids.length > 2 ? LOWER : 0), inYard = t => { const i = g.slots[t] ?? 0; return { p: [5.35 + out() + (i % 3) * 0.80 + jog(t, 5) * 0.05, FLAT, yardTop() + Math.floor(i / 3) * 1.40 + jog(t, 6) * 0.04], q: Q.mul(yaw(jog(t, 7) * 0.10), OVER) }; };
   function poses() { // where every domino should be, by its number
     const out = []; if (!g) return TILES.map(([a, b]) => ({ p: [(b - 3) * 0.86, FLAT, (a - 3) * 1.37], q: yaw(0) }));
-    Bones.line(s().line, spinAt(s().line), rules().sevens).forEach((b, i) => { out[s().line[i].t] = placed(b, s().line[i].t); });
+    lineOf(s().line).forEach((b, i) => { out[s().line[i].t] = placed(b, s().line[i].t); });
     s().hands.forEach((h, p) => h.forEach((t, i) => { out[t] = inHand(p, i, h.length); })); for (const t of s().yard) out[t] = inYard(t); return out;
   }
   const sound = () => LOOKS.bones[look.bones].sound, click = (power, x = 0) => Sound.piece(sound(), LOOKS.table[look.table].sound, power, x);
   function knock(x) { for (const k of [0, 130]) setTimeout(() => active && Sound.piece(LOOKS.table[look.table].sound, LOOKS.table[look.table].sound, 0.55, x), k); }
 
-  function frame() { Table3D.setBones({ wide: g && g.ids.length > 2 ? 8.65 : 7.3, slots: [] }); }
+  function frame() { Table3D.setBones({ wide: wide(), slots: [] }); watch(); }
+  const watch = () => { const o = out(), x = wide() + o - 0.8; Table3D.include(o ? [-1, 1].flatMap(k => [[k * x, TABLE_Y + 0.5, -3.9], [k * x, TABLE_Y + 0.5, 4.15]]) : [], placeButtons); };
   function put() { sel = -1; const at = poses(); views = TILES.map((_, t) => ({ ...at[t], side: 'bones', tile: t, seed: t % 23 + 1, glow: 0 })); frame(); Table3D.setPieces(views); } // everything straight where it belongs
   // Moves domino `t`: up, across and down if there's a `high`, or straight there. A later job for the same one takes over.
   function carry(t, to, ms, high) {
@@ -53,7 +59,7 @@ const Dominoes = app => {
     });
   }
   const off = (t, to) => Math.hypot(...to.p.map((x, k) => x - views[t].p[k])) > 0.002 || Math.abs(Q.dot(views[t].q, to.q)) < 0.99999;
-  const settle = (ms = 320, not = []) => { const at = poses(); return Promise.all(at.map((to, t) => !not.includes(t) && t !== sel && t !== drag?.t && off(t, to) ? carry(t, to, ms) : 0)); }; // everything else shuffles to where it should be
+  const settle = (ms = 320, not = []) => { const at = poses(); watch(); return Promise.all(at.map((to, t) => !not.includes(t) && t !== sel && t !== drag?.t && off(t, to) ? carry(t, to, ms) : 0)); }; // everything else shuffles to where it should be
 
   // ---- a round ----
   const snap = () => JSON.stringify({ s: s(), slots: g.slots, near: g.near });
@@ -144,7 +150,7 @@ const Dominoes = app => {
     for (const arm of new Set(all.map(m => m.arm))) { const l = all.filter(m => m.arm === arm); out.push(l.find(m => m.f === turned) || l[0]); } return out;
   }
   const bothWays = t => D.options(s(), t).some((m, _, l) => l.some(o => o.arm === m.arm && o.f !== m.f));
-  const spot = m => placed(Bones.line([...s().line, m], spinAt(s().line), rules().sevens).at(-1), m.t), mine = () => g ? s().hands[g.near] : [];
+  const spot = m => placed(Bones.line([...s().line, m], spinAt(s().line), rules().sevens, further()).at(-1), m.t), mine = () => g ? s().hands[g.near] : [];
   function whyNot(t) { return !s().line.length && s().first >= 0 ? `The ${called(s().first)} has to go first.` : `The ${called(t)} doesn’t fit anywhere.`; }
   function lift(t) { const to = poses()[t]; return { p: [to.p[0], to.p[1] + 0.34, to.p[2]], q: to.q }; }
   function putBack() { const t = sel; sel = -1; if (t >= 0 && g) { const to = poses()[t], far = Math.hypot(views[t].p[0] - to.p[0], views[t].p[2] - to.p[2]) > 0.4; carry(t, to, far ? 320 : 140, far ? HELD : undefined).then(() => click(0.2, to.p[0])); } }
@@ -171,7 +177,7 @@ const Dominoes = app => {
   function under(d) { const [x, z] = aimed(d), best = places(d.t).map(m => { const to = spot(m); return { m, to, far: Math.hypot(to.p[0] - x, to.p[2] - z) }; }).sort((a, b) => a.far - b.far)[0]; return best && best.far < (s().line.length ? 1.15 : 3) ? best : null; } // the place it would go in
   function follow(now, before, d) { // each frame, it catches up with the pointer, and is drawn towards an end it can go on
     if (drag !== d) return; const dt = Math.min(0.05, (now - before) / 1000), v = views[d.t], k = 1 - Math.exp(-dt * 24), at = under(d); let [x, z] = aimed(d), q = yaw(0); if (at) { x += (at.to.p[0] - x) * 0.6; z += (at.to.p[2] - z) * 0.6; q = at.to.q; }
-    x = Math.max(-8, Math.min(8, x)); z = Math.max(-5, Math.min(5.2, z)); v.p = [v.p[0] + (x - v.p[0]) * k, v.p[1] + (0.5 - v.p[1]) * k, v.p[2] + (z - v.p[2]) * k]; v.q = Q.slerp(v.q, q, k * 0.7);
+    [x, z] = Table3D.onCloth([x, z]); v.p = [v.p[0] + (x - v.p[0]) * k, v.p[1] + (0.5 - v.p[1]) * k, v.p[2] + (z - v.p[2]) * k]; v.q = Q.slerp(v.q, q, k * 0.7);
     if (d.over !== (at ? at.m.arm : null)) { d.over = at ? at.m.arm : null; light(); } Table3D.redraw(); requestAnimationFrame(t => follow(t, now, d));
   }
   let dropped = 0; // when a drag last ended, so the click that follows it is ignored
@@ -203,7 +209,7 @@ const Dominoes = app => {
     tiles.forEach((b, t) => { const own = on && mine().includes(t), yard = draws && s().yard.includes(t); b.hidden = !own && !yard; if (b.hidden) return; cover(b, t === sel ? lift(t) : at[t], BONE.h / 2 * (yard ? -1 : 1)); b.style.zIndex = yard ? 100 : 110; b.setAttribute('aria-label', yard ? 'A spare domino, face down. Pick it up' : `Your ${called(t)}${t === sel ? ', picked up' : ''}`); });
     holes.forEach((b, i) => { b.hidden = !list[i]; if (b.hidden) return; cover(b, spot(list[i]), 0, alone() ? 0.16 : 0.02); b.style.zIndex = 105; b.setAttribute('aria-label', list[i].arm < 0 ? 'Start the line here' : `Put it on the ${['right-hand', 'left-hand', 'nearest', 'farthest'][list[i].arm]} end`); });
     cards.forEach((c, p) => { // at the end of each row
-      c.hidden = !active || !g || p >= g.ids.length; if (c.hidden) return; const seat = seatOf(p), n = Math.max(s().hands[p].length, 1), end = Math.min(n, seat % 2 ? 11 : 21) * GAP / 2, [x, z] = [[-end - 0.25, 4.75], [-7.9, end + 0.28 + LOWER], [-end - 0.25, -4.45], [7.9, end + 0.28 + LOWER]][seat], [sx, sy] = Table3D.toScreen([x, TABLE_Y + 0.1, z]);
+      c.hidden = !active || !g || p >= g.ids.length; if (c.hidden) return; const seat = seatOf(p), n = Math.max(s().hands[p].length, 1), end = Math.min(n, seat % 2 ? 11 : 21) * GAP / 2, [x, z] = [[-end - 0.25, 4.75], [-7.9 - out(), end + 0.28 + LOWER], [-end - 0.25, -4.45], [7.9 + out(), end + 0.28 + LOWER]][seat], [sx, sy] = Table3D.toScreen([x, TABLE_Y + 0.1, z]);
       c.textContent = nameOf(p); c.classList.toggle('now', inRound() && s().turn === p); c.style.left = sx + 'px'; c.style.top = sy + 'px'; c.style.transform = `translate(${['-100%', '-50%', '-100%', '-30%'][seat]}, ${seat % 2 ? '0' : '-50%'}) rotate(${[-2, 1.5, 1.2, -1.5][seat]}deg)`;
     });
   }
@@ -285,6 +291,7 @@ const Dominoes = app => {
   }
   function show() { if (effect.on) return; active = true; run++; busy = false; drag = null; note = ''; hover = -1; seen = false; put(); refresh(); if (inRound()) onwards(); else awaitDeal(); }
   const effect = DominoEffect(app); $('domEffect').onclick = () => { if (!active || busy) return; const now = views.map(v => ({ ...v })); hide(); effect.enter(now, () => { seen = false; const at = poses(); return TILES.map((_, t) => ({ ...at[t], side: 'bones', tile: t, seed: t % 23 + 1 })); }, show); };
+  function lie() { if (!active || !g) return; if (busy || drag?.live) return void setTimeout(lie, 150); if (sel >= 0) putBack(); settle(420).then(() => active && refresh()); placeButtons(); } // it's being seen from somewhere else
   function hide() { effect.off(); active = false; run++; drag = null; sel = -1; picked = 0; for (const b of [...tiles, ...holes, ...cards]) b.hidden = true; }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
     erase(data, id, kept);
@@ -310,7 +317,7 @@ const Dominoes = app => {
   // What comes down when somebody wins: see bits.js.
   const bits = () => { const c = LOOKS.bones[look.bones].hex, ink = LOOKS.spots[look.spots].hex; return Array.from({ length: 14 }, () => { const [a, b] = TILES[Math.floor(Math.random() * TILES.length)]; return [Bits.block({ w: 0.72, h: 1.44, d: 0.24, colour: c, front: (x, w, h) => { Bits.spots(x, a, w / 2, h * 0.25, 0.19, 0.066, ink); Bits.spots(x, b, w / 2, h * 0.75, 0.19, 0.066, ink); x.fillRect(w * 0.12, h / 2 - 0.018, w * 0.76, 0.036); }, back: null })]; }); };
 
-  return { bits, name: 'Dominoes', proper: true, seats: 4, noun: 'dominoes', parts: ['bones', 'spots'], rim: 'bones', rules: 'dominoRules', get corner() { return !g ? [2.9, FLAT, -4.7] : g.ids.length > 2 && spares() < 10 ? [8.2, 1, -s().hands.reduce((a, h, p) => seatOf(p) === 3 ? Math.min(11, h.length) : a, 0) * GAP / 2 + LOWER] : spares() ? [7.35, FLAT, yardTop() - 0.7] : [5.9, FLAT, -3.6]; }, choices, about: ask_,
+  return { lie, bits, name: 'Dominoes', proper: true, seats: 4, noun: 'dominoes', parts: ['bones', 'spots'], rim: 'bones', rules: 'dominoRules', get corner() { return !g ? [2.9, FLAT, -4.7] : g.ids.length > 2 && spares() < 10 ? [8.2, 1, -s().hands.reduce((a, h, p) => seatOf(p) === 3 ? Math.min(11, h.length) : a, 0) * GAP / 2 + LOWER] : spares() ? [7.35, FLAT, yardTop() - 0.7] : [5.9, FLAT, -3.6]; }, choices, about: ask_,
     data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get own() { return inPlay() ? alone() : !!set.dominoOwn; }, get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose, byHand };
 };

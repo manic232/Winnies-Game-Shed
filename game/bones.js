@@ -75,13 +75,13 @@ const Bones = (() => {
   const ROOMS = [[0, 0], [0, 0, 1], [0.9, 0.4], [0.9, 0.4, 1], [2.4, 1.0, 1], [60, 60, 1]], TIGHT = [[0, 0], [0.9, 0.4], [0, 0, 1], [0.9, 0.4, 1], [2.4, 1.0, 1], [60, 60, 1]]; // how much further it may go if it has to, and whether it can take what's kept for another arm
   const WIDE = 9.3, DEEP = 5.6, APART = 0.16, NUDGE = 0.22; // how far it can reach each way; the least between two that don't touch; how much a corner steps out, to leave room for doubles in the next row
   // When it runs out of room it's laid out again with other bends, as you'd nudge a real one along.
-  function line(list, spin = -1, inline = false) {
+  function line(list, spin = -1, inline = false, more = 0) { // more: how much further it can reach each way, on a bigger table
     let best = null, least = 1e9;
     for (let v = 0; v < 96 && least > 0; v++) { if (v === 32 && least < 50) break; // past 32 it looks further ahead, which is only worth it if an arm has wound itself into a corner
-      const x = lay(list, spin, inline, v); if (x.over < least - 0.01) { least = x.over; best = x.out; } }
+      const x = lay(list, spin, inline, v, WIDE + more); if (x.over < least - 0.01) { least = x.over; best = x.out; } }
     return best;
   }
-  function lay(list, spin, inline, v) { // `v`: which way each arm bends first, as bits, and whether the arms above and below get space kept for them
+  function lay(list, spin, inline, v, wide) { // `v`: which way each arm bends first, as bits, and whether the arms above and below get space kept for them
     const flip = arm => v >> [0, 4, 1, 2][arm] & 1 ? -1 : 1;
     const twin = m => !inline && DominoRules.DOUBLE[m.t], out = list.map(() => null); if (!list.length) return { out, over: 0 };
     const boxes = [], ends = []; // what's taken, and where each arm has got to
@@ -89,7 +89,7 @@ const Bones = (() => {
     const first = spin >= 0 ? spin : 0, across = twin(list[first]), box = across ? put(first, 0, 0, 0, 1, 0.5, 1) : put(first, 0, 0, 1, 0, 1, 0.5), reach = box.hx;
     ends[0] = { x: reach, z: 0, hx: 1, hz: 0, on: box, side: 1 }; ends[1] = { x: -reach, z: 0, hx: -1, hz: 0, on: box, side: -1 };
     if (spin >= 0) { ends[2] = { x: 0, z: 1, hx: 0, hz: 1, on: box, side: -1 }; ends[3] = { x: 0, z: -1, hx: 0, hz: -1, on: box, side: 1 }; }
-    const hits = (b, on, room) => boxes.some(o => o !== on && Math.abs(o.x - b.x) < o.hx + b.hx + APART && Math.abs(o.z - b.z) < o.hz + b.hz + APART) || Math.abs(b.x) + b.hx > WIDE + room[0] || Math.abs(b.z) + b.hz > DEEP + room[1];
+    const hits = (b, on, room) => boxes.some(o => o !== on && Math.abs(o.x - b.x) < o.hx + b.hx + APART && Math.abs(o.z - b.z) < o.hz + b.hz + APART) || Math.abs(b.x) + b.hx > wide + room[0] || Math.abs(b.z) + b.hz > DEEP + room[1];
     const ways = (e, double) => {
       const straight = () => { const len = double ? 1 : 2, f = len / 2; return { x: e.x + e.hx * f, z: e.z + e.hz * f, hx: double ? (e.hx ? 0.5 : 1) : e.hx ? 1 : 0.5, hz: double ? (e.hx ? 1 : 0.5) : e.hx ? 0.5 : 1, dx: double ? e.hz : e.hx, dz: double ? e.hx : e.hz, end: { ...e, x: e.x + e.hx * len, z: e.z + e.hz * len } }; };
       const bend = (tx, tz) => { const x = e.x + e.hx * 0.5 + tx * NUDGE, z = e.z + e.hz * 0.5 + tz * NUDGE; return { x: x + tx * 0.5, z: z + tz * 0.5, hx: tx ? 1 : 0.5, hz: tx ? 0.5 : 1, dx: tx, dz: tz, end: { x: x + tx * 1.5, z: z + tz * 1.5, hx: tx, hz: tz, side: tx ? -tx : e.hx ? -e.hx : e.side, turned: true, down: tz || e.hz } }; };
@@ -113,7 +113,7 @@ const Bones = (() => {
       const to = arm ? 0 : 1; for (const i of mine.reverse()) add(i, to, !list[i].f); add(0, to, arm === 0); for (const i of other) add(i, to, list[i].f);
     }
     for (let i = Math.max(1, spin + 1); i < list.length; i++) add(i, list[i].arm, list[i].f);
-    return { out, over: Math.max(0, ...boxes.map(b => Math.max(Math.abs(b.x) + b.hx - WIDE, Math.abs(b.z) + b.hz - DEEP))) + 50 * boxes.filter((a, i) => boxes.some((b, j) => j < i && Math.abs(a.x - b.x) < a.hx + b.hx - 0.01 && Math.abs(a.z - b.z) < a.hz + b.hz - 0.01)).length };
+    return { out, over: Math.max(0, ...boxes.map(b => Math.max(Math.abs(b.x) + b.hx - wide, Math.abs(b.z) + b.hz - DEEP))) + 50 * boxes.filter((a, i) => boxes.some((b, j) => j < i && Math.abs(a.x - b.x) < a.hx + b.hx - 0.01 && Math.abs(a.z - b.z) < a.hz + b.hz - 0.01)).length };
   }
-  return { tile, slot, line, WIDE, DEEP };
+  return { tile, slot, line };
 })();

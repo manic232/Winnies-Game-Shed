@@ -52,7 +52,7 @@ Pacific/Auckland -39 175|Pacific/Fiji -18 178|Pacific/Guam 13 145`;
   }
   // A few days of the year are different in the shed: see shed.js.
   function special(now = api.now()) { const m = now.getMonth() + 1, d = now.getDate(); return m === 12 ? 'christmas' : m === 11 && d === 5 ? 'bonfire' : m === 10 && d === 31 ? 'halloween' : m === 4 && d === 23 ? 'george' : m === 2 && d === 14 ? 'valentine' : ''; }
-  // Everything that depends on the date or the time asks now(), and light() says how dark to make it for the Evening lighting setting.
+  // Everything that depends on the date or the time asks now(), and light() says how dark to make it for the Lighting setting.
   const api = { now: () => new Date(), light: how => how === 'auto' ? evening() : how === 'on' ? 1 : 0, evening, tonight, height, place, special };
   return api;
 })();

@@ -17,7 +17,7 @@ const Table3D = (() => {
   let colour = { base: [0.6, 0.02, 0.03], pip: [0.95, 0.93, 0.88], clear: 0.5 };
   let look = { ...FIRST_LOOK }, wear = true;
   let base = null, cam = null, extra = []; // camera: usual framing, current framing, points to fit in as well
-  const SHADOW = 3072, REACH = 11; // shadow picture: pixels, and how far from the middle it covers
+  const SHADOW = 3072, REACH = () => Math.max(11, Shed.cloth.x + 0.8); // shadow picture: pixels, and how far from the middle it covers
   const dice = [0, 1, 2, 3, 4].map(() => ({ p: [0, -9, 0], q: [0, 0, 0, 1], show: false, glow: 0 }));
   // The games with a board: the number the shaders know each by, and the parts of Table style that its top and frame go by.
   const GAMES = Games.each(g => g.table); // those from 4 In Line onwards have no board here: the grid, the pegboard, the dominoes and the backgammon board are drawn the same way as the pieces and a sheet of paper by the page itself, and 0 lights the table like the dice trays do
@@ -190,7 +190,7 @@ void main() {
   const SCENE_FS = COMMON + `
 uniform vec4 uTray[2];
 uniform vec3 uFelt;
-uniform int uTable, uRim, uEdge; uniform vec3 uCloth; uniform float uBare; // the table, the rim of a tray or board, the table's own edging, and the colour of its cloth; uBare: only what's on the table, and its shadows, for the shed
+uniform int uTable, uRim, uEdge; uniform vec3 uCloth; uniform float uBare; uniform vec2 uCloth_; // the table, the rim of a tray or board, the table's own edging, and the colour of its cloth; uBare: only what's on the table, and its shadows, for the shed
 uniform float uWear;
 uniform vec4 uMark[${MARKS}], uMarkAs[${MARKS}]; // place and distance across the rim; direction of the rim, size and seed
 uniform int uStage, uPieces, uSelf, uHints, uMade;    // 0 the dice, 1 draughts, 2 Reversi; pieces, and which of them this is; what it's made of
@@ -198,7 +198,7 @@ uniform vec4 uPiece[${MOST}];
 uniform vec2 uHint[${HINTS}];
 uniform ivec2 uSquares;                              // what the light and dark squares are made of
 uniform vec3 uInk[2], uTint;
-uniform float uClear, uGlow, uSeed, uGilt;
+uniform float uClear, uGlow, uSeed, uGilt, uDull;
 uniform int uScuffs; uniform vec4 uScuff[5]; uniform float uScuffTurn[5]; // where the board's been scuffed: the middle and size of each, and which way it runs
 uniform int uBack; uniform vec3 uBackTint; uniform float uBackClear; // the other side of a disc
 uniform sampler2D uLetters; uniform float uLettered; // a to h and 1 to 8, round a chess board
@@ -219,24 +219,6 @@ void wood(vec2 p, vec3 dark, vec3 light) {
   base = mix(dark, light, g) * mix(0.72, 1.06, smoothstep(0.22, 0.6, pore));
 }
 // Veins run where warped noise crosses its middle value.
-float vein(vec2 p, float w) {
-  vec2 d = mat2(0.80, 0.60, -0.60, 0.80) * p * vec2(1.0, 0.42); // mostly one direction, like real seams
-  vec2 q = (tx(d * 0.019).rg - 0.5) * 0.50 + (tx(d * 0.06 + 0.31).rg - 0.5) * 0.13 + (tx(d * 0.17).gr - 0.5) * 0.03;
-  float n = tx(d * vec2(0.034, 0.026) + q).r, m = tx(p * 0.06 + 0.6).r;
-  w *= 0.35 + 1.3 * m;
-  return smoothstep(w, 0.0, abs(n - 0.5)) * smoothstep(0.28, 0.62, m);
-}
-void marble(vec2 p, bool white, bool flatTop) {
-  float big = vein(p, 0.040), fine = vein(p.yx * 1.7 + 11.0, 0.020), halo = vein(p, 0.20), cloud = tx(p * 0.045 + 0.2).r;
-  if (white) {
-    base = mix(vec3(0.50, 0.492, 0.478), vec3(0.31, 0.32, 0.345), clamp(cloud * 0.55 + halo * 0.55, 0.0, 1.0));
-    base = mix(base, vec3(0.095, 0.10, 0.125), clamp(big * 0.72 + fine * 0.38, 0.0, 1.0));
-  } else {
-    base = mix(vec3(0.010, 0.011, 0.014), vec3(0.030, 0.031, 0.038), cloud + halo * 0.4);
-    base = mix(base, vec3(0.42, 0.37, 0.29), clamp(big * 0.70 + fine * 0.35, 0.0, 1.0));
-  }
-  shine = flatTop ? 0.45 : 1.25; haze = 0.25;
-}
 void brushed(vec2 p, vec3 c) {
   float b = tx(p * vec2(0.016, 2.1)).b * 0.6 + tx(p * vec2(0.03, 4.7)).a * 0.4;
   base = c * (0.72 + 0.56 * b); metal = 1.0; gloss = 0.75 + 0.5 * b;
@@ -268,23 +250,7 @@ void material(int id, vec2 p, bool flatTop) {
       base *= smoothstep(0.0, 0.035, seam) * 0.75 + 0.25;
     }
   }
-  else if (id == 5) marble(p, true, flatTop);
-  else if (id == 6) marble(p, false, flatTop);
   else if (id == 7) brushed(p, vec3(0.315, 0.325, 0.345));
-  else if (id == 9) {            // slate: layered, slightly uneven
-    vec2 d = mat2(0.94, 0.34, -0.34, 0.94) * p;
-    float l = tx(d * vec2(0.022, 0.06)).r, m = tx(d * vec2(0.05, 0.16) + 0.4).g, split = smoothstep(0.035, 0.0, abs(tx(d * vec2(0.014, 0.05) + 0.7).r - 0.52));
-    base = mix(vec3(0.034, 0.040, 0.049), vec3(0.080, 0.090, 0.104), clamp(l * 0.75 + m * 0.35, 0.0, 1.0)) * (0.90 + 0.2 * tx(p * 0.35).a) * (1.0 - 0.35 * split);
-    bumps(d, 0.16, 0.22); shine = 0.45; gloss = 0.7;
-  }
-  else if (id == 10) {           // granite: coloured crystals
-    vec2 d = mat2(0.80, 0.60, -0.60, 0.80) * p;
-    vec4 g = tx(d * 0.33), h = tx(d.yx * 0.27 + 0.5), k = tx(d * 0.71 + 0.2);
-    base = mix(vec3(0.20, 0.175, 0.165), vec3(0.33, 0.235, 0.20), smoothstep(0.40, 0.64, h.b));
-    base = mix(base, vec3(0.024, 0.024, 0.028), smoothstep(0.50, 0.66, g.b * 0.6 + k.b * 0.4) * 0.92);
-    base = mix(base, vec3(0.52, 0.50, 0.47), smoothstep(0.55, 0.75, h.a * 0.5 + k.a * 0.5) * 0.8);
-    shine = flatTop ? 0.45 : 1.0;
-  }
   else {                         // the cloth on the table, 22: baize, rubbed thin in places and faded by the sun
     vec4 a = tx(p * 0.33), b = tx(p.yx * 0.11 + 0.37); vec3 dye = uCloth * vec3(1.0, 0.80, 0.72); float worn = tx(p * 0.034 + 0.15).r, spill = tx(p * 0.021 + 0.6).g * 0.6 + tx(p * 0.09).g * 0.4;
     base = dye * (0.42 + 0.60 * (a.b * 0.6 + a.a * 0.4)) * (0.78 + 0.4 * b.r); N = normalize(N + vec3(a.a - 0.5, 0.0, a.b - 0.5) * 0.4); shine = 0.0;
@@ -305,7 +271,7 @@ void tableMarks(int id, vec2 p) {
   float m = clamp(cupRing(p, vec2(-5.75, 3.35), 1.16, 0.13) + 0.55 * cupRing(p, vec2(-5.30, 3.95), 1.16, 0.57) + 0.8 * cupRing(p, vec2(6.0, -5.6), 1.16, 0.81), 0.0, 1.0);
   float tone = smoothstep(0.34, 0.66, tx(p * 0.075 + 0.21).g * 0.65 + tx(p * 0.21 + 0.4).r * 0.35); // some of it's milky, and some is nearly all coffee
   if (id == 22) { vec3 soaked = base * vec3(0.50, 0.36, 0.30) + mix(vec3(0.040, 0.022, 0.009), vec3(0.016, 0.008, 0.003), tone); base = mix(base, soaked, min(1.0, m * 1.25) * (0.62 + 0.26 * tone) * (0.76 + 0.48 * tx(p * 0.33).a)); return; }
-  if (id == 1 || id == 4 || id == 6 || id == 9) base += m * (0.40 + 0.40 * tone) * vec3(0.050, 0.043, 0.035) * (id == 4 || id == 6 ? 0.65 : 1.0); // a pale bloom on dark tops
+  if (id == 1 || id == 4) base += m * (0.40 + 0.40 * tone) * vec3(0.050, 0.043, 0.035) * (id == 4 ? 0.65 : 1.0); // a pale bloom on dark tops
   else base = mix(base, base * mix(vec3(0.68, 0.53, 0.39), vec3(0.46, 0.35, 0.26), tone), m * (0.48 + 0.24 * tone));
   gloss *= 1.0 - 0.55 * m;
   vec2 d = mat2(0.91, 0.42, -0.42, 0.91) * p, e = mat2(0.57, -0.82, 0.82, 0.57) * p;
@@ -415,7 +381,7 @@ void rimMarks(int id) {
       float face = floor(dot(w, way) * 1.7 + 0.5), f = tn(q * 0.8 + seed).a, ripple = sin(length(w - way * 0.9) * 17.0) * 0.10;
       vec2 lean = fract(sin(vec2(face * 12.9 + seed * 78.2, face * 39.3 + seed * 11.1)) * 437.5) - 0.5;
       vec3 tilt = T * (-g.x * 0.40 + lean.x * 0.72 + way.x * ripple) + A * (-g.y * 0.40 + lean.y * 0.72 + way.y * ripple);
-      vec3 fresh = id == 5 ? mix(vec3(0.66, 0.655, 0.64), base, 0.20) : id == 6 ? base * 0.55 + vec3(0.050, 0.050, 0.054) : id == 9 ? vec3(0.115, 0.128, 0.146) : base * 1.1 + 0.05;
+      vec3 fresh = base * 1.1 + 0.05;
       base = mix(base, fresh * (0.88 + 0.24 * f), c);
       N = normalize(N + tilt * c); shine = mix(shine, 0.10, c); gloss = mix(gloss, 0.6, c);
     }
@@ -503,6 +469,7 @@ void counter() {
   if (made >= 20) { base = tinted * (0.96 + 0.08 * tx(at * 0.3).g); shine = 1.15; }
   else {                         // metal is turned on a lathe, so it's brushed round and round
     vec2 p = at + vec2(0.0, man ? 0.0 : (1.0 - face) * vObj.y); if (rack) p *= 0.55; material(made, metallic && rack ? p : metallic && man ? vec2(atan(vObj.z, vObj.x) * 0.5 + uSeed, vObj.y * 1.4) : metallic ? vec2(l * 1.7, atan(vObj.z, vObj.x) * 0.10 + uSeed) : wooden ? p * vec2(1.6, 2.1) : p * 1.5 + uSeed * 5.0, false); if (wooden) base *= 0.88 + 0.24 * fract(uSeed * 7.31); }
+  if (metallic && man && vMat.x < 25.5 && dot(tinted, vec3(1.0)) > 0.01) base *= tinted; // a metal other than steel
   if (disc) { base *= 0.45 + 0.55 * smoothstep(0.001, 0.007, abs(vObj.y)); shine *= 1.0 - 0.72 * face; } // the join between the two halves; and the flat faces are matt, or black ones would look white under the lamp
   if (metallic && disc && uStage == 0) { base *= 1.45; metal = 0.55; } // stood up in a grid, steel would only mirror the dark half of the room
   bool crowned = vObj.y < 0.0 && !disc; if (!crowned) base *= 1.0 - 0.30 * deep; else deep *= 0.35;
@@ -574,7 +541,7 @@ void main() {
   if (vMat.x < 0.5) {            // table top
     material(uTable, vPos.xz, true);
     if (uWear > 0.5) tableMarks(uTable, vPos.xz);
-    vec2 in_ = vec2(${((CARDTABLE.hx - CARDTABLE.half) * CARDTABLE.K).toFixed(3)}, ${((CARDTABLE.hz - CARDTABLE.half) * CARDTABLE.K).toFixed(3)}) - abs(vPos.xz - vec2(0.0, ${CARDTABLE.z.toFixed(2)})); if (uBare < 0.5) ao *= 0.60 + 0.40 * smoothstep(0.0, 0.35, min(in_.x, in_.y)); else if (min(in_.x, in_.y) < 0.0) discard; // up against the edging
+    vec2 in_ = uCloth_ - abs(vPos.xz - vec2(0.0, ${CARDTABLE.z.toFixed(2)})); if (min(in_.x, in_.y) < (uBare < 0.5 ? -${(CARDTABLE.half * CARDTABLE.K).toFixed(3)} : 0.0)) discard; if (uBare < 0.5) ao *= 0.60 + 0.40 * smoothstep(0.0, 0.35, min(in_.x, in_.y)); // up against the edging
     if (uStage > 0) ao *= mix(0.55, 1.0, smoothstep(0.40, 1.05, box(vPos.xz, uTray[0])));
     else for (int i = 0; i < 2; i++) ao *= mix(0.42, 1.0, smoothstep(0.35, 1.5, box(vPos.xz, uTray[i])));
   } else if (vMat.x < 1.5 && uStage > 0) {
@@ -591,7 +558,7 @@ void main() {
     ao = mix(0.45, 1.0, smoothstep(0.0, 0.8, -(vPos.z > 2.4 ? k : e)));
   } else if (vMat.x > 15.0) {
     counter(); if (vMat.x > 22.5 && vMat.x < 23.5 && vPos.z > 0.1) for (int i = 0; i < uHints; i++) { float d = length(vPos.xy - uHint[i]); hint += 0.8 * smoothstep(0.060, 0.025, abs(d - ${(FOUR.hole + 0.035).toFixed(3)})); } // where the disc would land
-    if (uPrintAt.z > 0.0 && vObj.y > uPrintTop && vTop > 0.5) {
+    if (uPrintAt.z > 0.0 && vObj.y > uPrintTop && (vTop > 0.5 || uPrintTop < -5.0)) { // or all round it
       vec2 q = (vObj.xz - uPrintBox.xy) / uPrintBox.zw, at = uPrintAt.xy + q * uPrintAt.zw; vec4 k = texture(uPrint, at); float n = 0.96 + 0.08 * tx(vObj.xz * 0.9).a;
       if (uWear > 0.5 && uPrintAt.z > 0.9) k *= 1.0 - 0.30 * smoothstep(0.60, 0.78, tx(vObj.xz * 0.6 + 0.3).b * 0.6 + tx(vObj.xz * 0.21).g * 0.5);
       base = base * (1.0 - k.a) + pow(k.rgb / max(k.a, 0.004), vec3(2.2)) * k.a * n; metal *= 1.0 - k.a; clear_ *= 1.0 - k.a; shine *= 1.0 - 0.9 * k.a; scuff = max(scuff, k.a);
@@ -612,7 +579,7 @@ void main() {
       o = vec4(finish(c * mix(1.0, lamp(vPos.xz), 0.5)), 1.0); return;
     }
     if (id == 4) { base = vec3(0.011); shine = 1.6; }
-    else if (id == 5) base = vec3(0.30);
+    else if (id == 5) { base = vec3(0.62, 0.64, 0.66); shine = 1.4; } // nylon
     else if (id == 6) {          // blue and white china, with a drip down the side
       float h = vMat.y; vec2 q = vPos.xz * 0.13; bool plain_ = vMat.z > 0.5; base = mix(vec3(0.66, 0.63, 0.55), vec3(0.020, 0.075, 0.23), plain_ ? 0.0 : smoothstep(0.28, 0.22, abs(fract(h / 0.084 + 0.18) - 0.5)) * step(h, 0.272)); shine = 1.6;
       if (!plain_) base = mix(base, vec3(0.16, 0.075, 0.028), uWear * 0.6 * smoothstep(0.045, 0.018, abs(vNor.x + 0.37)) * step(0.0, vNor.z) * smoothstep(0.185, 0.215, h)); base *= 1.0 - uWear * 0.22 * smoothstep(0.50, 0.75, tx(q + h).g);
@@ -624,11 +591,11 @@ void main() {
     if (uStage > 0) {            // a thin line let into the frame, pale in dark wood and dark in pale
       float d = box(vPos.xz, uTray[0]), aa = fwidth(d) * 0.7, line = smoothstep(aa, -aa, abs(d - 0.105) - 0.020) * step(0.5, N.y);
       shine = min(shine, 0.6);
-      if (line > 0.0) { bool pale = uRim == 0 || uRim == 2 || uRim == 5 || uRim == 7 || uRim == 10 || uRim == 13; base = mix(base, pale ? vec3(0.045, 0.028, 0.018) : vec3(0.50, 0.36, 0.19), line); metal *= 1.0 - line; }
+      if (line > 0.0) { bool pale = uRim == 0 || uRim == 2 || uRim == 13; base = mix(base, pale ? vec3(0.045, 0.028, 0.018) : vec3(0.50, 0.36, 0.19), line); metal *= 1.0 - line; }
       base *= mix(0.45, 1.0, smoothstep(0.0, 0.014, d));
     }
     if (uLettered > 0.5 && N.y > 0.5) {
-      float k = texture(uLetters, (vPos.xz - uTray[0].xy) / ${((BOARD.hx + RIM) * 2).toFixed(3)} + 0.5).r; bool pale = uRim == 0 || uRim == 2 || uRim == 5 || uRim == 7 || uRim == 10 || uRim == 13;
+      float k = texture(uLetters, (vPos.xz - uTray[0].xy) / ${((BOARD.hx + RIM) * 2).toFixed(3)} + 0.5).r; bool pale = uRim == 0 || uRim == 2 || uRim == 13;
       if (uWear > 0.5) k *= 1.0 - 0.30 * smoothstep(0.58, 0.78, tx(vPos.xz * 0.6 + 0.3).b);
       base = mix(base, pale ? vec3(0.022, 0.014, 0.010) : vec3(0.50, 0.36, 0.19), k * 0.95); metal *= 1.0 - k;
     }
@@ -662,6 +629,7 @@ void main() {
     if (vMat.x > 26.5) c = mix(c, vec3(0.95, 0.56, 0.07) * (0.45 + 0.55 * sh), uGlow * 0.82); // a place to move to
     else if (uPrintAt.z > 0.0 && uPrintAt.z < 0.9) c = mix(c, c * vec3(1.10, 0.78, 0.22) + vec3(0.10, 0.06, 0.0), uGlow); // a tile with a picture on it is too pale to light up, so it turns yellow
     else c += uGlow * (0.05 + 0.5 * pow(1.0 - ndv, 2.0)) * vec3(1.0, 0.85, 0.5);
+    c = mix(c, mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))) * 1.2, c, 0.52) * 0.60, uDull); // it's done with, like a peg in a ship that's been sunk
   }
   c += hint * vec3(0.55, 0.36, 0.09);
   o = vec4(finish(c * lamp(vPos.xz)), alpha);
@@ -796,7 +764,7 @@ void main() {}`;
       for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]) v.push(x, y, z, 0, 1, 0, m, 0, 0);
       idx.push(s, s + 1, s + 2, s, s + 2, s + 3);
     };
-    quad(-CARDTABLE.hx * CARDTABLE.K, CARDTABLE.z - CARDTABLE.hz * CARDTABLE.K, CARDTABLE.hx * CARDTABLE.K, CARDTABLE.z + CARDTABLE.hz * CARDTABLE.K, TABLE_Y, 0); // the top of the table, as far as the middle of its edging
+    { const { hx, hz, K, z } = CARDTABLE, far = 1.4; quad(-hx * K * far, z - hz * K * far, hx * K * far, z + hz * K * far, TABLE_Y, 0); } // the top of the table, and more than enough of it: only what's inside the edging is drawn
     // Rim cross-section: [distance outwards from the felt, height].
     let prof = [[0, -0.05], [0, 0.46]];
     for (let i = 0; i <= 6; i++) { const a = Math.PI - i / 6 * Math.PI / 2; prof.push([0.13 + 0.13 * Math.cos(a), 0.47 + 0.13 * Math.sin(a)]); }
@@ -941,7 +909,7 @@ void main() {}`;
     setLight();
   }
 
-  const setLight = () => { const [x, y, z] = lightOf().from; sun = V.norm(stage === 'sea' ? [x * 0.9, y, Math.abs(z) * 0.9 + y * 0.18] : stage === 'four' ? [x * 0.9, y, -z * 1.5] : stage === 'dominoes' ? [x * 0.8, y, -z * 2.0] : [x, y, z]); lightVP = mul(ortho(REACH, 1, 60), lookAt(sun.map(x => x * 25), [0, 0, 0], [0, 0, -1])); };
+  const setLight = () => { const [x, y, z] = lightOf().from; sun = V.norm(stage === 'sea' ? [x * 0.9, y, Math.abs(z) * 0.9 + y * 0.18] : stage === 'four' ? [x * 0.9, y, -z * 1.5] : stage === 'dominoes' ? [x * 0.8, y, -z * 2.0] : [x, y, z]); lightVP = mul(ortho(REACH(), 1, 60), lookAt(sun.map(x => x * 25), [0, 0, 0], [0, 0, -1])); };
 
   function init(c) {
     canvas = c;
@@ -954,9 +922,10 @@ void main() {}`;
   }
 
   // Finds how far back the camera must be for the given points to fit in the region.
+  const ABOVE = 1.555; // straight down, or as near as makes no difference
   const FOV = 0.5, PITCH = { fivedive: 1.08, draughts: 1.08, reversi: 1.08, chess: 0.94, peg: 0.96, four: 0.50, dominoes: 0.92, dots: 1.04, gammon: 1.08 }, SEATED = { fivedive: 0.72, draughts: 0.68, reversi: 0.68, chess: 0.64, peg: 0.66, four: 0.37, dominoes: 0.58, dots: 0.70, gammon: 0.70 }; // chess is seen from a little lower, to show the shapes of the pieces, and a grid that stands up from lower still
-  let tilt = 0, seat = 0; function setView(v) { tilt = seat = v === 'low' ? 1 : 0; } // how you'd see it sitting at the table. Call frame() afterwards
-  const aimAt = () => stage === 'four' ? [0, 3, 0] : [0, 0, 0.55], eyeAt = d => { const [high, low] = SCENES[stage]?.pitch || [PITCH[stage], SEATED[stage]], a = high + (low - high) * tilt, at = aimAt(); return [at[0], at[1] + Math.sin(a) * d, at[2] + Math.cos(a) * d]; };
+  let tilt = 0, seat = 0; function setView(v) { tilt = seat = v; } // 1 is how you'd see it sitting at the table, 0 from higher up and -1 from straight above. Call frame() afterwards
+  const aimAt = () => stage === 'four' ? [0, 3, 0] : [0, 0, 0.55], eyeAt = d => { const [high, low] = SCENES[stage]?.pitch || [PITCH[stage], SEATED[stage]], a = high + (tilt < 0 ? high - ABOVE : low - high) * tilt, at = aimAt(); return [at[0], at[1] + Math.sin(a) * d, at[2] + Math.cos(a) * d]; };
   const projection = () => perspective(FOV, region.w / region.h, 1, 200);
   function fit(points, least = 6) { // least: how far away to be, whatever there is to see
     const proj = projection();
@@ -998,7 +967,7 @@ void main() {}`;
   const around = p => [-0.8, 0.8].flatMap(x => [-0.8, 0.8].map(z => [p[0] + x, p[1] + (z < 0 ? 0.5 : -0.5), p[2] + z]));
   // From further back, all of the cloth is in the picture, with the mug and the cradle.
   let wide = false; const setWide = on => { wide = on; }; // Call frame() afterwards
-  const whole = () => [-1, 1].flatMap(s => [[s * 9.7, TABLE_Y, -8.5], [s * 9.2, TABLE_Y, 8.6], [s * 9.2, 2.5, -7.4]]), usual = () => wide ? [...trayCorners(), ...whole()] : trayCorners();
+  const whole = () => [-1, 1].flatMap(s => [[s * 9.7, TABLE_Y, -8.5], [s * 9.2, TABLE_Y, 8.6], [s * 9.2, 2.5, -7.4]].map(([x, y, z]) => { const k = Math.max(1, Shed.cloth.grown); return [x * k, y, z * k]; })), usual = () => wide ? [...trayCorners(), ...whole()] : trayCorners();
   const backTo = () => wide ? fit(trayCorners()).d * 1.32 : 6; // some games are so tall that they fill the picture from there as well, so it's always a good way further back
   const wanted = () => extra.length ? fit([...usual(), ...extra.flatMap(around)], backTo()) : base;
   let strayed = false, follow = () => {}; const onView = fn => { follow = fn; }; // strayed: it's being seen from somewhere else than last time, so the shed behind it has to be painted again as well
@@ -1011,7 +980,7 @@ void main() {}`;
   }
   // Frames both trays inside the part of the window that is not covered by the score sheet. If the view's on its way somewhere, it goes on moving, to the new place.
   function frame(w, h, r) {
-    const same = size.w === w && size.h === h; tilt = seat; region = r; size = { w, h, dpr: devicePixelRatio || 1 };
+    const same = size.w === w && size.h === h; tilt = seat; region = r; size = { w, h, dpr: (devicePixelRatio || 1) * Quality.k };
     const W = Math.round(w * size.dpr), H = Math.round(h * size.dpr); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     base = fit(usual(), backTo()); setLight(); const to = { tilt, region, cam: wanted() }; if (going && same) { going.to = to; between(); } else { going = null; aim(to.cam); } redraw();
   }
@@ -1029,6 +998,8 @@ void main() {}`;
     extra = points; if (!cam) return Promise.resolve(); const end = going?.to.cam || cam, to = wanted(); if (Math.abs(end.d - to.d) < 0.01 && Math.abs(end.mid - to.mid) < 0.001) return Promise.resolve();
     return go(() => { going.to = { ...going.to, cam: to }; }, moved);
   }
+  // Nothing can be carried past the edge of the table, however big it is.
+  const onCloth = ([x, z], gap = 0.5) => { const c = Shed.cloth, X = c.x - gap, Z = c.z - gap; return [Math.max(-X, Math.min(X, x)), Math.max(CARDTABLE.z - Z, Math.min(CARDTABLE.z + Z, z))]; };
   // Goes smoothly from how things are being seen now to how they will be after `change`, which has to end up in frame().
   const glide = (change, moved) => go(change, moved);
 
@@ -1054,7 +1025,7 @@ void main() {}`;
     const had = [stage, region, size, tilt, wide, cam, eye]; [stage, region, size, tilt, wide] = [name, r, s, low, true]; cam = fit(usual(), backTo()); eye = eyeAt(cam.d); const o = outlook(); [stage, region, size, tilt, wide, cam, eye] = had; return o;
   }
   let world = null, fade = [0, 0, 0, 0]; const setWorld = to => { world = to; redraw(); }; // world: the light on the shed's table, as { lit, way }
-  const inWorld = ({ lit, way }, fn) => { const had = [sun, lightVP]; plain = lit; sun = V.norm(way); lightVP = mul(ortho(REACH, 1, 60), lookAt(sun.map(x => x * 25), [0, 0, 0], [0, 0, -1])); fn(); plain = null; fade = [0, 0, 0, 0]; [sun, lightVP] = had; };
+  const inWorld = ({ lit, way }, fn) => { const had = [sun, lightVP]; plain = lit; sun = V.norm(way); lightVP = mul(ortho(REACH(), 1, 60), lookAt(sun.map(x => x * 25), [0, 0, 0], [0, 0, -1])); fn(); plain = null; fade = [0, 0, 0, 0]; [sun, lightVP] = had; };
   let changes = 0, plain = null, quiet = false, sheetOf = () => []; const setSheet = d => { sheetOf = d; changes++; }; // plain: the light, while it's being drawn on the shed's table; quiet: seen from across the shed, when nothing's pointed out; sheetOf: in Dots and Boxes the sheet's a real page, so this gives what else is lying there, and the sheet too for the shed
   let empty = false; // nothing but the cradle
   let bare = false; // only the cradle, for when it's cards on the table
@@ -1149,7 +1120,7 @@ void main() {}`;
       if (u.uPiece) { gl.uniform4fv(u.uPiece, places(near)); gl.uniform1i(u.uPieces, places.n); }
     }
     gl.useProgram(sceneProg.p);
-    const top = LOOKS.table[style.table]; gl.uniform1i(sceneProg.u.uTable, top.id); gl.uniform3fv(sceneProg.u.uCloth, top.rgb || [0, 0, 0]); gl.uniform1i(sceneProg.u.uEdge, LOOKS.tablewood[style.tablewood].id); gl.uniform1f(sceneProg.u.uBare, plain ? 1 : 0); gl.uniform1i(sceneProg.u.uRim, LOOKS.tray[game ? style[game[2]] : style.tray].id);
+    const top = LOOKS.table[style.table]; gl.uniform1i(sceneProg.u.uTable, top.id); gl.uniform3fv(sceneProg.u.uCloth, top.rgb || [0, 0, 0]); gl.uniform1i(sceneProg.u.uEdge, LOOKS.tablewood[style.tablewood].id); gl.uniform1f(sceneProg.u.uBare, plain ? 1 : 0); { const { x, z } = Shed.cloth, { hx, hz, half, K } = CARDTABLE; gl.uniform2f(sceneProg.u.uCloth_, ...(plain ? [x, z] : [(hx - half) * K, (hz - half) * K])); } gl.uniform1i(sceneProg.u.uRim, LOOKS.tray[game ? style[game[2]] : style.tray].id);
     gl.uniform1i(sceneProg.u.uLetters, 2); gl.uniform1f(sceneProg.u.uLettered, stage === 'chess' && lettered ? 1 : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, lettersTex); gl.activeTexture(gl.TEXTURE0);
     const scuffs = SCUFFS[stage] || []; gl.uniform1i(sceneProg.u.uScuffs, scuffs.length); if (scuffs.length) { gl.uniform4fv(sceneProg.u.uScuff, scuffs.flatMap(k => k.slice(0, 4))); gl.uniform1fv(sceneProg.u.uScuffTurn, scuffs.map(k => k[4])); }
     const s = sceneProg.u, board = game ? LOOKS[game[1]][style[game[1]]] : LOOKS.board[style.board];
@@ -1165,7 +1136,7 @@ void main() {}`;
       const paint = (d, i) => {
         const k = d.of ? d.of(style) : d.ink ? { id: 20, rgb: d.ink } : d.side ? LOOKS[d.side][style[d.side]] : LOOKS.darkside[style.darkside], under = d.under ? d.under(style) : d.back ? { id: 20, rgb: d.back } : d.of ? k : d.tile >= 0 ? LOOKS.spots[style.spots] : d.side || d.ink ? k : LOOKS.lightside[style.lightside]; // only Reversi's discs are different underneath, and dominoes have spots
         gl.uniform1i(s.uBack, under.id); gl.uniform3fv(s.uBackTint, under.rgb || [0, 0, 0]); gl.uniform1f(s.uBackClear, under.clear || 0);
-        gl.uniform1i(s.uSelf, stage === 'dominoes' ? -1 : near.indexOf(d)); gl.uniform1i(s.uMade, k.id); gl.uniform3fv(s.uTint, k.rgb || [0, 0, 0]); gl.uniform1f(s.uClear, k.clear || 0); gl.uniform1f(s.uGlow, !quiet && d.glow || 0); gl.uniform1f(s.uSeed, d.seed); gl.uniform1f(s.uGilt, d.side === 'dark' || style[d.side] === 'red' ? 1 : 0);
+        gl.uniform1i(s.uSelf, stage === 'dominoes' ? -1 : near.indexOf(d)); gl.uniform1i(s.uMade, k.id); gl.uniform3fv(s.uTint, k.rgb || [0, 0, 0]); gl.uniform1f(s.uClear, k.clear || 0); gl.uniform1f(s.uGlow, !quiet && d.glow || 0); gl.uniform1f(s.uDull, d.dull || 0); gl.uniform1f(s.uSeed, d.seed); gl.uniform1f(s.uGilt, d.side === 'dark' || style[d.side] === 'red' ? 1 : 0);
         const face = d.print?.(style); if (face) { gl.activeTexture(gl.TEXTURE3); const t = printOf(face); gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(gl.TEXTURE0); gl.uniform4fv(s.uPrintBox, face.box); gl.uniform1f(s.uPrintTop, face.top); } gl.uniform4fv(s.uPrintAt, face ? face.at || [0, 0, 1, 1] : [0, 0, 0, 0]);
         for (const [m, by] of i < 0 ? [[d.rack, null]] : moved(d, i)) { if (carry) carried(s, by, true); put([m, modelOf(d)]); }
       };
@@ -1326,7 +1297,9 @@ void main() {}`;
     if (on === !!heldAt) return; const now = performance.now();
     if (on) heldAt = now; else { for (const a of anims) if (a.t0 !== undefined) a.t0 += now - heldAt; heldAt = 0; redraw(); }
   }
+  let odd = false;
   function tick(now) {
+    if (going && !heldAt && Shed.fast && (odd = !odd)) return requestAnimationFrame(tick); // the whole view's moving, and that's a lot to draw: see fast() in shed.js
     if (!heldAt) for (const a of [...anims]) {
       if (a.t0 === undefined) a.t0 = now;
       const t = Math.min(1, (now - a.t0) / a.ms);
@@ -1355,5 +1328,5 @@ void main() {}`;
   function setPieces(list) { pieces = list; if (gl) tidy(); redraw(); }
   function setHints(list) { hints = list; redraw(); }
 
-  return { dice, init, outlookOf, setWorld, onView, get corners() { return trayCorners(); }, setCarry, parts, boxAround, frame, include, glide, setWide, get wide() { return wide; }, ballAt, setBalls, swinging, get tall() { return stage === 'sea' ? 1.05 : stage === 'four' ? 0.80 : 0.60; }, setLook, setView, setWear, setEvening, setStage, setPieces, setHints, setLetters, setSlide, hold, previews, portrait, boardPortrait, discPortrait, chessPortrait, fourPortrait, pegPortrait, dominoPortrait, gammonPortrait, scenePortrait, setGammon, setPegs, setBones, setPaper, manPictures, showcase, toScreen, fromScreen, fromScreenUp, redraw, animate, setColour, rest, outlook, setOut, setSheet, get changes() { return changes; } };
+  return { dice, init, outlookOf, setWorld, onView, get corners() { return trayCorners(); }, setCarry, parts, ABOVE, boxAround, frame, include, onCloth, glide, setWide, get wide() { return wide; }, ballAt, setBalls, swinging, get tall() { return stage === 'sea' ? 1.05 : stage === 'four' ? 0.80 : 0.60; }, setLook, setView, setWear, setEvening, setStage, setPieces, setHints, setLetters, setSlide, hold, previews, portrait, boardPortrait, discPortrait, chessPortrait, fourPortrait, pegPortrait, dominoPortrait, gammonPortrait, scenePortrait, setGammon, setPegs, setBones, setPaper, manPictures, showcase, toScreen, fromScreen, fromScreenUp, redraw, animate, setColour, rest, outlook, setOut, setSheet, get changes() { return changes; } };
 })();

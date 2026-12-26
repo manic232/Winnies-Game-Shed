@@ -23,7 +23,7 @@ const Unbox = (() => {
   async function front(card) {
     const c = document.createElement('canvas'), x = c.getContext('2d'), n = 1024, w = card.offsetWidth || 160, k = n / w; c.width = c.height = n; x.fillStyle = getComputedStyle(card).backgroundColor; x.fillRect(0, 0, n, n);
     const shot = card.querySelector('canvas'); try { x.drawImage(shot, 0, 0, shot.offsetWidth * k || n, shot.offsetHeight * k || n * 0.78); } catch (e) { console.warn('No picture for the lid', e); }
-    const copy = (from, to) => { const s = getComputedStyle(from); to.removeAttribute('id'); to.removeAttribute('class'); to.style.cssText = [...s].map(p => `${p}:${s.getPropertyValue(p)}`).join(';'); if (from.closest('.facts')) to.style.fontSize = parseFloat(s.fontSize) * 0.85 + 'px'; /* letters are a little wider at this size */ [...from.children].forEach((f, i) => copy(f, to.children[i])); return to; };
+    const copy = (from, to) => { const s = getComputedStyle(from); to.removeAttribute('id'); to.removeAttribute('class'); to.style.cssText = [...s].map(p => `${p}:${s.getPropertyValue(p)}`).join(';'); to.style.visibility = 'visible'; /* the box may not be on the shelf */ if (from.closest('.facts')) to.style.fontSize = parseFloat(s.fontSize) * 0.85 + 'px'; /* letters are a little wider at this size */ [...from.children].forEach((f, i) => copy(f, to.children[i])); return to; };
     try {
       const words = [...card.children].filter(e => e.tagName !== 'CANVAS').map(e => new XMLSerializer().serializeToString(copy(e, e.cloneNode(true)))).join('');
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="0 0 ${w} ${w}"><foreignObject width="${w}" height="${w}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${w}px;height:${w}px;overflow:hidden">${words}</div></foreignObject></svg>`;
@@ -155,5 +155,5 @@ const Unbox = (() => {
     });
   }
   const stop = () => { now = null; Table3D.setCarry(null); };
-  return { ready, bring, open, fetch, stop };
+  return { ready, bring, open, fetch, stop, front, get art() { return now?.art; } };
 })();

@@ -3,6 +3,7 @@ Games.add('reversi', {
   title: 'Reversi', files: ['reversi.js', 'reversi-rules.js'],
   make: app => Reversi(app),
   table: [2, 'mat', 'edge'],
+  above: true,
   facts: ['2', '7+', '20'], lid: '<i>Reversi</i>', cover: c => Table3D.discPortrait(c),
   parts: ['mat', 'edge', 'darkside', 'lightside', 'table', 'tablewood'], styles: { mat: 'Board', edge: 'Board frame', darkside: 'Dark side of the discs', lightside: 'Light side of the discs' },
   defaults: { showSquares: false, discSpot: false, countDiscs: true, swapDiscs: true, undoDisc: false },

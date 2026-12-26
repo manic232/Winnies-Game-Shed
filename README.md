@@ -1,6 +1,6 @@
 # Winnie's Game Shed
 
-**v1.1**
+**v1.2**
 
 A collection of tabletop games. There are twelve:
 
@@ -18,6 +18,16 @@ A collection of tabletop games. There are twelve:
 - **Letter Grid** for two to four players, people or computers. You can bluff, and the computers might challenge you.
 
 > **100% AI-generated.** All of the code, graphics and built-in sounds in this project were made by Claude (an AI by Anthropic), directed and tested by Michael Winn.
+
+## The shed
+
+The Game Shed isn't just a menu. It's a place, and it gets on with its own life whether or not you're playing.
+
+- **The seasons turn.** There's a sleepy English village outside the window, and it changes month by month: bare branches and the first buds, blossom, full summer green, leaves turning and blowing about, then snow. It follows the real date, and south of the equator the seasons are the other way round, as they should be.
+- **The weather comes and goes.** Mostly it's dry, but now and then the sky clouds over, a shower comes across and the glass is covered in raindrops, until it clears up again. In winter it snows instead. In the colder months there's smoke from the chimneys too.
+- **The day passes.** Daylight fades around the time the sun really sets where you are, earlier in winter and later in summer. The windows in the village light up and the lamp comes on over the table. In the morning it all goes back again. The clock on the wall tells the right time.
+- **It's lived in.** Things are never put back in quite the same place, so the shed's a little different each time you open it. There's a mug of something hot steaming on the table, dead leaves have blown in, and the spider goes for a wander when it feels like it.
+- **Some days are special.** Come back at different times of the year and keep your eyes open. We won't say when, or what to look for.
 
 ![Inside the shed](pictures/shed.jpg)
 
@@ -60,7 +70,7 @@ The size and place of the window are kept there too, if you turn on **Remember t
 
 While you play, Edge works in a temporary folder (`%TEMP%\Winnies-Game-Shed-playing`). Closing the window copies the save back and deletes that folder. If the PC goes off mid-game, the next start picks up where you were. Don't play on two PCs at once from the same synced folder: the last one to close replaces the other's save.
 
-The first screen is the inside of the shed, looking towards one corner, with the games in their boxes on a shelf. (It's laid out the same whatever the size of the window, and the whole of it is made bigger or smaller to fit. The window won't stay smaller than about 1280 × 720, so there's always enough room to read it.) Point at a box and it comes forward a little; click it to play. If it isn't on the table already, its box is brought over, opened and unpacked. The card under it says how the game's going and has its **Settings**. There's a dartboard on the wall, a card table and two stools under the window, with a mug of coffee on the go, a waste paper basket, a lamp hanging over it, a small electric heater that's on in autumn and winter, and a rug on the floor. The calendar beside the window shows today's date, with a different game for each month. Posters from old tournaments and notes about the games are pinned to the walls, and the clock above the window tells the right time. The last game you played is set out on the table, just as you left it: click the game or the table to walk over and carry on. You play right there, with the rest of the shed still round you. A spider lives in the cobweb in the corner, and goes for a wander every minute or two. (It stays at home if Windows is set to show fewer animations, and **Arachnophobia mode** gets rid of it.) Nothing is put back in quite the same place, so each time you start the games are in a different order and a little crooked on the shelf, there are different posters and notes on the walls, and the darts, the mug, the stools, the basket and the leaves on the floor have moved. The window looks out over a village that changes with the seasons: blossom in spring, flowers in summer, turning leaves in autumn and snow in winter. Every so often it rains, or snows in winter, and clears up again. After dark the cottages light up (see **Evening lighting**). The boxes are all the same size, and go onto more shelves as games are added. **Leave table** brings you back.
+The first screen is the inside of the shed, looking towards one corner, with the games in their boxes on a shelf. (It's laid out the same whatever the size of the window, and the whole of it is made bigger or smaller to fit. The window won't stay smaller than about 1280 × 720, so there's always enough room to read it.) Point at a box and it comes forward a little; click it to play. If it isn't on the table already, its box is brought over, opened and unpacked. While a game's on the table its box is off the shelf, leaning against the wall underneath, and clicking that takes you back to the game. The card under it says how the game's going and has its **Settings**. There's a dartboard on the wall, a card table and two stools under the window, with a steaming mug of coffee on the go, a waste paper basket, a lamp hanging over it, a small electric heater that's on in autumn and winter, and a rug on the floor. The calendar beside the window shows today's date, with a different game for each month. Posters from old tournaments and notes about the games are pinned to the walls, and the clock above the window tells the right time. The last game you played is set out on the table, just as you left it: click the game or the table to walk over and carry on. You play right there, with the rest of the shed still round you. A spider lives in the cobweb in the corner, and goes for a wander every minute or two. (It stays at home if Windows is set to show fewer animations, and **Arachnophobia mode** gets rid of it.) Nothing is put back in quite the same place, so each time you start the games are in a different order and a little crooked on the shelf, there are different posters and notes on the walls, and the darts, the mug, the stools, the basket and the leaves on the floor have moved. The window looks out over a village that changes with the seasons: blossom in spring, flowers in summer, turning leaves in autumn and snow in winter. Every so often it rains, or snows in winter, and clears up again. After dark the cottages light up (see **Lighting**). The boxes are all the same size, and go onto more shelves as games are added. **Leave table** brings you back.
 
 **Rules**, at the top of every game, is written for someone who's never played it. It covers what everything's called, how a turn goes, how the game ends and how it's scored, with pictures and examples. It opens as wide as it needs to, and when it still doesn't all fit, the buttons at the top jump to each part.
 
@@ -159,6 +169,7 @@ The first screen is the inside of the shed, looking towards one corner, with the
 ## Playing Snakes and Ladders
 
 - **Roll** by clicking the die, or with the button or the space bar. Then count the squares and **click** the one your counter should go to. You can also **drag** it there. It won't go on the wrong square.
+- Now and then, as in Five Dice, the die bounces out of the tray. It still counts.
 - Ladders take you up and snakes take you down, if you stop on the end of one. The counter does that part by itself.
 - Each player's counter can be any of the plain colours and materials. Pick them under **New game** or, at any time, under **Table style**. If you pick someone else's, you swap.
 - **Finishing**, under **New game**, is what happens when you roll more than you need to reach 100: you stay where you are, go back by the extra, or finish anyway.
@@ -237,36 +248,37 @@ Computer players you added yourself in v0.1 are kept if they've played a game, a
 Every game for two or more can be played with a friend who's at another computer, one against one. You both need a copy of the Game Shed, the same version, and an internet connection. There are no accounts, lobbies or strangers.
 
 1. Both click **Multiplayer**, under the sign on the first screen, and type your names.
-2. One of you clicks **Get a code** and tells the other the eight numbers. The other types them in and clicks **Join**.
+2. One of you clicks **Get a code** and tells the other the eight numbers. The other types them in and clicks **Join**. **Cancel** stops looking and closes the window.
 3. Pick any game, and choose your friend in **Who's playing?**, under **Friends online**. They're asked if they'd like to play, and off you go.
 
 - Your friend stays on the list, so next time you both just click **Connect** beside each other's name. No code's needed.
 - If you lose touch, the two computers look for each other again and carry on from the same place. If one of you closes the game, it's kept, and **Connect again** at the table picks it up when you're both back.
+- While you're connected there's a **Chat** button in the corner. It opens a window for talking to each other, and you can drag either of them wherever you like. New messages show on the button while it's closed. What's said is forgotten when you close the Game Shed. If your friend has version 1.1 or older you can still play, but not chat.
 - Whoever asks for the game chooses how it's played, such as the length of a match. Helpful settings are your own. **Undo** is off, and you can't pause for your friend.
 - Leaving a game part-way ends it for both of you, and it doesn't count.
 
 **It won't work for everybody.** The game goes straight from one computer to the other, and some home, work and mobile networks don't allow that. It tells you if that's what has happened. Trying a different network, such as a phone's hotspot, sometimes helps.
 
-**What it uses.** Nothing is contacted until you ask to play online. Then a free public service, [PeerJS](https://peerjs.com/), looks up the code and introduces the two computers, with help from public servers run by Google and Cloudflare that tell each computer its own internet address. Your names and moves go straight to your friend, encrypted, and aren't sent to those services. As with any direct connection, each computer can see the other's internet address, so only play with people you know.
+**What it uses.** Nothing here is contacted until you ask to play online. Then a free public service, [PeerJS](https://peerjs.com/), looks up the code and introduces the two computers, with help from public servers run by Google and Cloudflare that tell each computer its own internet address. Your names, moves and messages go straight to your friend, encrypted, and aren't sent to those services. As with any direct connection, each computer can see the other's internet address, so only play with people you know.
 
 ## Table style
 
-Every game has the same materials to choose from: oak, walnut, mahogany, pine, maple, ebony, white marble, black marble, granite, slate and steel. They're there for tables, dice trays, board frames and pieces, so everything can match. Every game is played on the same table, the one in the shed. Its top can be any of those, or a cloth in one of eight colours, and its edge and legs can be any of them too. Changing it in one game changes it in all of them, and it's in **General settings** too. The rest depends on the game:
+Every game has the same six woods to choose from: oak, walnut, mahogany, pine, maple and ebony. They're there for tables, dice trays, boards, frames and pieces, so everything can match. Every game is played on the same table, the one in the shed. Its top can be any of those, or a cloth in one of eight colours, and its edge and legs, and the stools, can be any of them too. Changing it in one game changes it in all of them, and it's in **General settings** too. The rest depends on the game:
 
 - **Five Dice**: the felt colour, and what the dice trays are made of.
-- **Draughts**: the board (15 choices: pairs of the materials, or printed in colour), its frame, and the dark and light pieces.
-- **Reversi**: the board (22 choices: any of the materials, felt in the same eight colours as Five Dice, or painted in three), its frame, and the dark and light sides of the discs.
-- **Chess**: traditional or modern pieces, the board (the same 15 as Draughts), its frame, and the dark and light pieces.
+- **Draughts**: the board (10 choices: pairs of the woods, or printed in colour), its frame, and the dark and light pieces.
+- **Reversi**: the board (17 choices: any of the woods, felt in the same eight colours as Five Dice, or painted in three), its frame, and the dark and light sides of the discs.
+- **Chess**: traditional or modern pieces, the board (the same 10 as Draughts), its frame, and the dark and light pieces.
 - **4 In Line**: the grid, its stand, and each player's discs. The grid and stand come in the plain colours too.
-- **Peg Solitaire**: the board and the pegs, in any of the same colours and materials.
-- **Dominoes**: the dominoes and their spots, in any of the same colours and materials. They can't both be the same.
-- **Backgammon**: the playing surface (the same 22 choices as Reversi's board), the points (the same 15 pairs as Draughts), the board's frame, and each player's checkers.
-- **Snakes and Ladders**: the board (the same 15 choices as Draughts), its frame, the snakes (all one colour, or **Mixed** for a different colour each), the ladders, the lining of the dice tray (the same 22 choices as Reversi's board), and each player's counter.
-- **Battle at Sea**: the sea (the same 22 choices again), the board's frame, the ships, and the pegs for hits and misses.
-- **Mahjong**: the tiles and their backs, the playing surface (the same 22 choices) and the board's frame. The pictures on the tiles get lighter on a dark set.
-- **Letter Grid**: the letters and the racks, the board (the same 22 choices), its frame, and the colour of the cloth bag.
+- **Peg Solitaire**: the board and the pegs, in any of the same woods and colours.
+- **Dominoes**: the dominoes and their spots, in any of the same woods and colours. They can't both be the same.
+- **Backgammon**: the playing surface (the same 17 choices as Reversi's board), the points (the same 10 pairs as Draughts), the board's frame, and each player's checkers.
+- **Snakes and Ladders**: the board (the same 10 choices as Draughts), its frame, the snakes and the ladders (all one colour, or **Mixed** for a different colour each), the lining of the dice tray (the same 17 choices as Reversi's board), and each player's counter.
+- **Battle at Sea**: the sea (the same 17 choices again), the board's frame, the ships (which can be steel too), and the pegs for hits and misses.
+- **Mahjong**: the tiles and their backs, the playing surface (the same 17 choices) and the board's frame. The pictures on the tiles get lighter on a dark set.
+- **Letter Grid**: the letters and the racks, the board (the same 17 choices), its frame, and the colour of the cloth bag.
 
-Pieces and discs also come in seven plain colours. Both sides have the same choices, but they can't both use the same one. **New game** has the same list for them, with the same pictures: click the name of the material to open it. The sounds change with what you choose.
+Pieces and discs also come in ivory and six plain colours. Both sides have the same choices, but they can't both use the same one. **New game** has the same list for them, with the same pictures: click the name of the material to open it. The sounds change with what you choose.
 
 Changes show on the table straight away. **Done** keeps them, and **Cancel** or Esc puts everything back as it was. **Settings** and **New game** work the same way. In any window, clicking outside it is the same as **Cancel**, or **Done** if it has no **Cancel**. If you've just picked a game off the shelf, cancelling **Who's playing?** takes you back to the shed.
 
@@ -331,7 +343,7 @@ Snakes and Ladders:
 Battle at Sea:
 
 - **Hide ships between turns** (on): when two people are playing, keeps each player's ships out of sight until they ask to see them.
-- **Take sunk ships off the board** (on): a ship that's been sunk is lifted out and laid beside the board, as the printed rules say. The red pegs on the upright part stay where they are, so you can see where it was. When off, the ship stays put as well.
+- **Take sunk ships off the board** (on): a ship that's been sunk is lifted out and laid beside the board, as the printed rules say. The red pegs on the upright part stay where they are, so you can see where it was, and turn a duller red so they don't look like hits on a ship that's still afloat. When off, the ship stays put as well.
 
 Mahjong:
 
@@ -350,11 +362,14 @@ Letter Grid:
 
 General settings:
 
-- **Viewing angle** (medium): **Lower view** or **Higher view**, at the top of most games, changes it while you play. **Low** is how you'd see the game sitting at the table, which makes dominoes that are standing up easier to read. **Medium** looks down from higher up.
+- **Viewing angle** (medium): **Top down view**, **Lower view** or **Higher view**, at the top of most games, changes it while you play. **Low** is how you'd see the game sitting at the table, which makes dominoes that are standing up easier to read. **Medium** looks down from higher up. **Top down** looks straight down on it, in the games where that works: Draughts, Reversi, Backgammon, Snakes and Ladders, Dominoes, Letter Grid, Mahjong and Peg Solitaire. Your dominoes or letters lie flat so you can read them, and the other games use **Medium**.
 - **Starting view** (zoomed out): how close you are when a game opens. **Zoom out** or **Zoom in**, at the top of every game, changes it while you play, so you can see the whole table.
-- **Table top** (green cloth) and **Table** (oak): the same choices as in **Table style**. The stools are always made of the same thing as the table.
-- **Evening lighting** (by time of day): warm lamplight in the shed and over the table, or daylight. You can have either of them always, but **By time of day** follows the sun outside: the light fades in around sunset and out again around sunrise, earlier in winter and later in summer. It works out roughly where you are from the PC's time zone, without going online.
-- **Used appearance** (on): dented corners on the games' boxes, coffee stains and cup rings (but never on the boards or their slips of paper, which get scuffs), small tears in both felts, knocks on the trays and the boards' frames (dents and digs in wood, chips in stone, scratches on metal), scuffs on the squares, tiny nicks in the dice, pieces and discs, years of handling (grubby patches on pale pieces and boards, the shine rubbed off dark ones, and some more than others), and folds, stains and a turned-down corner on the paper. In the shed, the walls are weathered and damp near the floor, with a few holes from darts that missed. The dartboard is full of holes, the card table is faded and stained, the paint on the sign is flaking, the lamp's rusty, the rug's threadbare, the posters and notes are yellow and torn, and leaves and mud have come in on people's boots. Each new game starts a different sheet. When off, the sheet is clean.
+- **Table top** (green cloth) and **Table/stool set** (oak): the same choices as in **Table style**. The stools are always made of the same thing as the table.
+- **Remember each game's view** (off): every game opens at the angle and zoom you last used for it, so chess can be low and close while Mahjong is seen from above. **Viewing angle** and **Starting view** can't be changed while it's on, and a game you haven't changed yet goes by those.
+- **Lighting** (by time of day): daylight, or warm lamplight in the shed and over the table. You can have either of them always, but **By time of day** follows the sun outside: the light fades in around sunset and out again around sunrise, earlier in winter and later in summer. It works out roughly where you are from the PC's time zone, without going online.
+- **Used appearance** (on): dented corners on the games' boxes, coffee stains and cup rings (but never on the boards or their slips of paper, which get scuffs), small tears in both felts, knocks on the trays and the boards' frames (dents and digs), scuffs on the squares, tiny nicks in the dice, pieces and discs, years of handling (grubby patches on pale pieces and boards, the shine rubbed off dark ones, and some more than others), and folds, stains and a turned-down corner on the paper. In the shed, the walls are weathered and damp near the floor, with a few holes from darts that missed. The dartboard is full of holes, the card table is faded and stained, the paint on the sign is flaking, the lamp's rusty, the rug's threadbare, the posters and notes are yellow and torn, and leaves and mud have come in on people's boots. Each new game starts a different sheet. When off, the sheet is clean.
+- **Picture quality** (high): how finely the shed and the games are drawn. If they're slow or jerky on your computer, **Medium** or **Low** is a little softer, but much less work for it.
+- **Always at full sharpness** (off): for faster computers. Usually the picture's a little rougher while the view's moving, as when you go to a table or zoom in and out, so that it moves smoothly. This keeps it sharp all the way.
 - **Arachnophobia mode** (off): keeps the spider out of the shed. Only its cobweb is left.
 - **Sound volume** (80%): how loud everything in the Game Shed is.
 - **Game sounds** (100%): just the sounds the games make, such as pieces being moved, taken and tossed aside.
@@ -363,8 +378,9 @@ General settings:
 - **Full screen** (off): fills the display at its native resolution, as a borderless window. F11 does the same. To leave, move the mouse to the top of the screen and click the button there, or hold Esc.
 - **Remember the window's size and position** (off): opens the Game Shed the size you left it, and in the same place. When off, it opens at its usual size in the middle of the screen every time.
 - **Start in full screen** (off): goes full screen every time you open the Game Shed. If you open `game/index.html` in a browser yourself, it has to wait for your first click.
+- **Customise your shed**: lets you drag things about in the shed, resize them with the mouse wheel, and turn them, though not through anything solid. The village outside can be zoomed in or out. Whatever you move stays there every time, and everything else is still left somewhere a little different. Untick **Show in the shed** to put away anything you'd rather do without, such as the clock, the rug, the heater or the cardboard boxes. **Put this one back** and **Reset to defaults** undo it. **Copy layout** and **Paste layout** let you keep a layout, or send it to a friend. The **Reset** button in the shed doesn't change it.
 - **Check for updates**: a button that asks GitHub whether there's a newer version.
-- **Check automatically** (off): does that each time you open the Game Shed, and tells you once if there's a new one. It needs the internet, and if it can't get through it says nothing. It only looks: nothing's downloaded, and nothing about you or your games is sent.
+- **Check automatically** (on): does that each time you open the Game Shed, and tells you once if there's a new one. It needs the internet, and if it can't get through it says nothing. It only looks: nothing's downloaded, and nothing about you or your games is sent.
 
 ### Background sounds
 
@@ -436,7 +452,9 @@ Scores are stored only in the game's `saves` folder.
 | `game/village.js` | Paints the view from the window for each month, by day and at dusk |
 | `game/life.js` | Smoke, leaves and anything else that moves in the village |
 | `game/weather.js` | The rain and snow outside the window |
+| `game/steam.js` | The steam coming off the mug of coffee |
 | `game/spider.js` | The spider in the cobweb |
+| `game/rearrange.js` | **Customise your shed**, for moving, resizing and turning the things in it |
 | `game/updates.js` | Looks for a newer version of the game |
 | `game/litter.js` | The leaves and mud on the shed floor |
 | `game/pinups.js` | The posters and notes on the shed walls, the rug and the clock's face |
@@ -484,6 +502,7 @@ Scores are stored only in the game's `saves` folder.
 | `game/paper.js` | The sheet of paper the scores are written on |
 | `game/audio.js` | Sounds |
 | `game/backdrop.js` | Plays the background recordings |
+| `game/chat.js` | The window for chatting to a friend while you're connected |
 | `game/online.js` | Joins two computers up, and keeps a game the same on both |
 | `game/stats.js` | The Statistics window |
 | `game/games.js` | The list of games, and what each one's page file has in it |

@@ -1,6 +1,8 @@
 // What comes down when somebody wins: a shower of tiny pieces from the game that's being played, which tumble, land on the
 // bottom of the window and bounce. Each game says what it's made of, in its bits(), from the shapes below. A piece is a list
 // of parts, and sizes are in the piece's own units, where 1 is about the height of a line of writing on the screen.
+// How finely the shed and the games are drawn, from General settings: 1 is with every dot the screen has, and slower computers can have fewer.
+const Quality = { LEVELS: { high: 1, medium: 0.75, low: 0.55 }, k: 1, full: false, /* the same while the view's moving */ set(name) { this.k = this.LEVELS[name] || 1; } };
 const Bits = (() => {
   const TAU = Math.PI * 2, rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), shade = (hex, k) => { const c = rgb(hex); return `rgb(${c.map(v => Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k)).join()})`; };
   const LIGHT = [-0.42, -0.72, 0.55], lit = n => 0.50 + 0.62 * Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]), dim = hex => rgb(hex).reduce((a, v, i) => a + v * [0.3, 0.59, 0.11][i], 0) < 130; // y goes down the screen, and z comes out of it

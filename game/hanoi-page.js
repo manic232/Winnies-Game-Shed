@@ -4,8 +4,8 @@ Games.add('hanoi', {
   make: app => Hanoi(app),
   table: [0, 'board', 'hanoibase'], scene: () => HanoiSet,
   way: '#playHanoi',
-  parts: ['hanoidiscs', 'hanoiothers', 'hanoibase', 'table', 'tablewood'], styles: { hanoidiscs: 'Discs', hanoiothers: 'Every other disc', hanoibase: 'Base and posts' },
-  looks: ({ solid, pieces }) => ({ hanoibase: solid, hanoidiscs: pieces, hanoiothers: pieces }), first: { hanoibase: 'walnut', hanoidiscs: 'maple', hanoiothers: 'mahogany' },
+  parts: ['hanoidiscs', 'hanoiothers', 'hanoibase', 'table', 'tablewood'], styles: { hanoidiscs: 'Disc set one', hanoiothers: 'Disc set two', hanoibase: 'Base and posts' },
+  looks: ({ solid }) => ({ hanoibase: solid, hanoidiscs: solid, hanoiothers: solid }), first: { hanoibase: 'walnut', hanoidiscs: 'maple', hanoiothers: 'mahogany' },
   defaults: { hanoiShow: false },
   options: [
     { id: 'setHanoiShow', key: 'hanoiShow', then: 'refresh' },

@@ -203,7 +203,7 @@ const Chess = app => {
   }
   function aimed(d) { // the place on the board under its foot: what you took hold of matters less and less as you go
     const k = Math.max(0, 1 - Math.hypot(d.x - d.sx, d.y - d.sy) / 160), [x, z] = Table3D.fromScreen(d.x + d.off[0] * k, d.y + d.off[1] * k, 0);
-    return [BOARD.x + clamp(x - BOARD.x, BOARD.hx + 2), BOARD.z + clamp(z - BOARD.z, BOARD.hz + 1.2)];
+    return Table3D.onCloth([x, z]);
   }
   function follow(now, before, d) { // each frame, the piece catches up with the pointer, and rises over anything in its way
     if (drag !== d) return;

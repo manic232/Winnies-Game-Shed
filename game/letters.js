@@ -24,7 +24,7 @@ const Letters = app => {
   }
   const lifted = to => ({ ...to, p: [to.p[0], to.p[1] + 0.20, to.p[2] - 0.12] });
   const show_ = () => Table3D.setPieces([...B.board(seats()), ...views.filter(v => v.out), ...(ghost ? [ghost] : [])]), wear = (id, face) => { views[id].print = B.printOf(face); };
-  function put() { sel = -1; swapping = null; ghost = null; bright = []; B.around = seats(); const at = poses(); views = at.map((to, id) => ({ ...B.tileAt(to.p, to.face, id, to.q), out: !to.bag })); show_(); } // everything straight where it belongs
+  function put() { B.lean = app.above() ? B.LAID : B.MINE; sel = -1; swapping = null; ghost = null; bright = []; B.around = seats(); const at = poses(); views = at.map((to, id) => ({ ...B.tileAt(to.p, to.face, id, to.q), out: !to.bag })); show_(); } // everything straight where it belongs
   // Moves a letter: up, across and down if there's a `high`, or straight there. In and out of the bag it slides through the opening first. A later job for the same one takes over.
   function carry(id, to, ms, high) {
     const v = views[id], q = v.q, job = v.job = {}, by = B.byBag(), out = high !== undefined && !v.out, back = high !== undefined && to.bag, a = v.p, p = out ? by : a, end = back ? by : to.p; if (high !== undefined) high = Math.max(high, p[1], end[1]); v.home = to; if (!v.out) { v.out = true; show_(); } if (to.face) wear(id, to.face);
@@ -122,7 +122,7 @@ const Letters = app => {
   }
   function follow(now, before, d) { // each frame, it catches up with the pointer, and is drawn towards a square it can go on
     if (drag !== d) return; const v = views[d.id], k = 1 - Math.exp(-Math.min(0.05, (now - before) / 1000) * 24), o = over_(d); let { x, z } = o, q = [0, 0, 0, 1], y = 0.42; if (o.at >= 0) { const [a, , b] = B.spot(o.at); x += (a - x) * 0.5; z += (b - z) * 0.5; } else if (o.slot >= 0) { q = B.onRack(0, 0).q; y = 0.62; }
-    x = Math.max(-8.5, Math.min(8.5, x)); z = Math.max(-6, Math.min(6.4, z)); v.p = [v.p[0] + (x - v.p[0]) * k, v.p[1] + (y - v.p[1]) * k, v.p[2] + (z - v.p[2]) * k]; v.q = Q.slerp(v.q, q, k * 0.7); if (aim !== o.at) { aim = o.at; light(); } Table3D.redraw(); requestAnimationFrame(t => follow(t, now, d));
+    [x, z] = Table3D.onCloth([x, z]); v.p = [v.p[0] + (x - v.p[0]) * k, v.p[1] + (y - v.p[1]) * k, v.p[2] + (z - v.p[2]) * k]; v.q = Q.slerp(v.q, q, k * 0.7); if (aim !== o.at) { aim = o.at; light(); } Table3D.redraw(); requestAnimationFrame(t => follow(t, now, d));
   }
   let dropped = 0; // when a drag last ended, so the click that follows it is ignored
   function letGo(e, cancelled) {
@@ -190,7 +190,11 @@ const Letters = app => {
     await settle(); if (here !== run) return; busy = false; onwards();
   }
   function show() { active = true; run++; busy = false; drag = null; note = ''; hover = aim = -1; seen = false; put(); refresh(); if (going()) onwards(); }
-  function hide() { active = false; run++; drag = null; sel = aim = -1; swapping = null; for (const b of [...cells, ...slots, ...cards]) b.hidden = true; }
+  let tipping = 0; function lie() { // it's being seen from somewhere else, so your rack tips to match
+    if (!active || !g) return; if (busy || drag?.live) return void setTimeout(lie, 150); const mine_ = ++tipping, from = B.lean, to = app.above() ? B.LAID : B.MINE; if (from === to) return; if (sel >= 0) drop();
+    Table3D.animate(calm.matches ? 1 : 420, t => { if (mine_ !== tipping || !active) return; B.lean = t < 1 ? Math.round((from + (to - from) * smooth(t)) * 25) / 25 : to; const at = poses(); for (const id of mine()) if (!placed(id)) { const v = views[id]; v.job = null; v.p = at[id].p; v.q = at[id].q; } show_(); }).then(() => active && refresh());
+  }
+  function hide() { active = false; tipping++; run++; drag = null; sel = aim = -1; swapping = null; for (const b of [...cells, ...slots, ...cards]) b.hidden = true; }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
     erase(data, id, kept); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else views = []; }
   }
@@ -215,6 +219,6 @@ const Letters = app => {
     return [...Array(27).keys()].map(n => [Bits.block({ w: 0.9, h: 0.9, d: 0.22, colour: c, front: (x, w) => x.drawImage(s, n % cols * cell, Math.floor(n / cols) * cell, cell, cell, 0, 0, w, w), back: null })]);
   };
 
-  return { bits, name: NAME, proper: true, seats: 4, noun: 'letters', parts: ['lettiles', 'letracks'], rim: 'letframe', rules: 'lettersRules', get corner() { return g?.ids.length > 2 ? [6.25, 0.5, B.size.z - 2.6] : [B.size.hx, 0.5, B.size.z - B.size.hz]; }, choices, about, data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
+  return { lie, bits, name: NAME, proper: true, seats: 4, noun: 'letters', parts: ['lettiles', 'letracks'], rim: 'letframe', rules: 'lettersRules', get corner() { return g?.ids.length > 2 ? [6.25, 0.5, B.size.z - 2.6] : [B.size.hx, 0.5, B.size.z - B.size.hz]; }, choices, about, data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose, click, play, get canPlay() { return canPlay(); } };
 };

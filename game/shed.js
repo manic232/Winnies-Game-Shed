@@ -13,7 +13,7 @@
 // The graphics driver has to build these shaders afresh each time the game starts, and it copies out every
 // function wherever it's called. So the big ones (timber, map) are called from one place each, which keeps it quick.
 const Shed = (() => {
-  let gl, canvas, room, lid, wall, things, paint, pictures, scrap = null, close_, chalk = null, pack, mat, papers, dial, litter, littered, view, painted, sill, cut, trimmings = null, evening = 0, wear = true, wet = 0, waiting = false;
+  let gl, canvas, room, lid, wall, things, paint, pictures, scrap = null, labels_ = null, close_, chalk = null, flags = null, pack, mat, papers, dial, litter, littered, view, painted, sill, cut, trimmings = null, evening = 0, wear = true, wet = 0, waiting = false;
   let near = null, moving = null, spot = null, stale = true, zoom = 1, aside = 0, frame_ = { W: 1, H: 1 }, pace = 1, cost = 0, glide = null, settling = 0; // near: what we've moved in to, as { name, region, tilt, wide }, or { name: 'out', view } for the games in table3d.js; moving: how far we've got, from 0 to 1; spot: where everything is; zoom, aside and frame_: how big the shed is in the window, how far across it the picture starts, and how much of it that shows (see fit()); pace: the picture's sharpness on the way, less than 1 so that the graphics can keep up; cost: how many milliseconds a million dots take to paint; glide: the view's changing, once we're there; settling: the window's just changed size
   const shown = { darts: null, holes: [], chalk: null, game: null, barrels: 'steel', frame: 'pine', out: 'klondike', table: 'green', tablewood: 'mahogany', back: 'red' }; // out: which game is on the table
   let dealt_ = null, laid = null; // what's on the dartboard and the table, and what they're made of
@@ -23,13 +23,18 @@ const Shed = (() => {
   // While anything's on the move the picture's a little less sharp, so that there's a new one every time the screen wants one. Nobody can see the difference until it stops.
   const quick = () => moving !== null || !!glide || !!settling || sliding; let sliding = false;
   function measure() { // how long it takes, found out once while nothing much is going on
-    if (cost || near || !gl || moving !== null || document.hidden) return; const t = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); cost = (performance.now() - t) / (canvas.width * canvas.height / 1e6); boardUp(); Closeup.warm(); clockIn(); // and the other things that'll be wanted are got ready, so there's no wait for them later
+    if (cost || near || !gl || moving !== null || document.hidden) return; for (let i = 0; i < 3; i++) { const t = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); cost = Math.min(cost || Infinity, (performance.now() - t) / (canvas.width * canvas.height / 1e6)); } boardUp(); /* the graphics card may be dozing for the first of them */ Closeup.warm(); clockIn(); // and the other things that'll be wanted are got ready, so there's no wait for them later
   }
   function boardUp() { if (!close_ || close_.wear !== wear) { load(close_ ??= gl.createTexture(), Furnishings.art(wear, 2048)); close_.wear = wear; } } // the dartboard, sharp enough to stand right in front of
   // How often the screen wants a new picture, in milliseconds. A very fast screen gets one every other time: half as many that are never late look much smoother than all of them with some missing.
   let beat = 16.7; const fast = () => beat < 6.5, budget = () => Math.min(6, (fast() ? 2 : 1) * beat * 0.55);
+  // Looking out of the window's all about the view, so that's as sharp while it moves as when it's still, with fewer pictures if need be: one for every `each` that the screen could show. Only a slow computer has to have it rougher.
+  const whole_ = () => (cost || 4) * frame_.W * frame_.H * (UNIT * sharp(frame_)) ** 2 / 1e6, each = () => Math.max(1, Math.round(Math.min(33, Math.max(11, whole_())) / beat)), viewPace = () => Quality.full ? 1 : Math.max(paceFor(), Math.min(1, Math.sqrt(33 / whole_())));
   function clockIn() { const gaps = []; let last = 0; const look = now => { if (last) gaps.push(now - last); last = now; if (gaps.length < 24) return requestAnimationFrame(look); const mid = gaps.sort((a, b) => a - b)[8]; if (mid > 2) beat = Math.min(16.7, mid); }; requestAnimationFrame(look); }
-  const paceFor = () => { const dots = Math.min(9, frame_.W * frame_.H * (UNIT * zoom * devicePixelRatio) ** 2 / 1e6); return Math.max(0.35, Math.min(1, Math.sqrt(budget() / ((cost || 4) * dots)))); };
+  const sharp = ({ W, H }) => Math.min(devicePixelRatio * zoom, Math.sqrt(9e6 / (W * H * UNIT * UNIT))) * Quality.k; // how many dots to a page pixel, for a picture that shows this much
+  const least = () => Math.min(1, 0.35 / Quality.k); // as rough as it's ever drawn on the way
+  const rough = () => quick() && !Quality.full && !looking; // whether to save a little work on each picture
+  const paceFor = () => { if (Quality.full) return 1; const dots = frame_.W * frame_.H * (UNIT * sharp(frame_)) ** 2 / 1e6; return Math.max(least(), Math.min(1, Math.sqrt(budget() / ((cost || 4) * dots)))); };
 
   const COMMON = `#version 300 es
 precision highp float;
@@ -101,12 +106,13 @@ uniform vec4 uSign, uBox[${BOXES}], uShelf[${MOST}], uPlaque[${MOST}]; // each t
 uniform vec3 uSide[${BOXES}]; // what colour each box is
 uniform vec4 uOut[${BOXES}]; // how far out it comes, the sine and cosine of how far it's turned, and how far it's being pulled off the shelf
 uniform vec4 uKnock[${BOXES}]; // how much of each corner's been knocked off, clockwise from the top left
-uniform vec4 uTop; uniform vec3 uSeat[2]; uniform vec2 uHigh; // the card table's top: its middle and half its size, from above; the stools' seats: where they are, and how big; and how high up those two are
+uniform vec4 uTop; uniform vec3 uSeat[2]; uniform vec3 uHigh; // the card table's top: its middle and half its size, from above; the stools' seats: where they are, and how big; and how high up all three are
 uniform vec4 uHeat;   // the electric fire: where it is, and how bright
 uniform vec4 uCandle; // the candle in the pumpkin: where it is, and how bright
 uniform vec4 uBy;     // how big one of the pumpkin's units is, which way the table under it's turned, and which way it's looking
 uniform float uDeep;  // and how far the shelves do
 uniform vec3 uWeb;    // the corner the cobweb's in, and which way it spreads
+uniform float uWebBig; // how big it is, beside its usual size
 uniform float uFloor;
 uniform ivec3 uCount;
 uniform sampler2D uPaint, uLitter; // the words on the sign, and what's on the floor
@@ -144,7 +150,7 @@ void head(vec2 d, float r, float turn, bool slot) {
 }
 // Threads strung across the corner.
 float web(vec2 p) {
-  float r = length(p), a = atan(p.y, p.x) / 1.5708 * 6.0, k = floor(a), t = a - k, w = 0.55 / (uPx * ${UNIT}.0); if (r > 1.9 || p.x < 0.0 || p.y < 0.0) return 0.0;
+  p /= uWebBig; float r = length(p), a = atan(p.y, p.x) / 1.5708 * 6.0, k = floor(a), t = a - k, w = 0.55 / (uPx * ${UNIT}.0 * uWebBig); if (r > 1.9 || p.x < 0.0 || p.y < 0.0) return 0.0;
   float reach = 1.25 + 0.5 * h11(k + 2.0), spoke = min(t, 1.0 - t) * 0.262 * r, s = smoothstep(w * 2.0, w * 0.4, spoke) * step(r, reach + 0.1);
   float sag = r / (1.0 - 0.17 * (1.0 - pow(2.0 * t - 1.0, 2.0))), n = floor(sag * 6.5 + 0.5); float at = (n + (h11(n * 3.1) - 0.5) * 0.45) / 6.5;
   s = max(s, smoothstep(w * 1.8, w * 0.3, abs(sag - at)) * step(1.5, n) * step(sag, reach * 0.92) * step(0.16, h11(n * 7.0 + k * 3.0)));
@@ -309,7 +315,7 @@ void main() {
   // The shadows of the card table and the stools. What's near their feet is done along with them, in furnishings.js.
   if (kind == 0 || kind == 6 || kind == 7 || kind == 8) {
     float up = max(w.y - uHigh.x, 0.0) / -L.y, k = 0.05 + 0.07 * up; vec2 q = abs(w.xz + L.xz * up - uTop.xy) - uTop.zw; sh *= 1.0 - mix(0.60, 0.88, uEve) * step(0.001, up) * smoothstep(k, -k, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0));
-    up = max(w.y - uHigh.y, 0.0) / -L.y; k = 0.05 + 0.07 * up; for (int i = 0; i < 2; i++) sh *= 1.0 - mix(0.60, 0.80, uEve) * step(0.001, up) * smoothstep(k, -k, length(w.xz + L.xz * up - uSeat[i].xy) - uSeat[i].z);
+    for (int i = 0; i < 2; i++) { up = max(w.y - (i == 0 ? uHigh.y : uHigh.z), 0.0) / -L.y; k = 0.05 + 0.07 * up; sh *= 1.0 - mix(0.60, 0.80, uEve) * step(0.001, up) * smoothstep(k, -k, length(w.xz + L.xz * up - uSeat[i].xy) - uSeat[i].z); }
   }
   N = normalize(N); if (edge > 0.0) bevel(p, b, edge);
   head(pin, size, turn, slot);
@@ -357,8 +363,8 @@ void main() {
     room.classList.add('turned'); build(); tick(); seer = new ResizeObserver(() => { fit(); stale = true; if (canvas.width && room.offsetWidth && moving === null) { if (!settling) pace = paceFor(); clearTimeout(settling); settling = setTimeout(() => { settling = 0; stale = true; redraw(); }, 160); } if (room.offsetWidth && moving === null) { survey(); turnPage(sight()); } redraw(); }); seer.observe(room.parentElement);
   }
   function build() {
-    wall = program(WALL); cut = program(CUT, STANDING); trimmings = plant = fir = crisp = null; greeting = null; toy = room.querySelector('#toys'); if (!flame) { flame = document.createElement('canvas'); flame.id = 'flame'; flame.hidden = true; flame.setAttribute('aria-hidden', 'true'); canvas.after(flame); } outKey = lightKey = ''; paint = gl.createTexture(); pictures = scrap = close_ = chalk = pack = mat = papers = dial = laid = view = sill = litter = littered = null; grain();
-    things = Object.fromEntries(['darts', 'window', 'table', 'shelf', 'heater', 'bin', 'clock', 'lamp'].map(k => [k, program(COMMON + Furnishings[k])]));
+    wall = program(WALL); cut = program(CUT, STANDING); trimmings = dropped = plant = fir = crisp = labels_ = null; greeting = null; toy = room.querySelector('#toys'); if (!flame) Steam.init(room.querySelector('#close')); if (!flame) { flame = document.createElement('canvas'); flame.id = 'flame'; flame.hidden = true; flame.setAttribute('aria-hidden', 'true'); canvas.after(flame); front = flame.cloneNode(); front.id = 'front'; front.style.cssText = 'position: absolute; pointer-events: none'; room.querySelector('.lid').after(front); } outKey = lightKey = ''; paint = gl.createTexture(); pictures = scrap = close_ = chalk = flags = pack = mat = papers = dial = laid = view = sill = litter = littered = null; grain();
+    things = Object.fromEntries(['darts', 'window', 'table', 'shelf', 'heater', 'bin', 'crate', 'cartons', 'clock', 'lamp'].map(k => [k, program(COMMON + Furnishings[k])]));
     things.village = program(PLAIN, SHEET); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   }
@@ -418,7 +424,7 @@ void main() {
     look.web = wide ? [look.corner - Number(POST), eye - eye * away / f, -1] : [0, 0, 1];
     look.cards = all('button.gameCard'); look.out = look.cards.map(c => { const k = untidy.get(c.closest('.gameSlot')), out = 0.10 + most * (1.04 - k.in); c.parentElement.style.setProperty('--front', (out + pulled(c) * PULL) * UNIT + 'px'); return [out, Math.sin(k.turn), Math.cos(k.turn)]; });
     room.style.setProperty('--lip', deep * UNIT + 1 + 'px'); look.lid = [l[0] - l[2], l[1] - l[3]];
-    const web = room.querySelector('#spider'); web.style.left = ((wide ? look.web[0] * UNIT - 480 : 0) - look.lid[0] * UNIT) + 'px'; web.style.top = (look.web[1] - look.lid[1]) * UNIT + 'px';
+    Spider.place([0, 1].map(i => Math.round((look.web[i] - look.lid[i]) * UNIT)));
   }
   const plaqued = () => all('nav button').filter(b => b.offsetWidth);
   // Turns something flat on the page to where it belongs in the room: `from` is where its top left corner goes, and x, y and z which way and how far each of its own pixels goes.
@@ -426,17 +432,36 @@ void main() {
     const u = UNIT, r = from.map((k, i) => k * u - v.c[i] * u), F = v.f * u, mx = v.m[0] * u + aside - at[0] * u, my = (v.m[1] - at[1]) * u, col = k => { const d = dot(v.ahead, k); return [mx * d + F * dot(v.right, k), my * d + F * dot(v.down, k), 0, d]; }, o = col(r); o[2] = 1000;
     el.style.transform = `matrix3d(${[...col(x), ...col(y), ...col(z), ...o].map(k => (k / F).toFixed(9)).join()})`;
   }
+  // The outline round some places in the picture.
+  function outlineOf(pts) {
+    pts = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = list => { const h = []; for (const p of list) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0]) <= 1e-9) h.pop(); h.push(p); } h.pop(); return h; };
+    return [...half(pts), ...half(pts.reverse())];
+  }
+  // Which order to draw the things on the floor and the wall in, once any of them have been moved, so that the nearer ones are in front. spot.plan has the part of the floor each of them's over.
+  const TURNS = ['darts', 'table', 'heater', 'crate', 'bin', 'tree', 'cartons', 'lamp'], apart = (a, b) => a[1] <= b[0] || b[1] <= a[0] || a[3] <= b[2] || b[3] <= a[2];
+  const joined = (a, b) => a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b; // the part of the picture that has both of these in it
+  // Whether one of them could ever hide part of the other: only if they're in the same direction from us. Anything that comes up beside us counts as being in every direction.
+  const inLine = (a, b, x, z) => { const [[l, r], [m, n]] = [a, b].map(p => p[3] > z - 0.05 ? [-9, 9] : [Math.min(...[p[2], p[3]].map(q => (p[0] - x) / (z - q))), Math.max(...[p[2], p[3]].map(q => (p[1] - x) / (z - q)))]); return l < n && m < r; };
+  const behind = (a, b, x) => a[3] <= b[2] + 0.01 || !(b[3] <= a[2] + 0.01) && (a[0] >= b[1] ? x < a[0] : b[0] >= a[1] && x > a[1]);
+  function inTurn([x, , z]) {
+    const left = TURNS.filter(k => spot.plan[k]), out = [], first = (a, b) => apart(spot.plan[a], spot.plan[b]) ? behind(spot.plan[a], spot.plan[b], x) : TURNS.indexOf(a) < TURNS.indexOf(b);
+    const next = test => left.findIndex(a => left.every(b => a === b || !test(b, a))), far = k => { const p = spot.plan[k]; return Math.hypot((p[0] + p[1]) / 2 - x, (p[2] + p[3]) / 2 - z); };
+    while (left.length) { // they can go round in a circle, each behind the next, and then only the ones that are really in each other's way matter
+      let i = next(first); if (i < 0) i = next((b, a) => inLine(spot.plan[b], spot.plan[a], x, z) && first(b, a)); if (i < 0) i = left.reduce((most, k, j) => far(k) > far(left[most]) ? j : most, 0); out.push(...left.splice(i, 1));
+    } return out;
+  }
   function turnPage(v) {
     turned(lid, look.lid, [...look.lid, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], v); if (!look.wide) return;
-    const { darts: [dx, dy, big], z, s } = spot, corner = look.corner, size = el => { const p = flat(el); return [p[0] - p[2], p[1] - p[3]]; }, on = (x, y, z_) => [corner - (Furnishings.BACK - x) * s, look.floor - (y + Furnishings.TOP) * s, z + z_ * s];
+    const { darts: [dx, dy, big], z, s } = spot, corner = look.corner, size = el => { const p = flat(el); return [p[0] - p[2], p[1] - p[3]]; }, on = (x, y, z_) => [corner - (spot.back - x) * s, look.floor - (y + spot.high) * s, z + z_ * s];
     const b = all('#playDarts')[0], t = all('#playKlondike')[0];
     { const o = all('#lookOut')[0], [at, y] = spot.win, g = spot.size; turned(o, size(o), [corner, y - 0.41 * g, at - 0.81 * g], [0, 0, 1.62 * g * UNIT / o.offsetWidth], [0, 0.82 * g * UNIT / o.offsetHeight, 0], [-1, 0, 0], v); }
     const r = 1.9 * big * UNIT / b.offsetWidth; turned(b, size(b), [dx - 0.95 * big, dy - 0.95 * big, 0.20 * big], [r, 0, 0], [0, r, 0], [0, 0, 1], v);
     for (const [id, p] of [['#playPack', left_.sill], ['#playPad', left_.pad], ['#playHanoi', left_.tower]]) { const d = all(id)[0]; if (p === left_.tower && (d.hidden = shown.out === 'hanoi')) continue; const { hw, hh, hd, across: a, up, out } = p, w = spot.size * 2 * hw * UNIT / d.offsetWidth, h = spot.size * 2 * hh * UNIT / d.offsetHeight, room_ = ([x, y, z_], k) => [-z_ * k, -y * k, x * k]; turned(d, size(d), onSill(p, -hw, 2 * hh, 2 * hd), room_(a, w), room_(up, -h), room_(out, 1), v); }
-    const { hx, hz, half, rim } = CARDTABLE, X = hx + half, Z = hz + half; turned(t, size(t), on(-X, rim, -Z), [2 * X * s * UNIT / t.offsetWidth, 0, 0], [0, 0, 2 * Z * s * UNIT / t.offsetHeight], [0, -1, 0], v);
+    { const d = all('#playBox')[0], card = leaning(); d.hidden = !card || lid_.card !== card; if (!d.hidden) { d.setAttribute('aria-label', `The box for ${card.querySelector('b').textContent}, which is on the table`); const q = crateAt(), n = d.offsetWidth / UNIT; turned(d, size(d), onCrate(q, -1, 2, 2 * q.deep), [q.across[0] * 2 * q.half / n, -q.across[1] * 2 * q.half / n, q.across[2] * 2 * q.half / n], [-q.up[0] * 2 * q.half / n, q.up[1] * 2 * q.half / n, -q.up[2] * 2 * q.half / n], [q.out[0], -q.out[1], q.out[2]], v); } }
+    const { hx, hz, half, rim } = CARDTABLE, X = hx * spot.broad + half, Z = hz * spot.broad + half; turned(t, size(t), on(-X, rim, -Z), [2 * X * s * UNIT / t.offsetWidth, 0, 0], [0, 0, 2 * Z * s * UNIT / t.offsetHeight], [0, -1, 0], v);
     // The game that's on it can be clicked as well, wherever it stands up above the table: that's the outline of its corners.
-    const g = all('#playOut')[0], pts = !shown.out || shown.out === 'klondike' || near ? [] : Table3D.corners.flatMap(([x, y, z_]) => [[x, y, z_], [x, TABLE_Y, z_]]).map(p => seen(...fromGame(p), v)).filter(p => p[2] > 0.1).sort((a, b) => a[0] - b[0] || a[1] - b[1]); g.hidden = pts.length < 3; if (g.hidden) return;
-    const rim_ = list => { const h = []; for (const p of list) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; }, hull = [...rim_(pts), ...rim_(pts.reverse())];
+    const g = all('#playOut')[0], pts = !shown.out || shown.out === 'klondike' || near ? [] : Table3D.corners.flatMap(([x, y, z_]) => [[x, y, z_], [x, TABLE_Y, z_]]).map(p => seen(...fromGame(p), v)).filter(p => p[2] > 0.1); g.hidden = pts.length < 3; if (g.hidden) return;
+    const hull = outlineOf(pts);
     const L = Math.min(...hull.map(p => p[0])), T = Math.min(...hull.map(p => p[1])), R = Math.max(...hull.map(p => p[0])), B = Math.max(...hull.map(p => p[1])); Object.assign(g.style, { left: L * UNIT + aside + 'px', top: T * UNIT + 'px', width: (R - L) * UNIT + 'px', height: (B - T) * UNIT + 'px', clipPath: `polygon(${hull.map(p => `${((p[0] - L) * UNIT).toFixed(1)}px ${((p[1] - T) * UNIT).toFixed(1)}px`)})` });
   }
   // A place on the pack of cards or the pad that's leaning on the windowsill: across from its middle, up from its foot and out from its back.
@@ -455,8 +480,11 @@ void main() {
   const along = s => { const { c, f, sin, cos, m, corner } = look, k = (s - m[0]) / f, u = corner - c[0]; return c[2] - u * (cos - k * sin) / (sin + k * cos); }; // how far along the side wall an upright line in the picture is
 
   // ---- what's where ---- Read off the page, and only done again when it changes.
+  let changer = null; // see rearrange()
+  const PILE = 0.7533; // how big the cardboard boxes are
+  const BROAD = 1.096, GROWN = 1.1545; // how broad the table is beside the measurements in CARDTABLE, which are what the games on it go by, and how big the tree, plant or pumpkin is
   function survey() {
-    arrange(); const { W, H, corner, wide } = look;
+    changer?.(left_); arrange(); const { W, H, corner, wide } = look;
     const cards = all('button.gameCard').slice(0, BOXES), boxes = cards.map(c => { const slot = c.closest('.gameSlot'), b = flat(slot), half = 0.88 * b[2]; return [b[0] + untidy.get(slot).shift, b[1] - b[3] + half, half, half]; }), cells = all('.gameSlot, .later:not(.alone)').map(flat), plaques = plaqued().map(flat), shelf = flat(all('.shelf')[0]), sign = flat(all('.sign')[0]), end = cells.at(-1), b = cells[0][2] * 2; // b: the room for a box, which they more or less fill
     // One shelf under each row of games.
     const rows = [...new Set(cells.map(c => Math.round((c[1] + c[3]) * 20)))].map(y => [shelf[0], y / 20 + 0.13, shelf[2] + 0.30, 0.13]).slice(0, MOST);
@@ -468,8 +496,8 @@ void main() {
     const s = Math.min(W * 0.110, (look.floor - look.c[1]) * 0.37) * 0.88;
     const at_ = (x, y, z, at) => seen(corner - z * s, look.floor - y * s, at + x * s);
     const full = wide ? [...all('.gameSlot').map(flat).map(c => [c[0], c[1] + 0.35, c[2], c[3] + 0.35, look.deep]), ...plaques.map(c => [...c, 0.07])].map(c => [seen(c[0] + c[2], c[1], c[4])[0], seen(c[0] + c[2], c[1] + c[3], c[4])[1]]) : []; // the bottom right corner of each
-    const hides = at => [[-1.14, 0.04, 2.27], [1.14, 0.04, 2.27]].map(([x, y, z]) => [x, y + CARDTABLE.TOP, z]).some(p => { const [x, y] = at_(...p, at); return full.some(([r, b]) => x < r + 0.12 && y < b + 0.05); });
-    // The middle of the table's in line with the middle of the window, so the window's right beside us when we sit down.
+    const hides = at => [[-1.14, 0.04, 2.27], [1.14, 0.04, 2.27]].map(([x, y, z]) => [x, y + 1.46, z]).some(p => { const [x, y] = at_(...p, at); return full.some(([r, b]) => x < r + 0.12 && y < b + 0.05); });
+    // The middle of the table's in line with the middle of the window, so the window's right beside us when we sit down. It's a bit higher than that 1.46 now, so its corner may just reach the last label.
     let z = 0; if (wide) { win = [far - 0.24 - 1.04 * size, look.m[1] - (look.m[1] - 0.22) / (seen(corner, look.m[1] + 1, far)[1] - look.m[1]) + 0.63 * size]; z = win[0]; for (let i = 0; i < 24 && hides(z); i++) z += 0.1 * s; } // but never in front of a box, a label or a button
     const wide_ = 0.68 * s, off = 0.62 + left_.heater[0], metre = 1.77 * s;
     // The fire goes between the rug and the table.
@@ -482,17 +510,24 @@ void main() {
       for (let i = 0; i < 40 && seen(corner, 0, clock.z - clock.r)[0] < lamp.x + 1.12 * lamp.half; i++) hang(lamp.out - 0.025 * s); // if the lamp would be in front of the clock, it's hung a bit further along the table
     }
     // The rug's at the bottom left, far enough along to make way for the tree (it's a plant when it isn't December), and the walls have whatever there's room for.
-    const { RUG } = Pinups, rug = { w: RUG.w * metre / 2, h: RUG.h * metre / 2, turn: RUG.turn }; const xmas = wide && Daylight.special() === 'christmas', tree = wide && [left + 0.37 * metre, 0.36 * metre]; rug.x = left + rug.w + (0.60 + RUG.x * 0.3) * metre; rug.x = Math.min(rug.x, fire - 0.66 * wide_ - 0.06 * metre - rug.w); rug.z = rug.h + (0.10 + RUG.z) * metre;
+    const { RUG } = Pinups, rug = { w: RUG.w * metre / 2, h: RUG.h * metre / 2, turn: RUG.turn }; const xmas = wide && Daylight.special() === 'christmas', tree = wide && [left + 0.37 * metre, 0.5645 * metre]; rug.x = left + rug.w + (0.60 + RUG.x * 0.3) * metre; rug.x = Math.min(rug.x, fire - 0.66 * wide_ - 0.06 * metre - rug.w); rug.z = rug.h + (0.10 + RUG.z) * metre;
     // The basket's somewhere along the main wall, between the tree and the fire.
     const from_ = left + 0.92 * metre, hot = fire - 0.95 * wide_ - 0.12 * metre, to_ = hot - 0.45 * metre, bin = wide && to_ > from_ - 0.12 * metre && { x: from_ + Math.max(0, to_ - from_) * left_.bin[0], z: (0.17 + left_.bin[1]) / 0.30, h: 0.30 * metre }; // nothing that burns goes near the fire
-    if (bin) { const missed = left_.bin[2 + 1]; bin.ball = bin.x + missed * bin.h > hot ? -Math.abs(missed) : missed; }
+    // The box of whatever's being played leans on the wall between it and the fire, as near the table as it can be, so you can see it from there, but far enough along that the table's edge isn't in front of it. Room's kept for it when there isn't one, so that nothing has to move.
+    let crate = null; if (bin) {
+      const half = boxes[0][2], need = half * 1.12, apart = 0.40 * bin.h + 0.07 * metre + need, [along_, turn, lean] = left_.crate, last = hot - need, seen_ = corner - (Furnishings.BACK + CARDTABLE.hx * (2 * BROAD - 1) + CARDTABLE.half + 1.08) * s - half, x = Math.min(last - 0.12 * metre * along_, seen_ - 0.06 * metre * along_);
+      if (x - apart > from_) { bin.x = from_ + (x - apart - from_) * left_.bin[0]; crate = { x, half, turn, lean }; }
+    }
+    if (bin) { const missed = left_.bin[2 + 1]; bin.ball = crate ? -Math.abs(missed) : bin.x + missed * bin.h > hot ? -Math.abs(missed) : missed; }
+    // The boxes that the games came in are piled up on the right of the window, and most of the pile's out of the picture. It keeps clear of your stool.
+    let pile = null; if (wide) { const k = PILE * metre / 2, back_ = Furnishings.BACK + CARDTABLE.hx * (BROAD - 1), [a, b] = left_.stool, near_ = corner - (back_ - a) * s + 0.40 * s > corner - 0.95 * k; pile = { x: corner, z: Math.max(win[0] + 0.7762 * size, near_ ? z + (b + 1.01 * (BROAD - 1) + 0.40) * s + 0.02 * metre : 0), k }; }
     let hung = []; if (wide) {
       const [dx, dy] = darts, top_ = x => look.c[1] - look.m[1] * seen(x, 0, 0)[2] / look.f + 0.08, boxTop = Math.min(...boxes.map(b => b[1] - b[3])) - 0.22, l = left + 0.10, sl = sign[0] - sign[2] - 0.16, sr = sign[0] + sign[2] + 0.18, post = corner - Number(POST) - 0.10, web = look.web[1], under = win[1] + 0.71 * size + 0.10, table = look.floor - (CARDTABLE.TOP + 0.08) * s;
       const bare = [{ l, r: sl, t: top_(l), b: boxTop }, { l, r: sl, t: top_(l), b: boxTop }, { l, r: rows[0][0] - rows[0][2] - 0.14, t: dy, b: dy }, { l: sr, r: post, t: web + 1.45, b: boxTop }].map(z => ({ side: 0, ...z }));
       const sideOn = [{ l: Number(POST) + 0.14, r: Math.min(win[0] + 0.9 * size, far - 0.15), t: under, b: table + 0.02 * metre, most: 4 }].map(z => ({ side: 1, ...z }));
       hung = Pinups.hang([...bare, ...sideOn, ...sideOn], [...plaques.map(p => ({ side: 0, l: p[0] - p[2] - 0.12, r: p[0] + p[2] + 0.16, t: p[1] - p[3] - 0.10, b: p[1] + p[3] + 0.16 })), { side: 0, l: dx - 1.02 * big, r: dx + 1.02 * big, t: dy - 1.02 * big, b: dy + 1.02 * big }, { side: 0, l: dx - 2.7 * big, r: dx - 1.08 * big, t: dy - 1.05 * big, b: dy + 1.05 * big }], metre, { side: 1, l: Number(POST) + 0.05, r: win[0] - 1.09 * size, t: win[1] - 0.52 * size, b: win[1] + 0.62 * size }, !near); // the calendar's always on its hook to the left of the window
     }
-    spot = { lamp, clock, rug, bin, tree, xmas, hung, boxes, cells, plaques, shelf, sign, end, rows, size, win, darts, s, metre, wide_, off, fire, z, sides: cards.flatMap(c => getComputedStyle(c).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(v => (v / 255) ** 2.2)) }; stale = false;
+    spot = { lamp, clock, rug, bin, crate, pile, tree, grown: GROWN * metre, broad: BROAD, high: Furnishings.TOP, back: Furnishings.BACK + CARDTABLE.hx * (BROAD - 1), xmas, hung, boxes, cells, plaques, shelf, sign, end, rows, size, win, darts, s, metre, wide_, off, fire, z, sides: cards.flatMap(c => getComputedStyle(c).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(v => (v / 255) ** 2.2)) }; changer?.(left_, spot); stale = false; tidy();
   }
 
   // ---- moving in ----
@@ -514,7 +549,7 @@ void main() {
       const [x, y, big] = spot.darts, l = -2.62 * big, w = 3.66 * big, d = Math.max(v.f / Math.min(r.w / w, r.h / (2.10 * big)), 10.04 * big), k = v.f / d; v.c = [x - 0.4 * big, y, 0.2 * big + d];
       v.m = [Math.max(W / 2, r.x - k * l) - k * 0.4 * big, Math.max(r.y + 1.05 * big * k, Math.min(H / 2, r.y + r.h - 1.05 * big * k))]; return facing(v); // the board's in the middle of the window, unless that would leave the slate out of the picture
     }
-    v.pitch = 1.10 - 0.30 * tilt; facing(v); const mid = onTable([0, 0.04, 0]), pts = [[-0.90, -0.66], [0.90, -0.66], [-0.90, 0.775], [0.90, 0.775]].map(([x, z]) => onTable([x, 0.04, z]));
+    v.pitch = 1.10 + (tilt < 0 ? 1.10 - Table3D.ABOVE : -0.30) * tilt; facing(v); const mid = onTable([0, 0.04, 0]), pts = [[-0.90, -0.66], [0.90, -0.66], [-0.90, 0.775], [0.90, 0.775]].map(([x, z]) => onTable([x, 0.04, z]));
     const from = d => { v.c = mid.map((k, i) => k - v.ahead[i] * d); const p = pts.map(q => seen(...q, v)), [l, t] = [0, 1].map(i => Math.min(...p.map(q => q[i]))), [a, b] = [0, 1].map(i => Math.max(...p.map(q => q[i]))); return [a - l, b - t, (l + a) / 2, (t + b) / 2]; };
     let lo = spot.s * 1.2, hi = spot.s * 60; for (let i = 0; i < 40; i++) { const d = (lo + hi) / 2, b = from(d); if (b[0] <= r.w && b[1] <= r.h) hi = d; else lo = d; }
     const b = from(hi); v.m = [r.x + r.w / 2 - b[2], r.y + r.h / 2 - b[3]]; return v;
@@ -524,9 +559,12 @@ void main() {
     const to = nearView(near); if (moving === null) return to; const t = moving, e = t * t * (3 - 2 * t), mix = (a, b) => a + (b - a) * e; home.W = to.W; home.H = to.H;
     return facing({ c: home.c.map((k, i) => mix(k, to.c[i])), yaw: mix(home.yaw, to.yaw), pitch: mix(0, to.pitch), f: mix(home.f, to.f), m: home.m.map((k, i) => mix(k, to.m[i])), W: to.W, H: to.H });
   }
-  const onTable = ([x, y, z]) => [look.corner - (Furnishings.BACK - x) * spot.s, look.floor - (y + Furnishings.TOP) * spot.s, spot.z + z * spot.s], onBoard = ([x, y, z]) => [spot.darts[0] + x * spot.darts[2], spot.darts[1] - y * spot.darts[2], z * spot.darts[2]];
+  const seat = k => { const [x, z, turn] = left_[k]; return [x, z + Math.sign(z) * 1.01 * (spot.broad - 1), turn]; }; // where a stool is from the middle of the table, which is further if that's broader
+  // Your own stool's pulled out a little as you sit down, and pushed back as you get up.
+  const mine = () => { const [x, z, turn] = seat('stool'), t = near?.name !== 'klondike' && near?.name !== 'out' ? 0 : moving ?? 1; return [x, z + 0.35 * t * t * (3 - 2 * t), turn]; };
+  const onTable = ([x, y, z]) => [look.corner - (spot.back - x) * spot.s, look.floor - (y + spot.high) * spot.s, spot.z + z * spot.s], onBoard = ([x, y, z]) => [spot.darts[0] + x * spot.darts[2], spot.darts[1] - y * spot.darts[2], z * spot.darts[2]];
   // The game that's out, unless it's Klondike, is drawn by table3d.js as if it were on this table. It's done again when anything on it, the light or the view changes.
-  let flame = null, toy = null, outKey = '', lightKey = ''; const SUN = [0.62, -0.50, 0.70], unit = a => { const l = Math.hypot(...a); return a.map(v => v / l); }, mixed = (a, b) => a.map((v, i) => v + (b[i] - v) * evening);
+  let flame = null, front = null, onto = null, aside_ = null, toy = null, outKey = '', lightKey = ''; const SUN = [0.62, -0.50, 0.70], unit = a => { const l = Math.hypot(...a); return a.map(v => v / l); }, mixed = (a, b) => a.map((v, i) => v + (b[i] - v) * evening);
   function lightWay(w) { // and which way that comes from, as in COMMON
     const d = [...spot.lamp.at, spot.lamp.out].map((v, i) => v - w[i]); d[2] += 0.25 * Math.abs(d[0]) + 0.55 * Math.abs(d[1]); return unit(mixed(unit(SUN), unit(d)));
   }
@@ -536,13 +574,13 @@ void main() {
   }
   const fromGame = ([x, y, z]) => onTable([x / CARDTABLE.K, CARDTABLE.cloth + (y - TABLE_Y) / CARDTABLE.K, (z - CARDTABLE.z) / CARDTABLE.K]); // where a place in table3d.js is in the room
   function lightTable() { // the light that falls on the card table, for everything that's on it
-    const key = [evening, wet, spot.z, spot.s, look.corner, look.W, ...spot.win].join(); if (lightKey === key) return; lightKey = key; const here = litAt(onTable([0, CARDTABLE.cloth, 0])), way = lightWay(onTable([0, CARDTABLE.cloth, 0])), dim = 1 - 0.29 * evening; // it's nearly overhead, so the top of the table would be too bright without this
+    const key = [evening, wet, spot.z, spot.s, spot.high, spot.broad, look.corner, look.W, ...spot.win].join(); if (lightKey === key) return; lightKey = key; const here = litAt(onTable([0, CARDTABLE.cloth, 0])), way = lightWay(onTable([0, CARDTABLE.cloth, 0])), dim = 1 - 0.29 * evening; // it's nearly overhead, so the top of the table would be too bright without this
     // The lamp's less orange on the games than on the walls, or it would turn blues grey and bleach the pale squares: your eyes make the same allowance.
     Table3D.setWorld({ lit: { key: mixed([3.05, 2.84, 2.50], [2.24, 1.86, 1.43]).map(v => v * here * dim * 0.78 / 0.62), amb: mixed([0.300, 0.305, 0.330], [0.142, 0.114, 0.098]).map(v => v * (0.55 + 0.45 * here) * (1 + 0.45 * evening)), lamp: [1, 1, 0], eve: evening }, way: [way[0], -way[1], way[2]] });
   }
   // What's on the table goes in a picture of its own, in front of the shelves and everything on them. While you're playing a game, table3d.js shows it itself, and beside the cards there's only the cradle.
   function setOut(cam, scale, only) {
-    const { K, cloth, z: mid } = CARDTABLE, [x, z] = left_.cradle, tall = Table3D.tall, ends = [0, 1, 2, 3, 4, 5, 6, 7].map(i => seen(...onTable(only === 'cards' ? [x + (i & 1 ? 0.60 : -0.60), i & 2 ? 0.34 : cloth, z + (i & 4 ? 0.34 : -0.34)] : [i & 1 ? 1.1 : -1.1, i & 2 ? tall : cloth, i & 4 ? 0.96 : -0.96]), cam)); if (only !== 'cards') for (const p of Table3D.boxAround()) ends.push(seen(...fromGame(p), cam)); if (ends.some(e => e[2] < 0.05)) return;
+    const { K, cloth, z: mid } = CARDTABLE, [x, z] = left_.cradle, tall = Table3D.tall, ends = [0, 1, 2, 3, 4, 5, 6, 7].map(i => seen(...onTable(only === 'cards' ? [x + (i & 1 ? 0.60 : -0.60), i & 2 ? 0.46 : cloth, z + (i & 4 ? 0.34 : -0.34)] : [(i & 1 ? 1 : -1) * CARDTABLE.hx * spot.broad, i & 2 ? tall : cloth, (i & 4 ? 1 : -1) * CARDTABLE.hz * spot.broad]), cam)); if (only !== 'cards') for (const p of Table3D.boxAround()) ends.push(seen(...fromGame(p), cam)); if (ends.some(e => e[2] < 0.05)) return;
     const [l, t] = [0, 1].map(k => Math.max(0, Math.min(...ends.map(e => e[k])))), r = Math.min(cam.W, Math.max(...ends.map(e => e[0]))), b = Math.min(cam.H, Math.max(...ends.map(e => e[1]))); if (r - l < 0.1 || b - t < 0.1) return;
     const w = Math.round((r - l) * UNIT * scale), h = Math.round((b - t) * UNIT * scale), key = [w, h, lightKey, wear, Table3D.changes, only, l, t, ...cam.c, cam.yaw, cam.pitch].join(); toy.hidden = false; if (outKey === key) return;
     const m = Closeup.matrix(cam), k = spot.s / K, o = onTable([0, cloth - TABLE_Y / K, -mid / K]), room_ = [m.slice(0, 4).map(v => v * k), m.slice(4, 8).map(v => -v * k), m.slice(8, 12).map(v => v * k), [0, 1, 2, 3].map(i => m[i] * o[0] + m[4 + i] * o[1] + m[8 + i] * o[2] + m[12 + i])];
@@ -552,7 +590,7 @@ void main() {
   }
   const beside = () => (near?.name === 'klondike' || near?.name === 'window') && moving === null;
   function swung() { // the Newton's cradle has moved, beside the cards or on the table across the shed. Nothing else has, so only that picture's done again
-    if (!spot || !gl || !look?.wide || moving !== null || near && !beside()) return; const cam = sight(), cards = near?.name === 'klondike' || shown.out === 'klondike'; setOut(cam, Math.min(devicePixelRatio * zoom, Math.sqrt(9e6 / (cam.W * cam.H * UNIT * UNIT))) * (glide ? pace : 1), cards ? 'cards' : shown.out ? '' : 'nothing');
+    if (!spot || !gl || !look?.wide || moving !== null || near && !beside()) return; const cam = sight(), cards = near?.name === 'klondike' || shown.out === 'klondike'; setOut(cam, sharp(cam) * (glide ? pace : 1), cards ? 'cards' : shown.out ? '' : 'nothing');
   }
   // Something flat that's stood or hung in the room, from festive.js: its left half is a picture of it, and its right half is the light it gives off. uDim is for its shadow, which is the same shape, blurred.
   const STANDING = `#version 300 es
@@ -584,11 +622,11 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
   // Works out where it comes on the picture, and gives back how to draw it. It's false until everything's ready, and null if it's out of sight.
   function potted(common, cam, scale) {
     const kind = spot.xmas ? Fir : Plant, it = spot.xmas ? fir ??= plot(Fir) : plant ??= plot(Plant), { parts, what } = it; gl.bindTexture(gl.TEXTURE_2D, paint); if (Object.values(parts).filter(g => !check(g)).length) return false;
-    const { tree: [x, z], metre } = spot, { x: X, top, back, front } = kind.BOX, foot = [x, look.floor, z, metre], ends = [0, 1, 2, 3, 4, 5, 6, 7].map(i => seen(x + (i & 1 ? X : -X) * metre, look.floor - (i & 2 ? top : -0.01) * metre, z + (i & 4 ? front : -back) * metre, cam)), behind = ends.filter(e => e[2] < 0.05).length; if (behind === 8) return null;
+    const { tree: [x, z], grown: metre } = spot, { x: X, top, back, front } = kind.BOX, foot = [x, look.floor, z, metre], ends = [0, 1, 2, 3, 4, 5, 6, 7].map(i => seen(x + (i & 1 ? X : -X) * metre, look.floor - (i & 2 ? top : -0.01) * metre, z + (i & 4 ? front : -back) * metre, cam)), behind = ends.filter(e => e[2] < 0.05).length; if (behind === 8) return null;
     const cut_ = gl.isEnabled(gl.SCISSOR_TEST), dot_ = UNIT * scale, box = behind ? [0, 0, cam.W, cam.H] : [Math.max(0, Math.min(...ends.map(e => e[0]))), Math.max(0, Math.min(...ends.map(e => e[1]))), Math.min(cam.W, Math.max(...ends.map(e => e[0]))), Math.min(cam.H, Math.max(...ends.map(e => e[1])))], [l, t, r, b] = [Math.floor(box[0] * dot_), Math.floor(box[1] * dot_), Math.ceil(box[2] * dot_), Math.ceil(box[3] * dot_)]; if (r <= l || b <= t) return null;
     const mid = [x, look.floor - 0.8 * metre, z], L = lightWay(mid), R = unit([L[2], 0, -L[0]]), U = [L[1] * R[2] - L[2] * R[1], L[2] * R[0] - L[0] * R[2], L[0] * R[1] - L[1] * R[0]], hw = 1 / (0.95 * metre), hd = -1 / (2.4 * metre), rows = [R.map(v => v * hw), U.map(v => v * hw), L.map(v => v * hd)], from = new Float32Array([...[0, 1, 2].flatMap(i => [rows[0][i], rows[1][i], rows[2][i], 0]), ...rows.map(q => -dot(q, mid)), 1]); // from the room to the shadow map
     const lit = [...from, wear].join(), dark = u => { gl.uniform1i(u.uDeep_, 6); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, it.map); gl.activeTexture(gl.TEXTURE0); gl.uniformMatrix4fv(u.uSeen_, false, from); };
-    const sharp = quick() ? 1 : 2, w = Math.min(4096, (r - l) * sharp), h = Math.min(4096, (b - t) * sharp), key = [lit, l, t, w, h, ...cam.c, cam.yaw, cam.pitch, cam.f, ...cam.m, evening, wet].join();
+    const sharp = rough() ? 1 : 2, w = Math.min(4096, (r - l) * sharp), h = Math.min(4096, (b - t) * sharp), key = [lit, l, t, w, h, ...cam.c, cam.yaw, cam.pitch, cam.f, ...cam.m, evening, wet].join();
     const draw = (on, more) => { // a new picture of it. `on` is how bright each set of lights is, and `more` is for only what they add
       gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
       if (it.lit !== lit) { it.lit = lit; const { p, u } = parts.deep; gl.bindFramebuffer(gl.FRAMEBUFFER, it.deep); gl.viewport(0, 0, DEEP, DEEP); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(p); gl.uniformMatrix4fv(u.uView_, false, from); gl.uniform4f(u.uFoot, ...foot); what.ready(u, cam.c, on, more); what.solid(u); }
@@ -600,38 +638,54 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
       const m = Closeup.matrix(cam), sx = cam.W * dot_ / (r - l), sy = cam.H * dot_ / (b - t), cx = (l + r) / (cam.W * dot_) - 1, cy = 1 - (t + b) / (cam.H * dot_), view = new Float32Array(16); for (let i = 0; i < 4; i++) { const [a, c, d, e] = m.slice(i * 4, i * 4 + 4); view.set([(a - cx * e) * sx, (c - cy * e) * sy, d, e], i * 4); }
       gl.uniformMatrix4fv(g.u.uView_, false, view); gl.uniform4f(g.u.uFoot, ...foot); gl.uniform1f(g.u.uFoot_, metre); what.ready(g.u, cam.c, on, more); what.solid(g.u);
       if (what.glow) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); what.glow(g.u); gl.depthMask(true); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, it.many); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, it.one); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); if (cut_) gl.enable(gl.SCISSOR_TEST);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, it.many); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, it.one); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, onto); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); if (cut_) gl.enable(gl.SCISSOR_TEST);
     };
-    const show = (on, more) => { // puts it on the big picture, with its shadow
-      const set = common(parts.ground), wide = 2.6 * metre, left = x - 1.7 * metre, far = 1.5 * metre; dark(parts.ground.u); what.ready(parts.ground.u, cam.c, on, more); set('uGround', look.floor, x, z, metre);
-      for (const [at, along, down_] of [[[left, look.floor - 2 * metre, 0], [wide, 0, 0], [0, 2 * metre, 0]], [[left, look.floor, 0], [wide, 0, 0], [0, 0, far]]]) { set('uFrom_', ...at); set('uAcross', ...along); set('uDown', ...down_); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    const show = (on, more, alone) => { // puts it on the big picture, with its shadow
+      if (!alone) { const set = common(parts.ground), wide = 2.6 * metre, left = x - 1.7 * metre, far = 1.5 * metre; dark(parts.ground.u); what.ready(parts.ground.u, cam.c, on, more); set('uGround', look.floor, x, z, metre);
+      for (const [at, along, down_] of [[[left, look.floor - 2 * metre, 0], [wide, 0, 0], [0, 2 * metre, 0]], [[left, look.floor, 0], [wide, 0, 0], [0, 0, far]]]) { set('uFrom_', ...at); set('uAcross', ...along); set('uDown', ...down_); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
       const show_ = common(parts.show); gl.bindTexture(gl.TEXTURE_2D, it.t); show_('uArea', l / dot_, t / dot_, r / dot_, b / dot_); show_('uNudge', 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
     const around = [[-1.7, 2, 0], [0.9, 2, 0], [-1.7, 0, 0], [0.9, 0, 0], [-1.7, 0, 1.5], [0.9, 0, 1.5]].map(([a, v, o]) => seen(x + a * metre, look.floor - v * metre, o * metre, cam)); // everything its lights fall on
-    return { it, key, draw, show, area: around.some(p => p[2] < 0.05) ? [0, 0, cam.W, cam.H].map(v => v * dot_) : [Math.max(0, Math.min(...around.map(p => p[0]))), Math.max(0, Math.min(...around.map(p => p[1]))), Math.min(cam.W, Math.max(...around.map(p => p[0]))), Math.min(cam.H, Math.max(...around.map(p => p[1])))].map(v => Math.round(v * dot_)) };
+    return { it, key, at: [l, t, r, b], size_: [w, h], draw, show, area: around.some(p => p[2] < 0.05) ? [0, 0, cam.W, cam.H].map(v => v * dot_) : [Math.max(0, Math.min(...around.map(p => p[0]))), Math.max(0, Math.min(...around.map(p => p[1]))), Math.min(cam.W, Math.max(...around.map(p => p[0]))), Math.min(cam.H, Math.max(...around.map(p => p[1])))].map(v => Math.round(v * dot_)) };
   }
   const STEADY = 0.42, RISE = 1.55, NONE = [0, 0, 0, 0]; // how bright the tree's lights are between twinkles, and how much brighter they get
-  function pot(common, cam, scale) {
+  function pot(common, cam, scale, alone) {
     const p = potted(common, cam, scale); if (!p) return p === null; const { it, draw, show } = p, on = NONE.map((_, i) => STEADY + (glints[0]?.style.visibility === 'hidden' ? getComputedStyle(glints[i]).opacity * RISE : 0)), key = p.key + (it === fir ? on : ''); // on the way to the table they're not lying on top, so the twinkling's drawn in
-    if (it.key !== key) { draw(on, NONE); it.key = key; } show(on, NONE); return true;
+    if (it.key !== key) { draw(on, NONE); it.key = key; } show(on, NONE, alone); return true;
+  }
+  // When the spider's behind the tree or the plant, there's another picture of that on top of the page, and only the part of it round the spider shows.
+  let veil = null, hiding = null; // hiding: where the spider is, on the wall, and how much of it to cover
+  function hide(to) {
+    hiding = to; const show_ = to && veil?.key; if (veil) veil.hidden = !show_; if (!show_) return; const [x, y, r] = to, p = seen(x, y, 0), k = look.f / p[2] * UNIT, l = p[0] * UNIT + aside - parseFloat(veil.style.left), t = p[1] * UNIT - parseFloat(veil.style.top); veil.style.clipPath = `circle(${(r * k).toFixed(1)}px at ${l.toFixed(1)}px ${t.toFixed(1)}px)`;
+  }
+  function veiled(common, cam, scale) {
+    const p = potted(common, cam, scale); if (!p) return; const { it, at: [l, t, r, b], size_: [w, h] } = p, key = [it.key, l, t, scale, aside].join(); if (veil?.key === key) return;
+    if (!veil) { veil = document.createElement('canvas'); veil.className = 'veil'; veil.setAttribute('aria-hidden', 'true'); room.append(veil); }
+    const got = new ImageData(w, h), d = got.data; gl.bindFramebuffer(gl.FRAMEBUFFER, it.one); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(d.buffer)); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (let i = 3; i < d.length; i += 4) { const a = d[i]; if (a && a < 255) for (let j = i - 3; j < i; j++) d[j] = Math.min(255, d[j] * 255 / a); }
+    const c = document.createElement('canvas'), x = veil.getContext('2d'); c.width = veil.width = w; c.height = veil.height = h; c.getContext('2d').putImageData(got, 0, 0); x.setTransform(1, 0, 0, -1, 0, h); x.drawImage(c, 0, 0); // it comes the other way up
+    veil.key = key; Object.assign(veil.style, { left: l / scale + aside + 'px', top: t / scale + 'px', width: (r - l) / scale + 'px', height: (b - t) / scale + 'px' }); hide(hiding);
   }
   // The tree's lights twinkle. What each of the four sets adds when it's bright is a picture of its own, laid over the shed, and they come and go by themselves (see .glint in style.css), so nothing has to be drawn again for it.
   let glints = [];
   function twinkle(common, cam, scale) { // this is drawn on the big picture first, and then the shed goes over it
-    const rest = moving === null && !glide && !settling && !sliding, p = spot.xmas && look.wide && rest && potted(common, cam, scale), hide = v => { for (const g of glints) if (g.style.visibility !== v) g.style.visibility = v; };
-    if (!p) { if (!spot.xmas || !look.wide) { for (const g of glints) g.remove(); glints = []; if (fir) fir.glints = ''; } else hide('hidden'); return; }
-    const [l, t, r, b] = p.area, key = [p.key, l, t, r, b, scale, aside].join(); if (r <= l || b <= t) return hide('hidden');
+    const rest = moving === null && !glide && !settling && !sliding, p = spot.xmas && spot.tree && look.wide && rest && potted(common, cam, scale), hide = v => { for (const g of glints) if (g.style.visibility !== v) g.style.visibility = v; };
+    if (!p) { if (!spot.xmas || !spot.tree || !look.wide) { for (const g of glints) g.remove(); glints = []; if (fir) fir.glints = ''; } else hide('hidden'); return; }
+    const turns = spot.plan ? inTurn(cam.c) : [], front = turns.slice(turns.indexOf('tree') + 1).flatMap(k => spot.outlines[k]); // what's in front of the tree
+    const [l, t, r, b] = p.area, key = [p.key, l, t, r, b, scale, aside, front.flat(2).map(v => v.toFixed(2))].join(); if (r <= l || b <= t) return hide('hidden');
     if (!glints.length) { glints = NONE.map((_, i) => { const c = document.createElement('canvas'); c.className = 'glint glint' + i; c.setAttribute('aria-hidden', 'true'); return c; }); canvas.after(...glints); }
     if (p.it.glints !== key) {
       p.it.glints = key; p.it.key = ''; const on = NONE.map(() => STEADY); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       glints.forEach((c, i) => {
         const more = NONE.map((_, k) => k === i ? RISE : 0); p.draw(on, more); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); p.show(on, more);
-        c.width = r - l; c.height = b - t; c.getContext('2d').drawImage(canvas, l, t, r - l, b - t, 0, 0, r - l, b - t); Object.assign(c.style, { left: l / scale + aside + 'px', top: t / scale + 'px', width: (r - l) / scale + 'px', height: (b - t) / scale + 'px' });
+        const over = front.map(c => outlineOf(c.map(q => seen(...q, cam)).filter(q => q[2] > 0.1)));
+        c.width = r - l; c.height = b - t; const x = c.getContext('2d'); x.drawImage(canvas, l, t, r - l, b - t, 0, 0, r - l, b - t); for (const o of over) { x.beginPath(); for (const [a, v] of o) x.lineTo(a * UNIT * scale - l, v * UNIT * scale - t); x.fill(); } Object.assign(c.style, { left: l / scale + aside + 'px', top: t / scale + 'px', width: (r - l) / scale + 'px', height: (b - t) / scale + 'px' });
       }); gl.clearColor(0, 0, 0, 0);
     }
     hide('visible');
   }
-  // The tinsel, in December.
+  // The tinsel, in December, and the needles the tree's dropped. They're on the floor and the rug, so they have to go down before anything's stood there.
+  let dropped = null;
   function trim(common, side) { // true once they're there. The window's tinsel goes on after the window
     if (!check(cut)) return false; const { sign, win, size } = spot, key = [wear, sign[2], size].join(); if (!trimmings || trimmings.wear !== wear || trimmings.key !== key && !quick()) { // it waits until the window's stopped changing size
       const old = trimmings; trimmings = { key, wear, sign: Festive.tinsel(2 * sign[2], 4, 0.13, Festive.RED, 0.34), win: Festive.tinsel(2.04 * size, 3, 0.15 * size, Festive.SILVER, 0.22 * size) };
@@ -639,6 +693,10 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
     }
     const set = common(cut); if (side) { const { t, w, h, edge } = trimmings.win, x = look.corner - 0.10 * size, y = win[1] - 0.645 * size - edge, z = win[0] - 1.02 * size - edge; stand(set, t, 1, [x, y, z], [0, 0, w], [0, h, 0], { at: [x + 0.04, y + 0.05, z - 0.03], dim: 0.40 }); return true; }
     { const { t, w, h, edge } = trimmings.sign, x = sign[0] - sign[2] - edge, y = sign[1] - sign[3] - edge - 0.03; stand(set, t, 1, [x, y, 0.20], [w, 0, 0], [0, h, 0], { at: [x - 0.05, y + 0.07, 0.14], dim: 0.42 }); }
+    if (spot.tree) {
+      if (dropped?.wear !== wear) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); const t = dropped?.t ?? gl.createTexture(), sharp = gl.getExtension('EXT_texture_filter_anisotropic'); load(t, Festive.needles(wear)); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); dropped = { t, wear }; }
+      const { tree: [x, z], grown: m } = spot, { x: a, back, front } = Festive.FELL; stand(set, dropped.t, 1, [x - a * m, look.floor, z - back * m], [2 * a * m, 0, 0], [0, 0, (back + front) * m], null);
+    }
     return true;
   }
   // The card on the windowsill on 14 February, turned to face the room. It's at the end that the pack of cards isn't.
@@ -669,24 +727,24 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
   function draw(clock = false) { // true once everything is there
     waiting = false; const patch = Array.isArray(clock) && clock; clock = clock === true || !!patch; // or only the part of it that's changed
     if (!gl || gl.isContextLost() || !room.offsetWidth) return;
-    if (moving === null || !spot || stale) survey(); if (!check(wall)) return redraw(); const cam = sight(), bounds = patch || clock && clockAt(cam); if (clock && !bounds) return;
-    Object.assign(canvas.style, { left: aside + 'px', height: cam.H * UNIT + 'px', width: cam.W * UNIT + 'px' }); turnPage(cam);
-    const w = cam.W * UNIT, h = cam.H * UNIT, scale = Math.min(devicePixelRatio * zoom, Math.sqrt(9e6 / (w * h))) * (quick() ? pace : 1), { W, H } = cam, { corner } = look, { boxes, plaques, rows, sign, end, size, win, darts, s, wide_, off, fire, bin, z } = spot;
+    if (moving === null && !glide && !sliding || !spot || stale) survey(); /* nothing's anywhere else while it's only us that's moving */ if (!check(wall)) return redraw(); const cam = sight(), bounds = patch || clock && clockAt(cam); if (clock && !bounds) return;
+    Object.assign(canvas.style, { left: aside + 'px', height: cam.H * UNIT + 'px', width: cam.W * UNIT + 'px' }); turnPage(cam); if (!quick()) Spider.sharpen();
+    const w = cam.W * UNIT, h = cam.H * UNIT, scale = sharp(cam) * (quick() ? pace : 1), { W, H } = cam, { corner } = look, { boxes, plaques, rows, sign, end, size, win, darts, s, wide_, off, fire, bin, z } = spot;
     const cw = Math.round(w * scale), ch = Math.round(h * scale); if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; } gl.viewport(0, 0, cw, ch); gl[clock ? 'enable' : 'disable'](gl.SCISSOR_TEST); if (clock) gl.scissor(Math.floor(bounds[0] * UNIT * scale), Math.floor(ch - bounds[3] * UNIT * scale), Math.ceil((bounds[2] - bounds[0]) * UNIT * scale), Math.ceil((bounds[3] - bounds[1]) * UNIT * scale));
     const common = g => { gl.useProgram(g.p); if (g.u.uRough) gl.uniform1i(g.u.uRough, 2); return lights(gl, g.u, cam, scale); };
     if (!clock) twinkle(common, cam, scale);
     const list = (name, v) => { if (v.length) gl.uniform4fv(wall.u[name], v.flat()); }, set = common(wall);
     if (!quick() && !near && !clock || !paint.done) { const n = all('.sign')[0], was = [lid, room].map(e => e.style.transform); lid.style.transform = room.style.transform = 'none'; const words = letters(n, n.getBoundingClientRect(), scale * 1.5); [lid.style.transform, room.style.transform] = was; load(paint, words); paint.done = true; } else gl.bindTexture(gl.TEXTURE_2D, paint); // read off while it's flat
-    gl.uniform4fv(wall.u.uSign, sign); list('uBox', taken ? boxes.map((b, i) => look.cards[i] === taken ? [b[0], -90, b[2], b[3]] : b) : boxes); list('uShelf', rows); list('uPlaque', plaques); gl.uniform3i(wall.u.uCount, boxes.length, rows.length, plaques.length);
-    gl.uniform3fv(wall.u.uSide, spot.sides); set('uDeep', look.deep); gl.uniform4fv(wall.u.uOut, look.out.slice(0, BOXES).flatMap(([out, sin, cos], i) => { const p = pulled(look.cards[i]) * PULL; return [out + p, sin, cos, p]; })); gl.uniform4fv(wall.u.uKnock, look.cards.slice(0, BOXES).flatMap((c, i) => BoxWear.cuts(c.closest('.gameSlot').dataset.box).map(v => v * 2 * boxes[i][2]))); set('uWeb', ...look.web); set('uFloor', look.floor);
+    gl.uniform4fv(wall.u.uSign, sign); list('uBox', boxes.map((b, i) => look.cards[i] === taken || look.cards[i] === leaning() ? [b[0], -90, b[2], b[3]] : b)); list('uShelf', rows); list('uPlaque', plaques); gl.uniform3i(wall.u.uCount, boxes.length, rows.length, plaques.length);
+    gl.uniform3fv(wall.u.uSide, spot.sides); set('uDeep', look.deep); gl.uniform4fv(wall.u.uOut, look.out.slice(0, BOXES).flatMap(([out, sin, cos], i) => { const p = pulled(look.cards[i]) * PULL; return [out + p, sin, cos, p]; })); gl.uniform4fv(wall.u.uKnock, look.cards.slice(0, BOXES).flatMap((c, i) => BoxWear.cuts(c.closest('.gameSlot').dataset.box).map(v => v * 2 * boxes[i][2]))); set('uWeb', ...look.web); set('uWebBig', left_.big.web); set('uFloor', look.floor);
     const now = Village.season(), cold = now === 'autumn' || now === 'winter' ? 1 : 0;
-    const pumpkin = spot.tree && Daylight.special() === 'halloween' && { x: spot.tree[0], y: look.floor - 1.375 * 0.5 * spot.metre, z: spot.tree[1] * 0.80, one: 0.5 * spot.metre }; set('uCandle', ...(pumpkin ? [pumpkin.x, pumpkin.y, pumpkin.z, 1] : [0, 0, 0, 0])); if (pumpkin) set('uBy', pumpkin.one, GRIN - 0.34, GRIN, 0);
-    { const top_ = onTable([0, 0, 0]), { hx, hz, half } = CARDTABLE, seats = [near ? [0, 40] : left_.stool, left_.stool2].map(([x, y]) => onTable([x, 0, y])); set('uTop', top_[0], top_[2], (hx + half) * s, (hz + half) * s); set('uHigh', top_[1], look.floor - 0.78 * s); gl.uniform3fv(wall.u.uSeat, seats.flatMap(p => [p[0], p[2], 0.42 * s])); }
-    set('uHeat', fire, look.floor - 0.55 * wide_, (off + 0.10) * wide_, look.wide ? cold : 0);
+    const pumpkin = spot.tree && Daylight.special() === 'halloween' && { x: spot.tree[0], y: look.floor - 1.375 * 0.5 * spot.grown, z: spot.tree[1] * 0.80, one: 0.5 * spot.grown }; set('uCandle', ...(pumpkin ? [pumpkin.x, pumpkin.y, pumpkin.z, 1] : [0, 0, 0, 0])); if (pumpkin) set('uBy', pumpkin.one, GRIN - 0.34, GRIN, 0);
+    { const top_ = onTable([0, 0, 0]), { hx, hz, half } = CARDTABLE, seats = [mine(), seat('stool2')].map(([x, y]) => onTable([x, 0, y])); set('uTop', top_[0], top_[2], (hx * spot.broad + half) * s, (hz * spot.broad + half) * s); const sat = ['stool', 'stool2'].map(k => [left_.big[k], left_.big.tall[k]]); set('uHigh', top_[1], ...sat.map(([k, t]) => look.floor - 0.78 * s * k * t)); gl.uniform3fv(wall.u.uSeat, seats.flatMap((p, i) => [p[0], p[2], 0.42 * s * sat[i][0]])); }
+    set('uHeat', fire, look.floor - 0.55 * wide_, (off + 0.10) * wide_, look.wide && !spot.gone?.has('heater') ? cold : 0);
     const date = Daylight.now().toDateString(); if (mat && mat.wear === wear && mat.date !== date) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); load(papers, Pinups.papers(wear)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); mat.date = date; gl.bindTexture(gl.TEXTURE_2D, paint); } // a new day on the calendar
     if (!mat || mat.wear !== wear) { const sharp = gl.getExtension('EXT_texture_filter_anisotropic'); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); for (const [t, c] of [[mat ??= gl.createTexture(), Pinups.rug(wear)], [papers ??= gl.createTexture(), Pinups.papers(wear)]]) { load(t, c); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 12); } gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); load(dial ??= gl.createTexture(), Pinups.dial(wear)); mat.wear = wear; mat.date = date; gl.bindTexture(gl.TEXTURE_2D, paint); }
     for (const [n, unit_, t] of [['uMat', 4, mat], ['uPins', 5, papers]]) { gl.uniform1i(wall.u[n], unit_); gl.activeTexture(gl.TEXTURE0 + unit_); gl.bindTexture(gl.TEXTURE_2D, t); } gl.activeTexture(gl.TEXTURE0);
-    const { hung, rug, lamp } = spot; gl.uniform1i(wall.u.uPapers, look.wide ? hung.length : 0); list('uPaper', hung.map(p => [p.x, p.y, p.hw, p.hh])); list('uHung', hung.map(p => [p.c, p.s, p.tile, p.side])); set('uRug', look.wide ? rug.x : -99, rug.z, Math.cos(rug.turn), Math.sin(rug.turn)); set('uRugSize', rug.w, rug.h); { const { tree, xmas, fire, wide_, metre } = spot; set('uCord', ...(xmas ? [tree[0], tree[1], fire - 1.28 * wide_, wide_] : [0, 0, -99, 1])); }
+    const { hung, rug, lamp } = spot; gl.uniform1i(wall.u.uPapers, look.wide ? hung.length : 0); list('uPaper', hung.map(p => [p.x, p.y, p.hw, p.hh])); list('uHung', hung.map(p => [p.c, p.s, p.tile, p.side])); set('uRug', look.wide ? rug.x : -99, rug.z, Math.cos(rug.turn), Math.sin(rug.turn)); set('uRugSize', rug.w, rug.h); { const { tree, xmas, fire, wide_, metre } = spot; set('uCord', ...(xmas && tree ? [tree[0], tree[1], fire - 1.28 * wide_, wide_] : [0, 0, -99, 1])); }
     set('uDarts', ...(look.wide ? darts : [-99, -99, 1])); { const holes = look.wide ? shown.holes.slice(-HOLES) : []; gl.uniform1i(wall.u.uHoled, holes.length); if (holes.length) gl.uniform2fv(wall.u.uHoles, holes.flatMap(p => onBoard([...p, 0]).slice(0, 2))); } gl.uniform1i(wall.u.uLitter, 1); gl.activeTexture(gl.TEXTURE1);
     const where_ = look.wide ? [look.W, look.H, corner, look.floor].map(v => v.toFixed(2)).join() : 'none'; if (littered !== where_) { // it's laid out to suit how much floor we can see
       const c = look.wide ? Litter.paint(onFloor) : document.createElement('canvas'), sharp = gl.getExtension('EXT_texture_filter_anisotropic'); littered = where_;
@@ -694,7 +752,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
     }
     gl.bindTexture(gl.TEXTURE_2D, litter); gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
-    const walls = () => { gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); [[-1, -3], [3, -1], [-3, 1], [1, 3]].slice(0, quick() ? 2 : 4).forEach(([x, y], i) => { const e = 0.00125 / scale; gl.blendColor(0, 0, 0, 1 / (i + 1)); set('uNudge', x * e, y * e); gl.uniform4f(wall.u.uArea, 0, 0, W, H); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }); }; walls(); // four looks, a quarter of a dot apart, for smooth edges
+    const walls = () => { gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); [[-1, -3], [3, -1], [-3, 1], [1, 3]].slice(0, rough() || Quality.k < 0.7 ? 2 : 4).forEach(([x, y], i) => { const e = 0.00125 / scale; gl.blendColor(0, 0, 0, 1 / (i + 1)); set('uNudge', x * e, y * e); gl.uniform4f(wall.u.uArea, 0, 0, W, H); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }); }; walls(); // four looks, a quarter of a dot apart, for smooth edges
     room.classList.add('painted');
     // ---- the things hanging up and standing about ----
     const atBoard = near?.name === 'darts', atTable = near?.name === 'klondike', atWindow = near?.name === 'window', cards = shown.out === 'klondike' || atTable, empty = atTable || !cards, over = near?.name === 'out';
@@ -702,7 +760,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
     if (!pictures || pictures.wear !== wear) { load(pictures ??= gl.createTexture(), Furnishings.art(wear)); pictures.wear = wear; }
     if (atBoard) boardUp();
     if (look.wide) { // the cards are only in this picture when we're not sitting at the table
-      const back = LOOKS.klonback[shown.back].hex, game = shown.game || (dealt_ ??= Furnishings.dealt()), key = empty ? 'bare' : JSON.stringify([game, back, wear]);
+      const back = LOOKS.klonback[shown.back].hex, game = shown.game || (dealt_ ??= Furnishings.dealt()), key = empty ? 'bare' : JSON.stringify([game, back, Cards.pattern, wear]);
       if (laid !== key) { laid = key; const c = Furnishings.patience(empty ? null : game, back, wear), sharp = gl.getExtension('EXT_texture_filter_anisotropic'); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); load(pack ??= gl.createTexture(), c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 16); }
     }
     if (look.wide && (!view || painted !== Village.month() + Daylight.special())) { load(view ??= gl.createTexture(), Village.paint(Village.month(), Daylight.special())); painted = Village.month() + Daylight.special(); } // what's outside
@@ -710,34 +768,25 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     let all_ = true;
     // x and y are on the wall it's on. `area` is how far it and its shadow reach: left, top, right, bottom and out, in the thing's own size.
+    let nearer_ = 0; // see uCut
+    let clip_ = null, spread_ = null; // the part of the picture to keep to, as left, top, right and bottom, if there's no need for the rest; and the part that's just been drawn on. These things are slow to draw, and every dot counts
     const place = (name, side, x, y, size, area, more) => {
       const g = things[name]; if (!check(g)) { all_ = false; return; }
-      const ends = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = x + area[i & 1 ? 2 : 0] * size, v = y + area[i & 2 ? 3 : 1] * size, o = (i & 4 ? area[4] : area[5] || 0) * size; return side ? seen(corner - o, v, a, cam) : seen(a, v, o, cam); }), behind = ends.filter(e => e[2] < 0.05).length; if (behind === 8) return;
-      const [l, r] = behind ? [0, W] : [Math.min, Math.max].map(f => f(...ends.map(e => e[0]))), t = behind ? 0 : Math.max(0, Math.min(...ends.map(e => e[1]))), e = behind ? H : Math.min(H, Math.max(...ends.map(e => e[1]))); if (e <= t || r <= 0 || l >= W) return;
-      const set = common(g), n = Math.ceil((e - t) / 1.2); gl.bindTexture(gl.TEXTURE_2D, name === 'window' ? deep_ ? crisp.t : view : name === 'table' ? pack : name === 'clock' ? dial : name === 'darts' && atBoard ? close_ : name === 'bin' ? scrap : pictures); set('uAt', x, y, size); set('uFrom', area[4]); set('uStand', { shelf: 0.85, table: 5, heater: 5, bin: 1.75, pumpkin: 5 }[name] || 0); gl.uniform1i(g.u.uSideOn, side ? 1 : 0); more?.(set, g.u);
-      for (let k = 0; k < n; k++) { gl.uniform4f(g.u.uArea, Math.max(0, l), t + (e - t) * k / n, Math.min(W, r), t + (e - t) * (k + 1) / n); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } // a piece at a time, to go easy on slower graphics
+      const more_ = spot.roomy?.(name) || 0, ends = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = x + (area[i & 1 ? 2 : 0] + (i & 1 ? more_ : -more_)) * size, v = y + (area[i & 2 ? 3 : 1] + (i & 2 ? more_ : -more_)) * size, o = (i & 4 ? area[4] : area[5] || 0) * size; return side ? seen(corner - o, v, a, cam) : seen(a, v, o, cam); }), behind = ends.filter(e => e[2] < 0.05).length; if (behind === 8) return;
+      const whole = behind ? [0, 0, W, H] : [0, 1].map(i => Math.min(...ends.map(e => e[i]))).concat([0, 1].map(i => Math.max(...ends.map(e => e[i])))), [l, t, r, e] = whole.map((v, i) => i < 2 ? Math.max(0, v, clip_ ? clip_[i] : 0) : Math.min(i === 2 ? W : H, v, clip_ ? clip_[i] : Infinity)); if (e <= t || r <= l) return; spread_ = joined(spread_, [l, t, r, e]);
+      const set = common(g), n = Math.ceil((e - t) / 1.2); gl.bindTexture(gl.TEXTURE_2D, name === 'window' ? deep_ ? crisp.t : view : name === 'table' ? pack : name === 'clock' ? dial : name === 'darts' && atBoard ? close_ : name === 'bin' ? scrap : pictures); set('uAt', x, y, size); set('uCut', nearer_); set('uFrom', area[4]); set('uStand', { shelf: 0.85, table: 5, heater: 5, bin: area[4], pumpkin: 5, crate: 2.4, cartons: 6 }[name] || 0); gl.uniform1i(g.u.uSideOn, side ? 1 : 0); more?.(set, g.u);
+      for (let k = 0; k < n; k++) { gl.uniform4f(g.u.uArea, l, t + (e - t) * k / n, r, t + (e - t) * (k + 1) / n); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } // a piece at a time, to go easy on slower graphics
     };
-    const basket = () => place('bin', false, bin.x, look.floor, bin.h, [-1.55, -1.15, 1.55, 0.06, 1.75], set => set('uBin', bin.z, left_.bin[2], bin.ball, left_.bin[4]));
-    if (!clock) flame.hidden = true; if (pumpkin) { // everything the candle lights is drawn twice, and the one where it's burning low comes and goes on top of the other: that's the flicker, and nothing has to be drawn again for it
-      things.pumpkin ??= program(COMMON + Furnishings.pumpkin()); const { x, y, z, one } = pumpkin, lit_ = bright => place('pumpkin', false, x, look.floor, one, PUMPKIN, set => { set('uGrin', z / one, GRIN, bright); made(set, shown.tablewood); });
-      if (!clock && moving === null && !near && check(things.pumpkin) && (!bin || check(things.bin))) {
-        const ends = [0, 1, 2, 3, 4, 5, 6, 7].map(i => seen(x + (i & 1 ? 1.26 : -1.26) * one, i & 2 ? look.floor : y - 1.26 * one, i & 4 ? z + 1.26 * one : 0, cam)), [l, t] = [0, 1].map(k => Math.max(0, Math.floor(Math.min(...ends.map(e => e[k])) * UNIT * scale))), r = Math.min(cw, Math.ceil(Math.max(...ends.map(e => e[0])) * UNIT * scale)), b = Math.min(ch, Math.ceil(Math.max(...ends.map(e => e[1])) * UNIT * scale));
-        if (r > l && b > t) {
-          const part = bright => { gl.enable(gl.SCISSOR_TEST); gl.scissor(l, ch - b, r - l, b - t); common(wall)('uCandle', x, y, z, bright); gl.bindTexture(gl.TEXTURE_2D, paint); walls(); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.SCISSOR_TEST); };
-          part(0.45); lit_(0.45); if (bin) basket(); const c = flame.getContext('2d'); flame.width = r - l; flame.height = b - t; c.drawImage(canvas, l, t, r - l, b - t, 0, 0, r - l, b - t);
-          c.globalCompositeOperation = 'destination-out'; c.filter = `blur(${10 * scale}px)`; for (const [i, el] of look.cards.slice(0, boxes.length).entries()) { const [a, v, e, f] = around(el, i).map(q => q * UNIT * scale); c.fillRect(a - l, v - t, e - a, f - v); } // the boxes come out when they're pointed at, so they're left alone. The light's almost gone by there
-          Object.assign(flame.style, { left: l / scale + aside + 'px', top: t / scale + 'px', width: (r - l) / scale + 'px', height: (b - t) / scale + 'px' }); flame.hidden = false; part(1);
-        }
-      }
-      lit_(1);
-    } else if (spot.tree) { if (spot.xmas && !trim(common, false)) all_ = false; if (!pot(common, cam, scale)) all_ = false; }
-    if (!all('.later')[0].matches('.alone')) place('shelf', false, end[0], end[1] + end[3], Math.min(1.15, end[2] / 1.36), [-1.8, -0.95, 1.5, 0.05, 0.85], set => { set('uCube', ...left_.cube); set('uLedge', 0); });
-    if (!look.wide) Weather.place(null);
-    // The big things are sized against the game boxes, as if those were about 38 cm wide, and run off the edge of the picture if need be.
-    if (look.wide) {
-      if (!sill || sill.of !== shown.back) { const c = document.createElement('canvas'); c.width = 512; c.height = 358; Furnishings.onSill(c, LOOKS.klonback[shown.back].hex); load(sill ??= gl.createTexture(), c); sill.of = shown.back; }
-      let outlook; place('window', true, ...win, size, [-1.09, -0.67, 1.09, 0.69, 0.22], (set, u) => {
-        const { at, across, up, out, hw, hh, hd } = lifted('sill'); set('uDeck', ...at); set('uDeckSize', hw, hh, hd); gl.uniformMatrix3fv(u.uDeckWay, false, [...across, ...up, ...out]); const pad = lifted('pad'); set('uPad', ...pad.at); set('uPadSize', pad.hw, pad.hh, pad.hd); const tower = lifted('tower'), [discs, others, posts] = shown.tower || ['#d8b27a', '#6b2f1c', '#5c4030']; set('uTower', ...(shown.out === 'hanoi' ? [0, 40, 0] : tower.at)); gl.uniformMatrix3fv(u.uTowerWay, false, [...tower.across, ...tower.up, ...tower.out]); set('uTowerA', ...hex(discs)); set('uTowerB', ...hex(others)); set('uTowerC', ...hex(posts)); set('uPencil', ...pad.pencil); gl.uniformMatrix3fv(u.uPadWay, false, [...pad.across, ...pad.up, ...pad.out]); set('uBack', ...hex(LOOKS.klonback[shown.back].hex)); gl.uniform1i(u.uLid, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, sill); gl.activeTexture(gl.TEXTURE0);
+    const basket = () => place('bin', false, bin.x, look.floor, bin.h, [-1.55, -1.15, 1.55, 0.06, Math.max(1.75, bin.z + 0.70)], set => set('uBin', bin.z, left_.bin[2], bin.ball, left_.bin[4]));
+    const box = leaning(); if (box && lid_.of !== lidKey(box) && !near && moving === null) readLid(box); // it paints this again once it's done
+    const cartons = () => { const { x, z, k } = spot.pile, off = (corner - x) / k; place('cartons', true, z, look.floor, k, [-0.45, -1.95, 2.45, 0.06, off + 1.55, off], (set, u) => { const all = Furnishings.pile(left_.pile); gl.uniform4fv(u.uPile, all.flatMap(b => b[0])); gl.uniform3fv(u.uPileBy, all.flatMap(b => b[1])); gl.uniform3fv(u.uPileOn, all.flatMap(b => b[2])); set('uAway', off); gl.uniform1i(u.uLabels, 3); gl.activeTexture(gl.TEXTURE3); if (labels_) gl.bindTexture(gl.TEXTURE_2D, labels_); else load(labels_ = gl.createTexture(), Furnishings.labels()); gl.activeTexture(gl.TEXTURE0); }); };
+    const crate = () => { if (!box || lid_.card !== box) return; const t = crateAt(); place('crate', false, t.x, look.floor, t.half, [-2.0 + Math.min(0, coming.off[0]), -2.35 - coming.off[1], 1.55 + Math.max(0, coming.off[0]), 0.06, 2.4 + coming.off[2]], (set, u) => { set('uFoot', ...t.at); set('uBoxSide', ...spot.sides.slice(t.i * 3, t.i * 3 + 3)); set('uDeep_', t.deep); gl.uniformMatrix3fv(u.uBoxWay, false, [...t.across, ...t.up, ...t.out]); gl.uniform1i(u.uFront, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, lid_.pic); gl.activeTexture(gl.TEXTURE0); }); };
+    // ---- one at a time ----
+    let outlook; const ledge = look.wide && all('.later')[0].matches('.alone') && !card() && !spot.gone?.has('cube'), LK = 0.19 * left_.big.cube, back_ = 0.115;
+    const window_ = () => {
+      if (!sill || sill.of !== shown.back + Cards.pattern) { const c = document.createElement('canvas'); c.width = 512; c.height = 358; Furnishings.onSill(c, LOOKS.klonback[shown.back].hex); load(sill ??= gl.createTexture(), c); sill.of = shown.back + Cards.pattern; }
+      place('window', true, ...win, size, [-1.09, -0.67, 1.09, 1.19, 0.22], (set, u) => {
+        const { at, across, up, out, hw, hh, hd } = lifted('sill'); set('uDeck', ...at); set('uDeckSize', hw, hh, hd); gl.uniformMatrix3fv(u.uDeckWay, false, [...across, ...up, ...out]); const pad = lifted('pad'); set('uPad', ...pad.at); set('uPadSize', pad.hw, pad.hh, pad.hd); const tower = lifted('tower'), woods = (shown.tower || ['maple', 'mahogany', 'walnut']).map(k => Furnishings.TURNED[k]); set('uTower', ...(shown.out === 'hanoi' ? [0, 40, 0] : tower.at)); gl.uniformMatrix3fv(u.uTowerWay, false, [...tower.across, ...tower.up, ...tower.out]); gl.uniform3fv(u.uTurned, woods.flatMap(w => w[0])); gl.uniform3fv(u.uGrain, woods.flatMap(w => w[1])); set('uPencil', ...pad.pencil); { const c = shown.pencil; set('uPaint', ...(c ? hex(c).map(v => v * 0.88 + 0.03) : [0.80, 0.42, 0.006])); set('uLead', ...(c ? hex(c) : [0.03, 0.03, 0.035])); } gl.uniformMatrix3fv(u.uPadWay, false, [...pad.across, ...pad.up, ...pad.out]); set('uBack', ...hex(LOOKS.klonback[shown.back].hex)); gl.uniform1i(u.uLid, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, sill); gl.activeTexture(gl.TEXTURE0);
         const g = [[-0.81, -0.41], [0.81, -0.41], [-0.81, 0.41], [0.81, 0.41]].map(([a, v]) => seen(corner + 0.15 * size, win[1] + v * size, win[0] + a * size, look)), x = g.map(p => p[0]), y = g.map(p => p[1]), l = Math.min(...x), r = Math.max(...x), t = Math.min(...y), e = Math.max(...y);
         const k = Math.min(740 / (e - t), 1180 / (r - l)), start = Math.min(105, 1190 - k * (r - l));
         // The village fills the window as we come in. If it were as far off as it looks, it would stay in the same direction from then on and never get any bigger, and from the table there'd be nothing to see but grass. So it goes part of the way with the window: see MOVES. `far` is which way the middle of its horizon is, `there` is where that comes in the picture now, and `here` is where the place on the glass that we saw it through does.
@@ -746,47 +795,102 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
         const steps = v => { const p = eye(v); return [[0, 0, 1], [0, 1, 0]].map(w => { const z = dot(v.ahead, w); return [v.right, v.down].map((a, i) => v.f * (dot(a, w) - p[i] * z / p[2]) / p[2]); }); }; // what a little step along the glass comes to in the picture, and one down it
         const p = eye(cam), here = [0, 1].map(i => cam.m[i] + cam.f * p[i] / p[2]), [[a0, b0], [c0, d0]] = steps(look), det = a0 * d0 - b0 * c0, now = steps(cam), R = [[d0 / det, -b0 / det], [-c0 / det, a0 / det]].map(([p, q]) => [0, 1].map(i => p * now[0][i] + q * now[1][i])), s = Math.sqrt(Math.abs(R[0][0] * R[1][1] - R[0][1] * R[1][0])) || 1; // R: how the shape of the window's changed since we were at the shelves
         let tilt = R.flatMap((r, j) => r.map((n, i) => { const flat = i === j ? 1 : 0; return flat + (n / s - flat) * MOVES.slant; }));
-        const VX = start + k * (r - l) / 2; let K = k * look.f / cam.f / (hit / p[2]) ** MOVES.grow, X = there[0] + (here[0] - there[0]) * MOVES.side - (tilt[0] * VX + tilt[2] * 430) / K, Y = there[1] + (here[1] - there[1]) * MOVES.rise - (tilt[1] * VX + tilt[3] * 430) / K; if (atWindow) { tilt = [1, 0, 0, 1]; // up close we do see it bigger, and look round it, but never past the edges of what's painted. It grows by the same amount with every step, straight towards what you'll be looking at, so there's never a lurch
-          const to = arrived(), box = cam => { const q = [[-0.81, -0.41], [0.81, -0.41], [-0.81, 0.41], [0.81, 0.41]].map(([a, v]) => seen(corner + 0.15 * size, win[1] + v * size, win[0] + a * size, cam)); return [Math.min, Math.max].flatMap(f => [0, 1].map(i => f(...q.map(p => p[i])))); }, [L, T, R, B] = box(cam), [l1, t1, r1, b1] = box(nearView(near)), last = Math.min(740 / (b1 - t1), OUT / (r1 - l1));
-          K = Math.min(748 / (B - T), 1188 / (R - L), k * (last / k) ** to); const by = last === k ? 1 - to : (K - last) / (k - last), hw = K * (R - L) / 2, hh = K * (B - T) / 2, low = 752 - 22 * to, [u, v] = near.lean, in_ = (a, lo, hi) => Math.max(lo, Math.min(hi, a)), way = (v, lo, mid, hi) => v < 0 ? mid + (mid - lo) * v : mid + (hi - mid) * v;
+        const nearer = left_.big.village, /* how far it's zoomed in from the shed, and `closer` below is from the window: see Customise your shed */ k1 = k / nearer, half = k1 * (r - l) / 2, back = nearer < 1, VX = back ? Math.max(half, Math.min(1200 - half, start + k * (r - l) / 2)) : start + k * (r - l) / 2; /* zoomed out, nearly all of its width shows, so it has to go in the middle */ let K = k1 * look.f / cam.f / (hit / p[2]) ** MOVES.grow, X = there[0] + (here[0] - there[0]) * MOVES.side - (tilt[0] * VX + tilt[2] * 430) / K, Y = there[1] + (here[1] - there[1]) * MOVES.rise - (tilt[1] * VX + tilt[3] * 430) / K; if (atWindow) { tilt = [1, 0, 0, 1]; // up close we do see it bigger, and look round it, but never past the edges of what's painted. It grows by the same amount with every step, straight towards what you'll be looking at, so there's never a lurch
+          const to = arrived(), box = cam => { const q = [[-0.81, -0.41], [0.81, -0.41], [-0.81, 0.41], [0.81, 0.41]].map(([a, v]) => seen(corner + 0.15 * size, win[1] + v * size, win[0] + a * size, cam)); return [Math.min, Math.max].flatMap(f => [0, 1].map(i => f(...q.map(p => p[i])))); }, [L, T, R, B] = box(cam), [l1, t1, r1, b1] = box(nearView(near)), closer = left_.big.near, last = Math.min(740 / (b1 - t1), OUT / closer / (r1 - l1));
+          const spare = back ? nearer ** (to - 1) : 1, past = back ? (1 - to) * 900 : 0; // zoomed out from the shed, there's sky and grass showing past what's painted, until we get there
+          K = Math.min(748 * spare / (B - T), 1188 * spare / (R - L), k1 * (last / k1) ** to); const by = last === k1 ? 1 - to : (K - last) / (k1 - last), hw = K * (R - L) / 2, hh = K * (B - T) / 2, low = 752 - 22 * to, [u, v] = near.lean, in_ = (a, lo, hi) => Math.max(lo, Math.min(hi, a)), way = (v, lo, mid, hi) => v < 0 ? mid + (mid - lo) * v : mid + (hi - mid) * v;
           const goes = (a, b) => b + (a - b) * by;
-          X = (L + R) / 2 - in_(goes(start + k * (r - l) / 2, way(u, 8 + hw, 600, 1192 - hw)), 6 + hw, 1194 - hw) / K; Y = (T + B) / 2 - in_(goes(752 - k * (e - t) / 2, way(v, 290, 430, low - hh)), 4 + hh, low - hh) / K;
+          X = (L + R) / 2 - in_(goes(VX, way(u, 8 + hw, 600, 1192 - hw)), 6 + hw - past, 1194 - hw + past) / K; Y = (T + B) / 2 - in_(goes(430 + (322 - k * (e - t) / 2) / nearer, way(v, 290 + hh * (1 - closer) * 0.4, 430, low - hh)), 4 + hh - past, low - hh + past) / K;
         }
         outlook = { x: X * UNIT + aside, y: Y * UNIT, k: UNIT / K, whole: atWindow, slide: deep_ && slid(), tilt }; set('uView', X, Y, K / 1200, K / 760);
         { const [a, b, c, d] = tilt, q = a * d - b * c || 1; set('uTilt', d / q, -b / q, -c / q, a / q); }
         { const [cx, cy, big, foot] = Village.dial, [sx, sy] = outlook.slide ? outlook.slide(foot) : [0, 0], u = cx + sx, v = cy + sy, a = X + (tilt[0] * u + tilt[2] * v) / K, b = Y + (tilt[1] * u + tilt[3] * v) / K, far = 18 / K; set('uDial', u, v, big); set('uHands', ...hands()); if (!clock) steeple = a > far && a < W - far && b > far && b < H - far ? [a - far, b - far, a + far, b + far] : null; }
-        set('uGoes', atWindow ? 0 : 1); set('uLawn', (look.floor - win[1]) / size + 0.10, ...Village.lawn());
+        set('uGoes', atWindow ? 0 : 1); set('uPlain', back ? 1 : 0); set('uLawn', (look.floor - win[1]) / size + 0.10, ...Village.lawn());
       });
-      const ledge = all('.later')[0].matches('.alone') && !card(), LK = 0.27, back_ = 0.115, on = (x, z, hw, hh, turn) => { const c = Math.cos(turn), s = Math.sin(turn); return { at: [left_.ledge + (x + 0.215) * LK - s * hw, -0.464, z * LK - back_ - c * hw], hw, hh, hd: hw, across: [c, 0, -s], up: [0, 1, 0], out: [s, 0, c] }; }; // with the shelf full, the cube and the draughts pieces live on the sill
+    };
+    const onWall = () => { // the window, with what's on its sill, and the clock
+      window_();
       if (ledge) place('shelf', true, win[0] + (left_.ledge + 0.215 * LK) * size, win[1] + 0.464 * size, LK * size, [-1.8, -0.95, 1.5, 0.05, 0.90, -0.60], set => { set('uCorner', corner + back_ * size); set('uStand', 0.95); set('uCube', ...left_.cube); set('uLedge', 1); });
-      const page = p => { const q = seen(...p, cam); return [q[0] * UNIT + aside, q[1] * UNIT, q[2]]; }, mug = near && moving === null ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => page(onTable([left_.mug[0] + 0.14 * a, b < 0 ? 0.30 : 0, left_.mug[1]]))) : null; // the same goes for when we're at the table, or on the way there
-      const panes_ = [[0.802, 0.402, -0.149], [0.868, 0.468, 0.058]].map(([a, v, out_]) => [[-a, -v], [a, -v], [a, v], [-a, v]].map(([a, v]) => page([corner - out_ * size, win[1] + v * size, win[0] + a * size])));
-      if (!outlook || panes_.flat().some(p => p[2] < 0.3)) Weather.place(null); else Weather.place(panes_, [...(mug ? [mug] : []), ...[lifted('sill'), lifted('pad'), ...(shown.out === 'hanoi' ? [] : towerParts()), ...(card() ? [CARD] : []), ...(ledge ? [on(left_.cube[0], left_.cube[1], 0.0675, 0.0675, -left_.cube[2]), on(-0.17, 0.40, 0.034, 0.043, 0)] : [])].flatMap(p => [0, 2 * p.hd].map(z => [[-1, 0], [1, 0], [1, 2], [-1, 2]].map(([x, y]) => page(onSill(p, x * p.hw, y * p.hh, z)))))], outlook, [aside, 0, aside + cam.W * UNIT, cam.H * UNIT]); // none of it falls on what's leaning there
       if (card() && !putCard(common)) all_ = false;
       if (spot.xmas && !trim(common, true)) all_ = false;
-      place('clock', true, spot.clock.z, spot.clock.y, spot.clock.r, CLOCK, set => set('uTime', ...hands()));
-      place('heater', false, fire, look.floor, wide_, [spot.xmas ? -1.32 : -1.12, -1.05, 0.80, 0.10, 1.20], set => { set('uFire', off, left_.heater[1], cold); set('uTree', spot.xmas ? 1 : 0); });
-      if (bin) basket();
-      place('table', true, z, look.floor, s, [-1.76, -1.90, 1.84, 0.05, 2.45], set => {
-        const pack = shown.game || dealt_; set('uMug', ...left_.mug); set('uPack', ...left_.pack); set('uStool', ...(atTable || over ? [0, 40, 0] : left_.stool)); set('uStool2', ...left_.stool2); // the stool's under you
+      if (spot.clock) place('clock', true, spot.clock.z, spot.clock.y, spot.clock.r, CLOCK, set => set('uTime', ...hands()));
+    };
+    const heater = () => place('heater', false, fire, look.floor, wide_, [spot.xmas ? -1.32 : -1.12, -1.05, 0.80, 0.10, Math.max(1.20, off + 0.54)], set => { set('uFire', off, left_.heater[1], cold); set('uTree', !spot.xmas || !spot.tree ? 0 : spot.gone?.has('heater') ? 2 : 1); }); // without the heater there's still the socket, for the tree's lights
+    const table = () => {
+      const s1 = mine(), s2 = seat('stool2'), big_ = left_.big, more = 1.01 * (spot.broad - 1); place('table', true, z, look.floor, s, [Math.min(-1.76 - more, s2[1] - 0.48 * big_.stool2), -0.44 - spot.high, Math.max(1.84 + more, s1[1] + 0.56 * big_.stool), 0.05, Math.max(2.45 + 2.3 * (spot.broad - 1), spot.back + 0.78 * big_.stool - Math.min(s1[0], s2[0]))], set => { set('uTop', spot.broad, spot.high, spot.back);
+        const pack = shown.game || dealt_; set('uMug', ...left_.mug); set('uPack', ...left_.pack); set('uStool', ...s1); set('uStool2', ...s2); set('uBig', big_.mug, big_.stool, big_.stool2); set('uTall', big_.tall.stool, big_.tall.stool2);
         set('uCards', empty || !pack ? 0 : pack.stock.length * Cards.THICK / 2); made(set, shown.tablewood); if (!LOOKS.felt[shown.table]) { const [pale, dark, kind] = Furnishings.MADE[shown.table]; set('uTopPale', ...pale); set('uTopDark', ...dark); set('uTopKind', kind); } const dye = LOOKS.felt[shown.table]?.rgb; set('uCloth', dye ? 1 : 0); if (dye) set('uBaize', ...dye.map((v, i) => v * [1, 0.767, 0.682][i])); set('uBack', ...hex(LOOKS.klonback[shown.back].hex));
       });
-      if (!patch) lightTable(); if (patch) ; else if (!near || over && moving !== null || atTable || atWindow) { if (atWindow) toy.hidden = true; setOut(cam, scale, cards ? 'cards' : shown.out ? '' : 'nothing'); } else toy.hidden = true;
+    };
+    const board = () => {
       const far = !atBoard && shown.darts?.some(d => Math.hypot(...d.p.slice(0, 2)) > 0.95); place('darts', false, ...darts, far ? [-2.66, -1.5, 1.8, 2.0, 0.85] : [-2.66, -1.05, 1.05, 1.5, 0.85], (set, u) => {
         const d = atBoard ? [] : shown.darts || left_.darts.map((p, i) => ({ p, tilt: left_.tilt[i], colour: LOOKS.klonback.red.hex })), three = fn => [0, 1, 2].flatMap(i => d[i] ? fn(d[i]) : [0, 99, 0.10]); // the rest are nowhere to be seen
-        gl.uniform3fv(u.uDart, three(d => [d.p[0], d.p[1], (d.p[2] ?? 0.20) - 0.10])); gl.uniform3fv(u.uTilt, [0, 1, 2].flatMap(i => d[i] ? d[i].tilt : [0, 0, 1])); gl.uniform3fv(u.uFlight, three(d => hex(d.colour))); made(set, shown.frame); const [pale, , kind] = Furnishings.MADE[shown.barrels]; set('uBarrel', ...pale, kind === 4 ? 1 : 0.15);
+        gl.uniform3fv(u.uDart, three(d => [d.p[0], d.p[1], (d.p[2] ?? 0.20) - 0.10])); gl.uniform3fv(u.uTilt, [0, 1, 2].flatMap(i => d[i] ? d[i].tilt : [0, 0, 1])); gl.uniform3fv(u.uFlight, three(d => hex(d.colour))); made(set, shown.frame); const [pale, , kind] = Furnishings.MADE[shown.barrels]; set('uBarrel', ...pale, kind ? 1 : 0.15); gl.uniform3fv(u.uFlagOf, [0, 1, 2].map(i => d[i]?.flag ?? -1)); gl.uniform1i(u.uFlags, 5); gl.activeTexture(gl.TEXTURE5); if (!flags && shown.flags) load(flags = gl.createTexture(), shown.flags); gl.bindTexture(gl.TEXTURE_2D, flags); gl.activeTexture(gl.TEXTURE0);
         const words = !atBoard && shown.chalk; set('uChalky', words ? 1 : 0); gl.uniform1i(u.uChalk, 3); gl.activeTexture(gl.TEXTURE3); if (words && (!chalk || chalk.of !== words || words.changed !== chalk.changed)) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); load(chalk ??= gl.createTexture(), words); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); chalk.of = words; chalk.changed = words.changed; } else gl.bindTexture(gl.TEXTURE_2D, chalk); gl.activeTexture(gl.TEXTURE0);
       });
+    };
+    const shade = () => {
+      if (!near || atBoard || atWindow || moving !== null && moving < 0.5) { const { lamp } = spot, [bx, by, bd] = seen(...lamp.at, lamp.out, cam), k = lamp.size * cam.f / bd; if (bd > 0.5 && by > -3 * k) place('lamp', false, ...lamp.at, lamp.size, [-3.4, Math.min(-4.5, -lamp.at[1] / lamp.size - 2), 3.4, 2.6, lamp.out / lamp.size + 1.1, lamp.out / lamp.size - 1.1], set => { set('uHang', lamp.out / lamp.size, 0, 0); set('uBulb', bx, by - 0.05 * k, k); }); }
+    };
+    const drawers = (lit_, bright, alone) => ({ heater, crate, cartons, lamp: shade, table, bin: basket, darts: board, tree: lit_ ? () => lit_(bright) : () => { if (!pot(common, cam, scale, alone)) all_ = false; } });
+    // The boxes and their labels are part of the page, on top of this picture. So anything that's been moved in front of them is drawn on its own first, and that goes on top of them.
+    const ahead = lit_ => {
+      front.hidden = true; if (!spot.plan || atBoard || atWindow) return; const flat_ = c => outlineOf(c.map(q => seen(...q, cam)).filter(q => q[2] > 0.1)), box = (x, y, w, h, z) => flat_([x - w, x + w].flatMap(a => [y - h, y + h].flatMap(b => [0, z].map(c => [a, b, c])))), wall_ = [Math.min(...rows.map(r => r[0] - r[2])), Math.max(...rows.map(r => r[0] + r[2])), 0, look.deep];
+      const hides = [...spot.cells.map(([x, y, w, h]) => box(x, y + 0.38, w + 0.1, h + 0.40, look.deep + 0.2)), ...[sign, ...plaques].map(([x, y, w, h]) => box(x, y, w, h, 0.1))].filter(o => o.length > 2), size_ = o => [Math.min(...o.map(p => p[0])), Math.min(...o.map(p => p[1])), Math.max(...o.map(p => p[0])), Math.max(...o.map(p => p[1]))], meets = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], cards_ = hides.map(size_);
+      const parts = {}, which = inTurn(cam.c).filter(k => k !== 'darts' && apart(wall_, spot.plan[k]) && behind(wall_, spot.plan[k], cam.c[0]) && spot.outlines[k].map(flat_).filter(o => o.length > 2).map(size_).map(([a, b, c, d]) => k === 'tree' ? [a - (c - a) * 0.5, b - (d - b) * 0.1, c + (c - a) * 0.5, d] : [a, b, c, d]).reduce((some, o) => { for (const c of cards_) if (meets(c, o)) { some = true; parts[k] = joined(parts[k], [Math.max(c[0], o[0] - 0.15), Math.max(c[1], o[1] - 0.15), Math.min(c[2], o[2] + 0.15), Math.min(c[3], o[3] + 0.15)]); } return some; }, false)); if (!which.length) return; const where = which.map(k => parts[k]).reduce(joined); if (where[0] >= W || where[1] >= H || where[2] <= 0 || where[3] <= 0) return; // only where they're in front of one, and we can see it
+      if (aside_?.w !== cw || aside_.h !== ch) { if (aside_) { gl.deleteTexture(aside_.t); gl.deleteFramebuffer(aside_.f); } aside_ = { w: cw, h: ch, t: gl.createTexture(), f: gl.createFramebuffer() }; gl.bindTexture(gl.TEXTURE_2D, aside_.t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, cw, ch); gl.bindFramebuffer(gl.FRAMEBUFFER, aside_.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, aside_.t, 0); }
+      onto = aside_.f; gl.bindFramebuffer(gl.FRAMEBUFFER, onto); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); const draw_ = drawers(lit_, 1, true); nearer_ = 1e6; for (const k of which) { clip_ = parts[k]; draw_[k](); } clip_ = null; nearer_ = 0;
+      const k = UNIT * scale, dots = c => [0, 1, 2, 3].map(i => Math.round(Math.max(0, Math.min(i & 1 ? ch : cw, c[i] * k)))), [l, t, r, b] = dots(where), w = r - l, h = b - t, x = front.getContext('2d'), bits = []; // it's slow to fetch, so only the places where they meet are
+      for (const p of which) { const [a, c, d, e] = dots(parts[p]), w = d - a, h = e - c; if (w < 1 || h < 1) continue; const raw = new Uint8Array(w * h * 4); gl.readPixels(a, ch - e, w, h, gl.RGBA, gl.UNSIGNED_BYTE, raw); bits.push([raw, w, h, a - l, c - t]); }
+      onto = null; gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (!bits.length || w < 1 || h < 1) return; front.width = w; front.height = h;
+      for (const [raw, w, h, a, c] of bits) {
+        const from = new Uint32Array(raw.buffer), got = new ImageData(w, h), to = new Uint32Array(got.data.buffer); for (let y = 0; y < h; y++) to.set(from.subarray((h - 1 - y) * w, (h - y) * w), y * w); // it comes the other way up
+        const d = got.data; for (let i = 0; i < to.length; i++) { const v = to[i] >>> 24; if (v && v < 255) for (let j = i * 4; j < i * 4 + 3; j++) d[j] = Math.min(255, d[j] * 255 / v); } x.putImageData(got, a, c);
+      }
+      x.globalCompositeOperation = 'destination-in'; x.beginPath(); for (const o of hides) o.forEach(([a, v], i) => x[i ? 'lineTo' : 'moveTo'](a * k - l, v * k - t)); x.fill();
+      Object.assign(front.style, { left: l / scale + aside + 'px', top: t / scale + 'px', width: (r - l) / scale + 'px', height: (b - t) / scale + 'px' }); front.hidden = false; if (glints[0] && front.nextElementSibling !== glints[0]) front.after(...glints);
+    };
+    // Everything, from the furthest to the nearest. `lit_` draws the pumpkin, lit that brightly. Things under the table are drawn after it, and then whatever's nearer than they are, like its front legs, goes over them.
+    const everything = (lit_, bright) => {
+      onWall(); const draw_ = drawers(lit_, bright), { plan } = spot, turns = inTurn(cam.c), t = turns.indexOf('table');
+      turns.forEach((k, i) => { if (k === 'table') return table(); spread_ = null; draw_[k](); if (k !== 'tree' && !spread_) return; clip_ = k === 'tree' ? null : spread_; if (i > t && !apart(plan[k], plan.under)) { const [a, b, c, d] = plan[k]; nearer_ = Math.hypot((a + b) / 2 - cam.c[0], look.floor - 0.4 * s - cam.c[1], (c + d) / 2 - cam.c[2]); table(); nearer_ = 0; } clip_ = null; });
+    };
+    let lit = null; const again = lit_ => { if (!clock && look.wide) ahead(lit_); };
+    if (!clock) flame.hidden = true; if (pumpkin) { // everything the candle lights is drawn twice, and the one where it's burning low comes and goes on top of the other: that's the flicker, and nothing has to be drawn again for it
+      things.pumpkin ??= program(COMMON + Furnishings.pumpkin()); const { x, y, z, one } = pumpkin, lit_ = bright => place('pumpkin', false, x, look.floor, one, PUMPKIN.with(4, Math.max(PUMPKIN[4], z / one + 0.57)), set => { set('uGrin', z / one, GRIN, bright); made(set, shown.tablewood); }); lit = lit_; again(lit_);
+      if (!clock && moving === null && !near && check(things.pumpkin) && (!bin || check(things.bin))) {
+        const ends = [0, 1, 2, 3, 4, 5, 6, 7].map(i => seen(x + (i & 1 ? 1.26 : -1.26) * one, i & 2 ? look.floor : y - 1.26 * one, i & 4 ? z + 1.26 * one : 0, cam)), [l, t] = [0, 1].map(k => Math.max(0, Math.floor(Math.min(...ends.map(e => e[k])) * UNIT * scale))), r = Math.min(cw, Math.ceil(Math.max(...ends.map(e => e[0])) * UNIT * scale)), b = Math.min(ch, Math.ceil(Math.max(...ends.map(e => e[1])) * UNIT * scale));
+        if (r > l && b > t) {
+          const part = bright => { gl.enable(gl.SCISSOR_TEST); gl.scissor(l, ch - b, r - l, b - t); common(wall)('uCandle', x, y, z, bright); gl.bindTexture(gl.TEXTURE_2D, paint); walls(); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.SCISSOR_TEST); };
+          part(0.45); if (spot.plan) { gl.enable(gl.SCISSOR_TEST); everything(lit_, 0.45); gl.disable(gl.SCISSOR_TEST); } else { lit_(0.45); crate(); if (bin) basket(); } const c = flame.getContext('2d'); flame.width = r - l; flame.height = b - t; c.drawImage(canvas, l, t, r - l, b - t, 0, 0, r - l, b - t);
+          c.globalCompositeOperation = 'destination-out'; c.filter = `blur(${10 * scale}px)`; for (const [i, el] of look.cards.slice(0, boxes.length).entries()) { const [a, v, e, f] = around(el, i).map(q => q * UNIT * scale); c.fillRect(a - l, v - t, e - a, f - v); } // the boxes come out when they're pointed at, so they're left alone. The light's almost gone by there
+          Object.assign(flame.style, { left: l / scale + aside + 'px', top: t / scale + 'px', width: (r - l) / scale + 'px', height: (b - t) / scale + 'px' }); flame.hidden = false; part(1);
+        }
+      }
+      if (!spot.plan) lit_(1);
+    } else if (look.wide) { again(null); if (spot.xmas && !trim(common, false)) all_ = false; if (spot.tree && !spot.plan && !pot(common, cam, scale)) all_ = false; }
+    if (!all('.later')[0].matches('.alone')) place('shelf', false, end[0], end[1] + end[3], Math.min(1.15, end[2] / 1.36), [-1.8, -0.95, 1.5, 0.05, 0.85], set => { set('uCube', ...left_.cube); set('uLedge', 0); });
+    if (!look.wide) { Weather.place(null); Steam.place(null); }
+    // The big things are sized against the game boxes, as if those were about 38 cm wide, and run off the edge of the picture if need be.
+    if (look.wide) {
+      if (spot.plan) everything(lit, 1); else { onWall(); heater(); crate(); if (bin) basket(); table(); }
+      const on = (x, z, hw, hh, turn) => { const c = Math.cos(turn), s = Math.sin(turn); return { at: [left_.ledge + (x + 0.215) * LK - s * hw, -0.464, z * LK - back_ - c * hw], hw, hh, hd: hw, across: [c, 0, -s], up: [0, 1, 0], out: [s, 0, c] }; }; // with the shelf full, the cube and the draughts pieces live on the sill
+      const page = p => { const q = seen(...p, cam); return [q[0] * UNIT + aside, q[1] * UNIT, q[2]]; }, mug = near && moving === null && !spot.gone?.has('mug') ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => page(onTable([left_.mug[0] + 0.14 * left_.big.mug * a, b < 0 ? 0.30 * left_.big.mug : 0, left_.mug[1]]))) : null; // the same goes for when we're at the table, or on the way there
+      const panes_ = [[0.802, 0.402, -0.149], [0.868, 0.468, 0.058]].map(([a, v, out_]) => [[-a, -v], [a, -v], [a, v], [-a, v]].map(([a, v]) => page([corner - out_ * size, win[1] + v * size, win[0] + a * size])));
+      if (!outlook || panes_.flat().some(p => p[2] < 0.3)) Weather.place(null); else Weather.place(panes_, [...(mug ? [mug] : []), ...[lifted('sill'), lifted('pad'), ...(shown.out === 'hanoi' ? [] : towerParts()), ...(card() ? [CARD] : []), ...(ledge ? [on(left_.cube[0], left_.cube[1], 0.25 * LK, 0.25 * LK, -left_.cube[2]), on(-0.17, 0.40, 0.126 * LK, 0.160 * LK, 0)] : [])].flatMap(p => [0, 2 * p.hd].map(z => [[-1, 0], [1, 0], [1, 2], [-1, 2]].map(([x, y]) => page(onSill(p, x * p.hw, y * p.hh, z))))), ...(spot.covers || []).map(c => outlineOf(c.map(page).filter(q => q[2] > 0.3))).filter(c => c.length > 2)], outlook, [aside, 0, aside + cam.W * UNIT, cam.H * UNIT]); // none of it falls on what's leaning there
+      Steam.place(atBoard || atWindow || spot.gone?.has('mug') ? null : [0, 1, 2, 3, 4, 5, 6].map(i => { const k = left_.big.mug, p = onTable([left_.mug[0], 0.25 + 0.216 * (k - 1) + i * 0.13 * k, left_.mug[1]]), q = page(p); return [q[0], q[1], q[2] < 0.3 ? 0 : cam.f / q[2] * s * UNIT * k]; }), evening, [aside, 0, aside + cam.W * UNIT, cam.H * UNIT]); // from the coffee up, straight above the mug
+      if (!patch) lightTable(); if (patch) ; else if (!near || over && moving !== null || atTable || atWindow) { if (atWindow) toy.hidden = true; setOut(cam, scale, cards ? 'cards' : shown.out ? '' : 'nothing'); } else toy.hidden = true;
+      if (!spot.plan) { board(); shade(); }
     }
-    if (look.wide && (!near || atBoard || atWindow || moving !== null && moving < 0.5)) { const [bx, by, bd] = seen(...lamp.at, lamp.out, cam), k = lamp.size * cam.f / bd; if (bd > 0.5 && by > -3 * k) place('lamp', false, ...lamp.at, lamp.size, [-3.4, -4.5, 3.4, 2.6, lamp.out / lamp.size + 1.1, lamp.out / lamp.size - 1.1], set => { set('uHang', lamp.out / lamp.size, 0, 0); set('uBulb', bx, by - 0.05 * k, k); }); }
     if (clock) { gl.disable(gl.SCISSOR_TEST); return all_; }
     if (near) { near.ready = all_; if (!atWindow) Closeup.draw(cam, scale); }
+    if (hiding && !near && all_) veiled(common, cam, scale);
     if (all_ && !near) setTimeout(() => { if (!near) Closeup.init(); if (!cost) setTimeout(measure, 700); }, 400); // gets the rest ready while nothing much is going on
     return all_ || later();
   }
   const GRIN = 0.24, PUMPKIN = [-2.30, -1.95, 0.85, 0.06, 1.15]; // and the pumpkin and its table
   const CLOCK = [-1.25, -1.25, 1.45, 1.45, 0.25]; // how far the clock and its shadow reach
-  function clockAt(cam) { const { z, y, r } = spot.clock, p = [0, 1, 2, 3, 4, 5, 6, 7].map(i => seen(look.corner - (i & 4 ? CLOCK[4] * r : 0), y + CLOCK[i & 2 ? 3 : 1] * r, z + CLOCK[i & 1 ? 2 : 0] * r, cam)); if (p.some(q => q[2] < 0.05)) return null; const b = [Math.max(0, Math.min(...p.map(q => q[0]))), Math.max(0, Math.min(...p.map(q => q[1]))), Math.min(cam.W, Math.max(...p.map(q => q[0]))), Math.min(cam.H, Math.max(...p.map(q => q[1])))]; return b[2] > b[0] && b[3] > b[1] ? b : null; }
+  function clockAt(cam) { if (!spot.clock) return null; const { z, y, r } = spot.clock, p = [0, 1, 2, 3, 4, 5, 6, 7].map(i => seen(look.corner - (i & 4 ? CLOCK[4] * r : 0), y + CLOCK[i & 2 ? 3 : 1] * r, z + CLOCK[i & 1 ? 2 : 0] * r, cam)); if (p.some(q => q[2] < 0.05)) return null; const b = [Math.max(0, Math.min(...p.map(q => q[0]))), Math.max(0, Math.min(...p.map(q => q[1]))), Math.min(cam.W, Math.max(...p.map(q => q[0]))), Math.min(cam.H, Math.max(...p.map(q => q[1])))]; return b[2] > b[0] && b[3] > b[1] ? b : null; }
   function later() { // looks again when there's more ready to draw
     if (waiting) return; waiting = true; const left = () => Object.values(things).filter(g => !check(g)).length, had = left();
     const look = () => { if (room.offsetWidth && left() === had) requestAnimationFrame(look); else draw(); }; requestAnimationFrame(look);
@@ -813,11 +917,12 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
     if (i >= 0) { // and its shadow, which goes as far as the light throws its front corners
       const [x, y, hw, hh] = boxes[i], out = look.out[i][0] + PULL, all_ = [-1, 1].flatMap(a => [-1, 1].map(b => [x + a * (hw + 0.14), y + b * (hh + 0.10)])); p = all_.flatMap(([a, b]) => { const l = lightWay([a, b, 0]), k = out / l[2]; return [[a, b, 0], [a, b, out + 0.06], [a - l[0] * k, b - l[1] * k, 0], [a - l[0] * k - Math.sign(l[0]) * 0.25, b - l[1] * k + 0.25, 0]].map(q => seen(...q, cam)); });
     }
+    else if (el.id === 'playBox') { const t = crateAt(); p = [-2.0, 1.55].flatMap(a => [-0.06, 2.35].flatMap(b => [0, 2.4].map(c => seen(t.x + a * t.half, look.floor - b * t.half, c * t.half, cam)))); }
     else { const t = left_[Object.keys(ON_SILL).find(k => ON_SILL[k] === '#' + el.id)]; p = [-1, 1].flatMap(a => [-0.05, 2 * t.hh + 0.14].flatMap(y => [-0.02, 0.24].map(z => { const q = [t.at[0] + a * (t.hw + 0.09), t.at[1] + y, t.at[2] + z]; return seen(look.corner - q[2] * size, win[1] - q[1] * size, win[0] + q[0] * size, cam); }))); }
     const x = p.map(q => q[0]), y = p.map(q => q[1]); return [Math.max(0, Math.min(...x)), Math.max(0, Math.min(...y)), Math.min(W, Math.max(...x)), Math.min(H, Math.max(...y))];
   }
   function reach() {
-    const thing = t => t.closest?.('button.gameCard, #playPack, #playPad, #playHanoi') || null;
+    const thing = t => t.closest?.('button.gameCard, #playPack, #playPad, #playHanoi, #playBox') || null;
     room.addEventListener('pointermove', e => { typed = false; if (e.pointerType === 'touch' || near) return; const on = thing(e.target); if (!on && held && e.clientX >= held.r.left && e.clientX <= held.r.right && e.clientY >= held.r.top && e.clientY <= held.r.bottom) return; hold(on); }); // it's moved out from under the mouse, perhaps, but it's still the one you mean
     room.addEventListener('pointerleave', () => hold(null)); addEventListener('keydown', () => { typed = true; }, true); addEventListener('pointerdown', () => { typed = false; }, true);
     room.addEventListener('focusin', e => { if (typed && !near) hold(thing(e.target)); }); room.addEventListener('focusout', () => { if (typed) hold(null); });
@@ -830,12 +935,12 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
 precision highp float; layout(location=0) in vec2 a; uniform vec4 uBox; uniform vec2 uPage; uniform vec4 uSlide; out vec2 vQ;
 void main() { vQ = a; vec2 p = uBox.xy + a * uBox.zw; p += mix(uSlide.xy, uSlide.zw, a.y); gl_Position = vec4(p / uPage * 2.0 - 1.0, 0.0, 1.0); }`, PLAIN = `#version 300 es
 precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main() { o = texture(uPic, vQ); }`;
-  const arrived = () => moving === null ? 1 : moving * moving * (3 - 2 * moving), slid = () => { const [u, v] = near.lean, a = DEPTH * arrived() * u, b = DEPTH * arrived() * 0.15 * (v - 1); return foot => [a, b].map(n => n * Village.by(foot)); }; // looking right down there's no slide up or down, so the wall's where it was painted
+  const arrived = () => moving === null ? 1 : moving * moving * (3 - 2 * moving), slid = () => { const [u, v] = near.lean, room_ = Math.max(0, Math.min(1, (592 - OUT / 2 / left_.big.near) / 60)), far = DEPTH * arrived() * room_, a = far * u, b = far * 0.15 * (v - 1); return foot => [a, b].map(n => n * Village.by(foot)); }; // looking right down there's no slide up or down, so the wall's where it was painted. room_: zoomed out until all of it shows there's nowhere for it to slide from
   const which = () => [evening < 1, evening > 0]; // by day, and at dusk: there's only one of them to do, unless it's getting dark
   function sheets() { // paints the ones that are needed, but doesn't hand them to the graphics card yet, as that takes a while
-    if (crisp?.of !== painted) {
-      for (const s of (crisp?.sheets || []).flatMap(v => v || [])) gl.deleteTexture(s.pic); const { W, H } = Village, fine = Math.max(1.5, Math.min(3, frame_.W * UNIT * zoom * devicePixelRatio / 1000)), w = Math.round(W * fine), h = Math.round(H * fine);
-      if (crisp) gl.deleteTexture(crisp.t); const t = gl.createTexture(), to = crisp?.to ?? gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h * 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); smooth(); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); crisp = { of: painted, fine, w, h, t, to, sheets: [null, null], key: '' };
+    if (crisp?.of !== painted || crisp.big !== left_.big.near) {
+      for (const s of (crisp?.sheets || []).flatMap(v => v || [])) gl.deleteTexture(s.pic); const { W, H } = Village, big = left_.big.near, fine = Math.max(1.5, Math.min(big > 1 ? 3.8 : 3, frame_.W * UNIT * zoom * devicePixelRatio / 1000 * Math.max(1, big))), w = Math.round(W * fine), h = Math.round(H * fine);
+      if (crisp) gl.deleteTexture(crisp.t); const t = gl.createTexture(), to = crisp?.to ?? gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h * 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); smooth(); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); crisp = { of: painted, big, fine, w, h, t, to, sheets: [null, null], key: '' };
     }
     return which().flatMap((on, i) => on ? crisp.sheets[i] ??= Village.layers(undefined, !!i, undefined, crisp.fine) : []);
   }
@@ -865,7 +970,8 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
   }
   function lookAt(u, v) { // -1 to 1, across and down
     aim = [u, v].map(a => Math.max(-1, Math.min(1, a))); if (looking || !upClose()) return; if (calm.matches) { near.lean = aim; return redraw(); }
-    looking = sliding = true; pace = paceFor(); let last = performance.now(); const step = now => {
+    looking = sliding = true; pace = viewPace(); let last = performance.now(), n = 0, slow = 0; const step = now => {
+      if (upClose() && ++n % each()) return requestAnimationFrame(step); if (now - last > 45 && !Quality.full) { if (++slow > 5) { pace = Math.max(paceFor(), pace * 0.8); slow = 0; } } else slow = 0; // too much for this computer
       const there = near?.lean, by = 1 - Math.exp(-Math.min(0.05, (now - last) / 1000) * 4.5); last = now; if (!upClose()) { looking = sliding = false; return; }
       near.lean = there.map((a, i) => a + (aim[i] - a) * by); if (Math.hypot(near.lean[0] - aim[0], near.lean[1] - aim[1]) < 0.002) looking = sliding = false; else requestAnimationFrame(step);
       for (const o of room.querySelectorAll('.was')) o.remove(); waiting = false; draw();
@@ -873,10 +979,10 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
   }
   function outside() { // what the mouse and the keys do there
     all('#lookOut')[0].addEventListener('click', lookOut); all('#lookOut')[0].addEventListener('pointerenter', ready);
-    addEventListener('pointermove', e => { if (near?.name !== 'window' || busy_()) return; const u = (e.clientX / innerWidth * 2 - 1) * 1.15, v = (e.clientY / innerHeight * 2 - 1) * 1.15; if (upClose()) room.style.cursor = 'zoom-out'; lookAt(u, v); });
+    addEventListener('pointermove', e => { if (near?.name !== 'window' || near.still || busy_()) return; const u = (e.clientX / innerWidth * 2 - 1) * 1.15, v = (e.clientY / innerHeight * 2 - 1) * 1.15; if (upClose()) room.style.cursor = 'zoom-out'; lookAt(u, v); });
     room.addEventListener('click', e => { if (upClose() && !busy_()) lookBack(); });
     addEventListener('keydown', e => {
-      if (near?.name !== 'window' || busy_()) return; const way = { ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, -0.3], ArrowDown: [0, 0.3] }[e.key];
+      if (near?.name !== 'window' || near.still || busy_()) return; const way = { ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, -0.3], ArrowDown: [0, 0.3] }[e.key];
       if (way) { e.preventDefault(); lookAt(aim[0] + way[0], aim[1] + way[1]); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); lookBack(); }
     }, true);
   }
@@ -886,11 +992,12 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
   // Moves the room itself: into the page, where the game's buttons can go over it, or back into the window with the list of games.
   function settle(host) { if (room.parentElement !== host) { host.prepend(room); fit(); seer?.disconnect(); seer?.observe(host); stale = true; } }
   function travel(from, to, ms) {
-    pace = paceFor(); const due = (fast() ? 2 * beat : beat) * 1.45; let last = 0, slow = 0, turn_ = 0; return Table3D.animate(ms, t => { if (fast() && t < 1 && turn_++ & 1) return; const now = performance.now(), gap = now - last; if (last && gap > due) { if (++slow > 2 && pace > 0.35) { pace = Math.max(0.35, pace * 0.75); slow = 0; } } else slow = 0; last = now; moving = from + (to - from) * t; waiting = false; draw(); });
+    pace = paceFor(); const due = (fast() ? 2 * beat : beat) * 1.45; let last = 0, slow = 0, turn_ = 0, least_ = pace; return Table3D.animate(ms, t => { // it's drawn more finely as we slow down, so that it isn't suddenly sharp when we stop
+       if (fast() && t < 1 && turn_++ & 1) return; const now = performance.now(), gap = now - last; if (last && gap > due && !Quality.full) { if (++slow > 2 && least_ > least()) { least_ = Math.max(least(), least_ * 0.75); slow = 0; } } else slow = 0; last = now; pace = Math.min(1, least_ * (t > 0.92 ? 1.8 : t > 0.82 ? 1.35 : 1)); moving = from + (to - from) * t; waiting = false; draw(); });
   }
-  // In to the dartboard or the table. `to` is the part of the window it goes in or, for the games in table3d.js, how those are being seen; `host` is where the room ends up.
-  async function go(name, to, low, wide, host) {
-    const was = room.parentElement, walk = !calm.matches && look?.wide && gl && was.offsetWidth; near = { name, region: to, view: to, tilt: low ? 1 : 0, wide: wide ? 1 : 0 }; inert(true); hold(null);
+  // In to the dartboard or the table. `tilt` is as in Table3D.setView, and `to` is the part of the window it goes in or, for the games in table3d.js, how those are being seen; `host` is where the room ends up.
+  async function go(name, to, tilt, wide, host) {
+    const was = room.parentElement, walk = !calm.matches && look?.wide && gl && was.offsetWidth; near = { name, region: to, view: to, tilt, wide: wide ? 1 : 0 }; inert(true); hold(null);
     for (const o of room.querySelectorAll('.was')) o.remove(); // the sky's still changing, but that picture of it is from where we were
     if (walk) { stale = false; moving = 0; draw(); await travel(0, 1, 1000); }
     moving = null; settle(host); stale = true; draw();
@@ -899,39 +1006,88 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
     settle(host); const walk = !calm.matches && gl; if (!near) return inert(false);
     if (walk) { survey(); moving = 1; pace = paceFor(); for (let i = 0; i < 4; i++) { waiting = false; draw(); await new Promise(requestAnimationFrame); } await travel(1, 0, 900); } moving = null; near = null; Closeup.clear(); inert(false); draw(); // the first few pictures are to wake the graphics card up, as it'll have dozed off during the game
   }
-  let taken = null; function inert(on) { room.classList.toggle('near', on); for (const c of room.children) if (c.tagName !== 'CANVAS') c.inert = on; }
+  // ---- the box that's in use ---- When its game's on the table, it isn't on the shelf: it leans on the wall underneath.
+  const lid_ = { of: '', pic: null, card: null, busy: false }; // the picture of its front
+  const leaning = () => { const c = gl && spot?.crate && shown.out && room.querySelector(`.gameSlot[data-box="${shown.out}"] .gameCard`); return c && c !== taken ? c : null; };
+  function tidy() { if (!room) return; const on = leaning(); for (const c of room.querySelectorAll('.gameCard')) c.style.visibility = c === taken || c === on ? 'hidden' : ''; }
+  function crateAt() { // where it is, in its own size: it comes forward a little when it's pointed at
+    const { x, half, turn, lean } = spot.crate, k = pulled(room.querySelector('#playBox')), i = look.cards.indexOf(leaning()), a = lean * coming.tip - 0.05 * k, [c, s, u, v] = [Math.cos(turn), Math.sin(turn), Math.cos(a), Math.sin(a)];
+    return { x, half, i, at: [coming.off[0], 0.10 * k + coming.off[1], 2 * Math.sin(lean) * c + Math.abs(s) + 0.02 + 0.14 * k + coming.off[2]], deep: Math.max(0.1, (look.out[Math.max(0, i)][0] - 0.10) / half / 2), across: [c, 0, -s], up: [-v * s, u, -v * c], out: [u * s, v, u * c] };
+  }
+  const THERE = { off: [0, 0, 0], tip: 1 }; let coming = THERE; // while it's being put down: how far it's still got to go, in its own size, and how much of the way it's been tipped back, from 0 to 1
+  function putDown() { // Once it's empty it's lowered to the floor by the wall, where you can see it from your seat, and then tipped back against it.
+    const cam = sight(), t = crateAt(), rest = seen(...onCrate(t, 0, 1, 0), cam), above = rest[1] < 0.38 * cam.H, [u, w, d] = above ? [-0.06, 0.92, 0.60 * rest[2]] : [0.15, -0.20, 0.80 * rest[2]], [a, b] = [(u * cam.W - cam.m[0]) / cam.f * d, (w * cam.H - cam.m[1]) / cam.f * d], from = cam.c.map((v, i) => v + cam.ahead[i] * d + cam.right[i] * a + cam.down[i] * b); // it comes in at the top left or, if we're looking down from above and that's where it's going, over the rug from the bottom left
+    const far = [(from[0] - t.x) / t.half - t.at[0], Math.max(0.5, (look.floor - from[1]) / t.half - 1), Math.max(0, from[2] / t.half - t.at[2])], DOWN = 0.74, heard = [false, false], once = (i, on, kind) => { if (on && !heard[i]) { heard[i] = true; Sound.box(kind); } };
+    if (rest[0] < -0.12 * cam.W || rest[1] < -0.05 * cam.H) { Sound.box(0); return redraw(); } // you can't see that far, so there's nothing to wait for
+    // Only the part of the picture that the box is in is painted again each time, so there's no need to draw any of it less sharply.
+    const reaches = () => { const t = crateAt(), p = [-2.0, 1.55].flatMap(a => [-0.12, 2.40].flatMap(b => [-0.1, 2.5].map(c => seen(t.x + (a + coming.off[0]) * t.half, look.floor - (b + coming.off[1]) * t.half, (c + coming.off[2]) * t.half, cam)))), x = p.map(q => q[0]), y = p.map(q => q[1]); return p.some(q => q[2] < 0.3) ? [0, 0, cam.W, cam.H] : [Math.max(0, Math.min(...x)), Math.max(0, Math.min(...y)), Math.min(cam.W, Math.max(...x)), Math.min(cam.H, Math.max(...y))]; };
+    let was = [0, 0, cam.W, cam.H]; return Table3D.animate(1150, t => {
+      const e = Math.min(1, t / DOWN), k = 1 - e * e * (3 - 2 * e), tip = Math.max(0, (t - DOWN) / (1 - DOWN)); coming = t < 1 ? { off: [far[0] * k, far[1] * k, far[2] * k], tip: tip * tip } : THERE; once(0, e >= 1, 0); once(1, t >= 0.97, 3); if (near?.name !== 'out') return; const now = reaches(), both = [0, 1].map(i => Math.min(was[i], now[i])).concat([2, 3].map(i => Math.max(was[i], now[i]))); was = now; if (t >= 1) { waiting = false; draw(); } else if (both[2] > both[0] && both[3] > both[1]) draw(both);
+    });
+  }
+  const onCrate = (t, x, y, z) => { const p = t.at.map((v, i) => v + t.across[i] * x + t.up[i] * y + t.out[i] * z); return [t.x + p[0] * t.half, look.floor - p[1] * t.half, p[2] * t.half]; }; // a place on it: across from its middle, up from its foot and out from its back
+  async function readLid(card) { // its front, words and all
+    if (lid_.busy) return; lid_.busy = true; const key = lidKey(card); let c = null; try { await document.fonts?.ready; c = await Unbox.front(card); } catch (e) { console.warn('No front for the box', e); }
+    lid_.busy = false; if (lid_.of === key) return; lid_.of = key; if (c) keepLid(card, c); if (moving === null) redraw();
+  }
+  function keepLid(card, front) { // the marks of wear are a picture of their own, which goes over it
+    const c = document.createElement('canvas'), x = c.getContext('2d'), w = wear && card.querySelector('.wear'), sharp = gl.getExtension('EXT_texture_filter_anisotropic'); c.width = c.height = front.width; x.drawImage(front, 0, 0); if (w) x.drawImage(w, 0, 0, c.width, c.height);
+    load(lid_.pic ??= gl.createTexture(), c); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8); gl.bindTexture(gl.TEXTURE_2D, paint); lid_.card = card; lid_.of = lidKey(card);
+  }
+  const lidKey = card => card.id + wear;
+  let taken = null; function inert(on) { if (on) hide(null); room.classList.toggle('near', on); for (const c of room.children) if (c.tagName !== 'CANVAS') c.inert = on; }
 
   return {
-    lookOut, lookBack,
+    lookOut, lookBack, sharp, get fast() { return fast(); },
     init, redraw, draw, go, leave, lights, COMMON, lightWay, onTable, onBoard, get near() { return near?.name; }, get moving() { return moving !== null; },
     swung,
     follow(view, on) { // the game on the table's being seen from somewhere else. on: it's still moving
       if (near?.name !== 'out' || moving !== null) return; const still = !on && !sliding && JSON.stringify(view) === JSON.stringify(near.view); near.view = view; if (still) return; if (on && !sliding) pace = paceFor(); sliding = on; waiting = false; draw();
     },
-    take(card) { if (taken) taken.style.visibility = ''; taken = card; if (card) card.style.visibility = 'hidden'; redraw(); }, // while a game's being taken out of its box, the box isn't on the shelf
+    take(card, front) { const was = taken; taken = card; tidy(); if (card && front && gl && paint) keepLid(card, front); if (was && !card && leaning() === was && near && look?.wide && !calm.matches) return putDown(); redraw(); }, // while a game's being taken out of its box, the box isn't on the shelf
     shelf(card) { // where the front of a game's box is, for table3d.js, and half its width. Nothing if we wouldn't see it come
-      const i = look?.wide && gl && spot ? look.cards.indexOf(card) : -1; if (i < 0 || i >= BOXES) return null; const [x, y, hw] = spot.boxes[i], { K, cloth, z } = CARDTABLE, s = spot.s; return { p: [(x - look.corner + Furnishings.BACK * s) / s * K, TABLE_Y + ((look.floor - y) / s - Furnishings.TOP - cloth) * K, z + (look.out[i][0] - spot.z) / s * K], half: hw / s * K };
+      const i = look?.wide && gl && spot ? look.cards.indexOf(card) : -1; if (i < 0 || i >= BOXES) return null; const [x, y, hw] = spot.boxes[i], { K, cloth, z } = CARDTABLE, s = spot.s; return { p: [(x - look.corner + spot.back * s) / s * K, TABLE_Y + ((look.floor - y) / s - spot.high - cloth) * K, z + (look.out[i][0] - spot.z) / s * K], half: hw / s * K };
     },
     sill(what) { // where something on the windowsill is, for table3d.js: a place in it, which ways it goes, and how long its own units are there. Nothing if we wouldn't see it come
-      if (!look?.wide || !gl || !spot) return null; const thing = left_[what], { K, cloth, z } = CARDTABLE, s = spot.s, at = (...p) => { const r = onSill(thing, ...p); return [(r[0] - look.corner + Furnishings.BACK * s) / s * K, TABLE_Y + ((look.floor - r[1]) / s - Furnishings.TOP - cloth) * K, z + (r[2] - spot.z) / s * K]; }, o = at(0, 0, 0), way = p => at(...p).map((v, i) => v - o[i]), ways = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(way), unit_ = Math.hypot(...ways[0]);
+      if (!look?.wide || !gl || !spot) return null; const thing = left_[what], { K, cloth, z } = CARDTABLE, s = spot.s, at = (...p) => { const r = onSill(thing, ...p); return [(r[0] - look.corner + spot.back * s) / s * K, TABLE_Y + ((look.floor - r[1]) / s - spot.high - cloth) * K, z + (r[2] - spot.z) / s * K]; }, o = at(0, 0, 0), way = p => at(...p).map((v, i) => v - o[i]), ways = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(way), unit_ = Math.hypot(...ways[0]);
       return { at, ways: ways.map(w => w.map(v => v / Math.hypot(...w))), unit: unit_, thing };
     },
     screen(p) { const v = sight(), [x, y, d] = seen(...fromGame(p), v); return [x, y, v.f / d * spot.s / CARDTABLE.K].map(k => k * UNIT * zoom); }, // where a place in table3d.js is in the window, and how big one of its units is there
-    frame(name, region, low, wide, moved) { // the game needs a different part of the window, or to be seen from somewhere else, which it moves to
-      if (near?.name !== name || moving !== null) return; const to = [low ? 1 : 0, wide ? 1 : 0], from = glide ? glide.now() : [near.tilt, near.wide]; near.region = region; if (glide?.to.join() === to.join()) return;
+    frame(name, region, tilt, wide, moved) { // the game needs a different part of the window, or to be seen from somewhere else, which it moves to
+      if (near?.name !== name || moving !== null) return; const to = [tilt, wide ? 1 : 0], from = glide ? glide.now() : [near.tilt, near.wide]; near.region = region; if (glide?.to.join() === to.join()) return;
       if (calm.matches || from.join() === to.join()) { glide = null; [near.tilt, near.wide] = to; return redraw(); }
       const mine = glide = { to, now: () => [near.tilt, near.wide] }; pace = paceFor();
-      Table3D.animate(650, t => { if (glide !== mine) return; const e = t * t * (3 - 2 * t); [near.tilt, near.wide] = to.map((v, i) => from[i] + (v - from[i]) * e); if (t >= 1) glide = null; waiting = false; draw(); moved?.(); });
+      let turn = 0; Table3D.animate(650, t => { if (glide !== mine || fast() && t < 1 && turn++ & 1) return; const e = t * t * (3 - 2 * t); [near.tilt, near.wide] = to.map((v, i) => from[i] + (v - from[i]) * e); if (t >= 1) glide = null; waiting = false; draw(); moved?.(); });
+    },
+    // For the spider: how far along and down the main wall it can go, what's in its way there as we see it, and what it can walk over.
+    wall() {
+      const { c, web, floor, deep } = look, onto_ = pts => outlineOf(pts.map(([x, y, z]) => { const k = c[2] / Math.max(0.5, c[2] - z); return [c[0] + (x - c[0]) * k, c[1] + (y - c[1]) * k]; })), eight = (x, y, w, h, z) => onto_([x - w, x + w].flatMap(a => [y - h, y + h].flatMap(b => [0, z].map(d => [a, b, d])))), l = Math.max(0, aside / UNIT), r = Math.min(look.W, look.W - aside / UNIT);
+      return { web, floor, left: c[0] + c[2] * Math.tan(look.yaw - Math.atan(look.W / 2 / look.f)), solid: [...spot.cells.map(([x, y, w, h]) => eight(x, y + 0.38, w, h + 0.40, deep)), ...spot.rows.map(([x, y, w, h]) => eight(x, y, w, h, deep)), ...spot.plaques.map(([x, y, w, h]) => eight(x, y, w + 0.14 * Spider.size, h + 0.14 * Spider.size, 0.07)), /* its feet keep off the buttons too */ ...Rearrange.solid(['darts', 'table', 'heater', 'crate', 'bin', 'lamp', 'stool', 'stool2', ...(Daylight.special() === 'halloween' ? ['tree'] : [])]).map(onto_)].filter(o => o.length > 2),
+        high: [[spot.sign, 14]], sees: (x, y, r_) => { const p = seen(x, y, 0), k = r_ * look.f / p[2]; return p[0] > l + k && p[0] < r - k && p[1] > k && p[1] < look.H - k; } };
+    },
+    veil(at, r) { // the spider's there, from the corner its web's in, or it's gone home
+      if (!at || !spot?.tree || near || Daylight.special() === 'halloween') return hiding && hide(null); const [x, y] = [look.web[0] + at[0], look.web[1] + at[1]], m = spot.grown, { c } = look, [tx, tz] = spot.tree, k = c[2] / (c[2] - tz), by = [c[0] + (tx - c[0]) * k, 0.95 * m * k, c[1] + (look.floor - 1.75 * m - c[1]) * k], was = hiding; if (Math.abs(x - by[0]) > by[1] + r || y < by[2] - r) return was && hide(null); hide([x, y, r]); if (!was) redraw();
+    },
+    get cloth() { const { hx, hz, half, K } = CARDTABLE, k = spot?.broad ?? BROAD; return { x: (hx * k - half) * K, z: (hz * k - half) * K, grown: k / BROAD }; }, // half of the cloth inside the table's edging, each way, in table3d.js's units, and how much bigger the table is than usual
+    clothAt(x, z) { // what's at a place on the table, which is as table3d.js has it: nothing, or the 'edge' of the cloth, or a 'thing' that's standing there
+      const { hx, hz, half, K, z: mid } = CARDTABLE, broad = spot?.broad ?? BROAD, u = x / K, v = (z - mid) / K, [mx, mz] = left_.mug, [cx, cz, turn] = left_.cradle, c = Math.cos(turn), s = Math.sin(turn), a = u - cx, b = v - cz;
+      return Math.abs(u) > hx * broad - half || Math.abs(v) > hz * broad - half ? 'edge' : Math.hypot(u - mx, v - mz) < 0.18 * left_.big.mug || Math.abs(a * c - b * s) < 0.21 && Math.abs(a * s + b * c) < 0.145 ? 'thing' : '';
     },
     offTable(e) { // whether the mouse is on the room round the table, and not on the table or anything that's on it
       if (!['out', 'klondike'].includes(near?.name) || moving !== null || glide || !spot) return false; const cam = sight(), at = room.parentElement.getBoundingClientRect(), a = ((e.clientX - at.left) / zoom / UNIT - cam.m[0]) / cam.f, b = ((e.clientY - at.top) / zoom / UNIT - cam.m[1]) / cam.f;
-      const { s } = spot, { hx, hz, half, rim } = CARDTABLE, way = [0, 1, 2].map(i => cam.ahead[i] + cam.right[i] * a + cam.down[i] * b), from = [(cam.c[0] - look.corner) / s + Furnishings.BACK, (look.floor - cam.c[1]) / s - Furnishings.TOP, (cam.c[2] - spot.z) / s], to = [way[0], -way[1], way[2]], X = hx + half, Z = hz + half, [mx, mz] = left_.mug, [cx, cz] = left_.cradle;
-      const tall = shown.out && near.name === 'out' ? Table3D.tall : 0.1, boxes = [[-X, -0.16, -Z, X, rim, Z], [mx - 0.24, 0, mz - 0.24, mx + 0.24, 0.36, mz + 0.24], [cx - 0.42, 0, cz - 0.30, cx + 0.42, 0.40, cz + 0.30], [-0.80, 0, -0.70, 0.80, tall, 0.75]]; // the table, the mug, the cradle and the game
+      const { s } = spot, { hx, hz, half, rim } = CARDTABLE, way = [0, 1, 2].map(i => cam.ahead[i] + cam.right[i] * a + cam.down[i] * b), from = [(cam.c[0] - look.corner) / s + spot.back, (look.floor - cam.c[1]) / s - spot.high, (cam.c[2] - spot.z) / s], to = [way[0], -way[1], way[2]], X = hx * spot.broad + half, Z = hz * spot.broad + half, [mx, mz] = left_.mug, [cx, cz] = left_.cradle;
+      const tall = shown.out && near.name === 'out' ? Table3D.tall : 0.1, boxes = [[-X, -0.16, -Z, X, rim, Z], [mx - 0.24, 0, mz - 0.24, mx + 0.24, 0.36, mz + 0.24], [cx - 0.42, 0, cz - 0.30, cx + 0.42, 0.44, cz + 0.30], [-0.80, 0, -0.70, 0.80, tall, 0.75]]; // the table, the mug, the cradle and the game
       return !boxes.some(q => { let lo = 0, hi = Infinity; for (let i = 0; i < 3; i++) { const [p, r] = [q[i], q[i + 3]].map(v => (v - from[i]) / (to[i] || 1e-9)); lo = Math.max(lo, Math.min(p, r)); hi = Math.min(hi, Math.max(p, r)); } return lo <= hi; });
     },
     sight() { if (stale || !spot || !look) survey(); return sight(); },
-    show(to) { Object.assign(shown, to); if (near || room?.offsetWidth) redraw(); },
-    get worn() { return wear; }, get shown() { return shown; }, get left() { return left_; }, get zoom() { return zoom; }, get corner() { return look.corner; }, get evening() { return evening; }, get dealt() { return dealt_ ??= Furnishings.dealt(); },
+    peep(on) { // straight to the window or back, without the walk, to see how it'll look
+      if (moving !== null || near && !near.still || !look?.wide || !gl) return; if (on === !!near) return on && redraw(); near = on ? { name: 'window', lean: [1, 0], still: true } : null; inert(on); if (on) for (const o of room.querySelectorAll('.was')) o.remove(); redraw();
+    },
+    // For anything that changes where things are, or how big. It's called before we work out where everything goes, with what's been left lying about, and again afterwards with the rest too. Call again() when it would say something different.
+    rearrange(fn) { changer = fn; this.again(); }, again() { stale = true; outKey = ''; redraw(); }, get inside() { return { spot, look, seen, onTable, onSill, crateAt, onCrate, leaning, seat, outlineOf, POST: Number(POST), UNIT }; },
+    relid() { lid_.of = ''; if (!near) redraw(); }, // the picture on the front of the box that's leaning on the wall has changed
+    show(to) { Object.assign(shown, to); tidy(); if (near || room?.offsetWidth) redraw(); },
+    get worn() { return wear; }, get shown() { return shown; }, get left() { return left_; }, get zoom() { return zoom; }, get corner() { return look.corner; }, get tableBack() { return spot.back; }, get evening() { return evening; }, get dealt() { return dealt_ ??= Furnishings.dealt(); },
     setEvening(v) { evening = v; room?.style.setProperty('--eve', v); Spider.setEvening(v); Weather.setEvening(v); redraw(); },
     setWear(on) { wear = on; room?.classList.toggle('worn', on); redraw(); },
   };

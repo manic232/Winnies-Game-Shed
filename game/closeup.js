@@ -32,8 +32,8 @@ in vec2 vAt; in vec3 vW; uniform sampler2D uSheet; uniform int uWhat; uniform ve
 uniform vec4 uTable_; uniform vec3 uMug_;
 float box(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 float things(vec3 w) { // the shadow of the mug
-  if (uMug_.z < 0.5) return 1.0; vec3 L = normalize(mix(SUN, lampWay(w), uEve)); vec2 p = vec2(${Furnishings.BACK} - (uTable_.x - w.x) / uTable_.y, (w.z - uTable_.z) / uTable_.y), go = L.xz / -L.y; float d = 9.0;
-  for (int i = 0; i < 7; i++) { float h = float(i) / 6.0; vec2 a = p + go * h * 0.29 - uMug_.xy; d = min(d, (length(a) - 0.122) / (0.35 + h)); }
+  if (uMug_.z < 0.5) return 1.0; vec3 L = normalize(mix(SUN, lampWay(w), uEve)); vec2 p = vec2(uTable_.w - (uTable_.x - w.x) / uTable_.y, (w.z - uTable_.z) / uTable_.y), go = L.xz / -L.y; float d = 9.0;
+  for (int i = 0; i < 7; i++) { float h = float(i) / 6.0; vec2 a = p + go * h * 0.29 * uMug_.z - uMug_.xy; d = min(d, (length(a) - 0.122 * uMug_.z) / (0.35 + h)); }
   return smoothstep(-0.015, 0.030, d);
 }
 void main() {
@@ -43,7 +43,7 @@ void main() {
   float d = box(p, uHalf, ${Cards.ROUND}), e = fwidth(d), a = smoothstep(0.5 * e, -0.5 * e, d);
   if (uWhat == 2) { float line = smoothstep(0.0022 + e, 0.0022, abs(d + 0.006)); vec3 k = done(mix(vec3(0.62, 0.60, 0.50), vec3(1.3, 0.95, 0.35), uMore.x) * (0.35 + 0.65 * lit(vW))); float s = a * max(line * mix(0.20, 0.85, uMore.x), uMore.x * 0.13); o = vec4(k * s, s); return; }
   vec2 uv = vec2(gl_FrontFacing ? vAt.x : vAt.x, vAt.y) * 0.5 + 0.5; vec3 base = pow(texture(uSheet, (uCell + clamp(uv, 0.004, 0.996)) / vec2(${Cards.COLS}.0, ${Cards.ROWS}.0)).rgb, vec3(2.2));
-  base *= 1.0 - 0.35 * uMore.w * smoothstep(-0.0030 - e, 0.0, d); base *= 1.0 + 0.16 * uMore.x; vec3 c = shade(base, uN, vW, 0.5, 30.0, things(vW), 0.0);
+  base *= 1.0 - 0.30 * uMore.w * smoothstep(-0.0012 - e, 0.0, d); base *= 1.0 + 0.16 * uMore.x; vec3 c = shade(base, uN, vW, 0.5, 30.0, things(vW), 0.0);
   c = mix(c, vec3(1.5, 1.02, 0.30) * (0.35 + 0.65 * lit(vW)), uMore.x * smoothstep(-0.0065 - e, -0.0065, d) * 0.9); o = vec4(done(c), 1.0) * a;
 }`];
   // A dart, which points along z from its tip.
@@ -51,13 +51,14 @@ void main() {
 layout(location = 0) in vec3 aAt; layout(location = 1) in vec3 aN; ${VIEW} uniform mat3 uTurn; uniform vec3 uO; uniform float uBig; out vec3 vAt, vN, vW;
 uniform vec4 uOnto; uniform vec3 uSlant; // for a shadow: the wall it falls on, and the way the light goes
 void main() { vAt = aAt; vN = uTurn * aN; vW = uO + uTurn * aAt * uBig; if (uOnto.w > 0.5) vW += uSlant * (vW.z - uOnto.z) / -uSlant.z; gl_Position = uView_ * vec4(vW, 1.0); if (uOnto.w > 0.5) gl_Position.z = uOnto.x * gl_Position.w; }`, `${HEAD}
-in vec3 vAt, vN, vW; uniform vec4 uOnto, uBarrel_; uniform vec3 uFlight_, uBoard; uniform float uSoft, uPlain;
+in vec3 vAt, vN, vW; uniform vec4 uOnto, uBarrel_; uniform vec3 uFlight_, uBoard; uniform float uSoft, uPlain, uFlag; uniform sampler2D uFlags; // uFlag: which flag's on it, or -1
 void main() {
   if (uOnto.w > 0.5) { float l = length(vW.xy - uBoard.xy) / uBoard.z; if (uPlain < 1.5 && (l > 0.95) != (uOnto.y > 0.5)) discard; o = vec4(0.0, 0.0, 0.0, dark(vW, 0.0) * uSoft); return; }
   if (uPlain > 1.5) { vec3 m = normalize(vN); o = vec4(done(shade(vec3(0.80, 0.79, 0.75) * (0.90 + 0.10 * noise(vAt.xz * 90.0)), m, vW, 0.05, 8.0, 1.0, 0.0)), 1.0); return; } // a stick of chalk
   float t = vAt.z, sh = 1.0; bool flight = t > 0.419 && abs(vAt.x) + abs(vAt.y) > 0.013 || t > 0.53, mid = t > 0.10 && t < 0.32; vec3 n = normalize(vN); if (dot(n, vW - uCam) > 0.0) n = -n;
   vec3 base = flight ? uFlight_ : mid ? uBarrel_.rgb : t < 0.10 ? vec3(0.34) : vec3(0.05);
   if (mid && uPlain < 0.5) { float g = fract(t * 34.0); base *= 1.0 - 0.45 * smoothstep(0.30, 0.45, g) * smoothstep(0.98, 0.85, g); }
+  if (flight && uFlag > -0.5) { vec2 at = clamp(vec2((t - 0.455) / 0.225, 1.0 - (abs(vAt.x) + abs(vAt.y)) / 0.092), 0.01, 0.99); base = pow(texture(uFlags, vec2((uFlag + at.x) / (float(textureSize(uFlags, 0).x) / 256.0), at.y)).rgb, vec3(2.2)); }
   if (flight) { base *= 0.86 + 0.14 * smoothstep(0.0, 0.03, length(vAt.xy)); float L = dot(n, normalize(mix(SUN, lampWay(vW), uEve))); if (L < 0.0) { n = normalize(n + vec3(0.0)); sh = 0.35; base *= 1.05; } }
   if (uWear > 0.5) { // creased, grubby flights with frayed edges, and barrels rubbed by fingers
     float r = length(vAt.xy), a = noise(vec2(t * 26.0 + vAt.x * 60.0, vAt.y * 60.0 - vAt.x * 31.0)), b = noise(vec2(t * 95.0, (vAt.x - vAt.y) * 150.0 + 7.0));
@@ -92,7 +93,7 @@ void main() {
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); kit = null; }); canvas.addEventListener('webglcontextrestored', () => { build(); redraw(); }); build();
   }
   function build() {
-    kit = { flat: make(FLAT), dart: make(DART) }; sheet = null; scene.chalkAt = null; const buffer = (data, sizes) => { const a = gl.createVertexArray(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); const all = sizes.reduce((x, y) => x + y, 0); sizes.reduce((off, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, all * 4, off * 4); return off + n; }, 0); return a; };
+    kit = { flat: make(FLAT), dart: make(DART) }; sheet = null; scene.chalkAt = scene.flagsAt = null; const buffer = (data, sizes) => { const a = gl.createVertexArray(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); const all = sizes.reduce((x, y) => x + y, 0); sizes.reduce((off, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, all * 4, off * 4); return off + n; }, 0); return a; };
     kit.square = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), [2]); const d = dartShape(); kit.shape = buffer(d, [3, 3]); kit.n = d.length / 6; const s = stickShape(); kit.stick = buffer(s, [3, 3]); kit.sticks = s.length / 6; gl.bindVertexArray(null);
   }
   const texture = (c, t = gl.createTexture()) => { gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); const sharp = gl.getExtension('EXT_texture_filter_anisotropic'); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], ...(sharp ? [[sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8]] : [])]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
@@ -105,7 +106,7 @@ void main() {
   }
   function draw(v, sharp) {
     if (v) { cam = v; scale = sharp; } if (!cam || !['darts', 'klondike'].includes(Shed.near)) return; if (!kit) init(); if (!gl || !kit || gl.isContextLost()) return; if (!ready(kit.flat) | !ready(kit.dart)) return redraw();
-    const dpr = Math.min(devicePixelRatio * Shed.zoom, Math.sqrt(9e6 / (cam.W * cam.H * 1e4))), w = Math.round(cam.W * 100 * dpr), h = Math.round(cam.H * 100 * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const dpr = Shed.sharp(cam), w = Math.round(cam.W * 100 * dpr), h = Math.round(cam.H * 100 * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const under = document.getElementById('shed').style; Object.assign(canvas.style, { left: under.left, width: under.width, height: under.height }); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const view = matrix(cam), use = g => { gl.useProgram(g.p); gl.uniformMatrix4fv(g.u.uView_, false, view); gl.uniform1f(g.u.uTall, h); gl.uniform1f(g.u.uStrong, Shed.near === 'darts' ? 1 : 0.92 - 0.26 * Shed.evening); Shed.lights(gl, g.u, cam, dpr); return g.u; };
     Shed.near === 'darts' ? board(use) : table(use); canvas.hidden = false;
@@ -115,20 +116,20 @@ void main() {
     if (scene.chalk) {
       if (!scene.chalkAt || scene.chalkAt.changed !== scene.chalk.changed) { scene.chalkAt = texture(scene.chalk, scene.chalkAt || undefined); scene.chalkAt.changed = scene.chalk.changed; } gl.bindVertexArray(kit.square); gl.bindTexture(gl.TEXTURE_2D, scene.chalkAt); gl.uniform1i(u.uWhat, 3); gl.uniform3f(u.uO, ...B([S.x, 0, S.z + 0.002])); gl.uniform3f(u.uU, S.hx * big, 0, 0); gl.uniform3f(u.uV, 0, S.hy * big, 0); gl.uniform3f(u.uMug_, 0, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
-    if (!scene.darts.length && !scene.stick) return; const d = use(kit.dart), L = Shed.lightWay(B([0, 0, 0])), mid = B([0, 0, 0]); gl.bindVertexArray(kit.shape); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); const [pale, , kind] = Furnishings.MADE[scene.barrels]; gl.uniform4f(d.uBarrel_, ...pale, kind === 4 ? 1 : 0.15); gl.uniform1f(d.uPlain, kind === 0 ? 1 : 0); gl.uniform3f(d.uBoard, mid[0], mid[1], big);
+    if (!scene.darts.length && !scene.stick) return; const d = use(kit.dart), L = Shed.lightWay(B([0, 0, 0])), mid = B([0, 0, 0]); gl.bindVertexArray(kit.shape); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); const [pale, , kind] = Furnishings.MADE[scene.barrels]; gl.uniform4f(d.uBarrel_, ...pale, kind ? 1 : 0.15); if (scene.flags) { gl.bindTexture(gl.TEXTURE_2D, scene.flagsAt ??= texture(scene.flags)); } gl.uniform1f(d.uPlain, kind === 0 ? 1 : 0); gl.uniform3f(d.uBoard, mid[0], mid[1], big);
     const put = x => { const z = unit([x.u[0], -x.u[1], x.u[2]]), a = unit(cross(z, [0.2, -1, 0])), b = cross(a, z), c = Math.cos(x.roll || 0), s = Math.sin(x.roll || 0), p = a.map((v, i) => v * c + b[i] * s), q = b.map((v, i) => v * c - a[i] * s); gl.uniformMatrix3fv(d.uTurn, false, [...p, ...q, ...z]); gl.uniform3f(d.uO, ...B(x.p)); gl.uniform1f(d.uBig, big * (x.size || 1)); };
     // Soft shadows: each dart's drawn flat on the board a dozen times, with the light moved a little each time. Every go is at a depth of its own, so that nothing's darkened twice in one.
     const N = 12; gl.uniform1f(d.uSoft, 1 / N * 1.15); for (const x of scene.darts) { if (x.shadow === false) continue; put(x); for (let wall = 0; wall < 2; wall++) { gl.clear(gl.DEPTH_BUFFER_BIT); for (let i = 0; i < N; i++) { const a = i * 2.4, r = 0.075 * Math.sqrt((i + 0.5) / N), l = unit([L[0] + Math.cos(a) * r, L[1] + Math.sin(a) * r, L[2]]); gl.uniform4f(d.uOnto, 0.9 - i * 0.1, wall, B([0, 0, wall ? 0.004 : FACE + 0.001])[2], 1); gl.uniform3f(d.uSlant, -l[0], -l[1], -l[2]); gl.drawArrays(gl.TRIANGLES, 0, kit.n); } } }
-    gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniform4f(d.uOnto, 0, 0, 0, 0); for (const x of scene.darts) { put(x); gl.uniform3f(d.uFlight_, ...linear(x.colour)); gl.drawArrays(gl.TRIANGLES, 0, kit.n); }
+    gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniform4f(d.uOnto, 0, 0, 0, 0); for (const x of scene.darts) { put(x); gl.uniform3f(d.uFlight_, ...linear(x.colour)); gl.uniform1f(d.uFlag, x.flag ?? -1); gl.drawArrays(gl.TRIANGLES, 0, kit.n); }
     if (!scene.stick) return; const w = Furnishings.SLATE.z + 0.001; gl.uniform1f(d.uPlain, 2); gl.bindVertexArray(kit.stick); put(scene.stick); // the chalk, and its shadow on the slate
     gl.clear(gl.DEPTH_BUFFER_BIT); for (let i = 0; i < N; i++) { const a = i * 2.4, r = 0.075 * Math.sqrt((i + 0.5) / N), l = unit([L[0] + Math.cos(a) * r, L[1] + Math.sin(a) * r, L[2]]); gl.uniform4f(d.uOnto, 0.9 - i * 0.1, 0, B([0, 0, w])[2], 1); gl.uniform3f(d.uSlant, -l[0], -l[1], -l[2]); gl.drawArrays(gl.TRIANGLES, 0, kit.sticks); }
     gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniform4f(d.uOnto, 0, 0, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, kit.sticks);
   }
   const linear = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
   function table(use) {
-    const u = use(kit.flat), T = Shed.onTable, o = T([0, 0, 0]), s = T([1, 0, 0])[0] - o[0], L = Shed.lightWay(o), need = Math.round(Math.max(700, Math.min(1500, cam.f / Math.abs(dot(cam.ahead, add(o, cam.c, -1))) * s * 100 * Shed.zoom * devicePixelRatio * 1.1)) / 100) * 100; gl.disable(gl.DEPTH_TEST);
-    const key = scene.back + Shed.worn; if (sheet?.key !== key || !Shed.moving && (sheet.need < need || sheet.need > need + 400)) { const t = texture(Cards.sheet(need, LOOKS.klonback[scene.back].hex, Shed.worn), sheet?.t); sheet = { key, t, need }; } gl.bindVertexArray(kit.square); gl.bindTexture(gl.TEXTURE_2D, sheet.t);
-    const { mug } = Shed.left; gl.uniform4f(u.uTable_, Shed.corner, s, o[2], 0); gl.uniform3f(u.uMug_, mug[0], mug[1], 1); gl.uniform2f(u.uHalf, Cards.W / 2, Cards.H / 2);
+    const u = use(kit.flat), T = Shed.onTable, o = T([0, 0, 0]), s = T([1, 0, 0])[0] - o[0], L = Shed.lightWay(o), need = Math.round(Math.max(700, Math.min(1500, cam.f / Math.abs(dot(cam.ahead, add(o, cam.c, -1))) * s * 100 * Shed.zoom * devicePixelRatio * Quality.k * 1.1)) / 100) * 100; gl.disable(gl.DEPTH_TEST);
+    const key = scene.back + Cards.pattern + Shed.worn; if (sheet?.key !== key || !Shed.moving && (sheet.need < need || sheet.need > need + 400)) { const t = texture(Cards.sheet(need, LOOKS.klonback[scene.back].hex, Shed.worn), sheet?.t); sheet = { key, t, need }; } gl.bindVertexArray(kit.square); gl.bindTexture(gl.TEXTURE_2D, sheet.t);
+    const { mug, big } = Shed.left; gl.uniform4f(u.uTable_, Shed.corner, s, o[2], Shed.tableBack); gl.uniform3f(u.uMug_, mug[0], mug[1], big.mug); gl.uniform2f(u.uHalf, Cards.W / 2, Cards.H / 2);
     const quad = (p, U, V) => { gl.uniform3f(u.uO, ...T(p)); gl.uniform3f(u.uU, U[0] * s, -U[1] * s, U[2] * s); gl.uniform3f(u.uV, V[0] * s, -V[1] * s, V[2] * s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     gl.uniform1i(u.uWhat, 2); for (const x of scene.spots) { gl.uniform4f(u.uMore, x.glow || 0, 0, 0, 0); quad([x.p[0], CLOTH, x.p[1]], [Cards.W / 2, 0, 0], [0, 0, Cards.H / 2]); }
     for (const x of scene.cards) {
@@ -140,7 +141,7 @@ void main() {
   // Gets the shapes and the pictures of the cards ready before they're wanted, and tries them out, as the first go with anything takes the graphics a while.
   function warm() {
     if (!kit || Shed.near || !gl || gl.isContextLost()) return; if (!ready(kit.flat) | !ready(kit.dart)) return setTimeout(warm, 200);
-    const need = 1200, key = scene.back + Shed.worn; if (sheet?.key !== key) sheet = { key, need, t: texture(Cards.sheet(need, LOOKS.klonback[scene.back].hex, Shed.worn), sheet?.t) };
+    const need = 1200, key = scene.back + Cards.pattern + Shed.worn; if (sheet?.key !== key) sheet = { key, need, t: texture(Cards.sheet(need, LOOKS.klonback[scene.back].hex, Shed.worn), sheet?.t) };
     gl.viewport(0, 0, 1, 1); for (const [g, vao, n] of [[kit.flat, kit.square, 4], [kit.dart, kit.shape, kit.n]]) { gl.useProgram(g.p); gl.bindVertexArray(vao); gl.drawArrays(n > 4 ? gl.TRIANGLES : gl.TRIANGLE_STRIP, 0, n); } gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   }
   function redraw() { if (waiting || !Shed.near) return; waiting = true; requestAnimationFrame(() => { waiting = false; draw(); }); }

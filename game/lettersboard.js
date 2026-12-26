@@ -9,7 +9,7 @@ const LettersBoard = (() => {
   const tile = () => once('tile', () => { const m = Solid.shape(); Solid.slab(m, 24, TILE / 2, TILE / 2, -H / 2, H / 2, 0.045, 0.012, 0.022, [0.72, 1]); return m; });
   const mark = () => once('mark', () => { const m = Solid.shape(), a = CELL / 2 - 0.015, b = a - 0.05; for (const s of [-1, 1]) { Solid.flat(m, 0.012, -a, Math.min(s * a, s * b), a, Math.max(s * a, s * b), 24); Solid.flat(m, 0.012, Math.min(s * a, s * b), -b, Math.max(s * a, s * b), b, 24); } return m; }); // round the square a letter would go on
   // A rack is one long piece of wood: a slope for the letters to lean back on, and a lip to stop them sliding off. Yours leans back further than the others, so that you can read it from where you're sitting.
-  const FOOT = [0.16, 0.10], slope = lean => ({ up: [-Math.cos(lean), Math.sin(lean)], out: [Math.sin(lean), Math.cos(lean)] }), MINE = 0.84, THEIRS = 1.32;
+  const FOOT = [0.16, 0.10], slope = lean => ({ up: [-Math.cos(lean), Math.sin(lean)], out: [Math.sin(lean), Math.cos(lean)] }), MINE = 0.84, LAID = 0.10, THEIRS = 1.32; // LAID: when it's seen from straight above
   const rack = lean => once('rack' + lean, () => {
     const m = Solid.shape(), { up } = slope(lean), top = [FOOT[0] + up[0] * 0.46, FOOT[1] + up[1] * 0.46], back = [top[0] - 0.10, top[1] - 0.02], pts = [[0.42, 0], [0.42, 0.17], [0.325, 0.17], [0.30, 0.10], FOOT, top, back, [back[0] - 0.10, 0]]; // [z, y], going up the front and down the back
     const n = pts.length, dir = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, sides = pts.map((p, i) => dir(p, pts[(i + 1) % n])), ring = []; // each corner is shaved off a little, so it catches the light
@@ -54,7 +54,7 @@ const LettersBoard = (() => {
   const SAYS = { T: ['TRIPLE', 'WORD', 'SCORE'], D: ['DOUBLE', 'WORD', 'SCORE'], t: ['TRIPLE', 'LETTER', 'SCORE'], d: ['DOUBLE', 'LETTER', 'SCORE'] }, dim = hex => [1, 3, 5].reduce((a, i, k) => a + parseInt(hex.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k], 0) < 130;
   function star(x, a, b, r) { x.beginPath(); for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * 0.42 : r; x.lineTo(a + Math.cos(t) * k, b + Math.sin(t) * k); } x.closePath(); x.fill(); }
   function squares(style) {
-    const ground = LOOKS.letfield[style.letfield], c = ground.ink?.[0] || [0.4, 0.4, 0.4], plain = LOOKS.pieces?.[style.letfield], pale = plain ? light(plain.hex) : !['marble', 'maple', 'pine', 'steel', 'oak'].includes(style.letfield) ? c[1] > 0.3 : true, key = 'letters' + pale;
+    const ground = LOOKS.letfield[style.letfield], c = ground.ink?.[0] || [0.4, 0.4, 0.4], plain = LOOKS.pieces?.[style.letfield], pale = plain ? light(plain.hex) : !['maple', 'pine', 'oak'].includes(style.letfield) ? c[1] > 0.3 : true, key = 'letters' + pale;
     return { key, w: PX * N, h: PX * N, box: [-HALF, size.z - HALF, HALF * 2, HALF * 2], top: -1, draw: x => {
       x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < R.CELLS; i++) { const k = R.BONUS[i], a = i % N * PX, b = Math.floor(i / N) * PX; if (k === '.') continue; const ink = dim(R.SET.colours[k]) ? '#fbf6ea' : '#2b2320'; x.fillStyle = R.SET.colours[k]; x.fillRect(a, b, PX, PX);
         // Little teeth that point out of the square: two on each side for a double, three for a triple.
@@ -80,8 +80,9 @@ const LettersBoard = (() => {
 
   // ---- pictures ----
   const lay = (word, at, d) => [...word].map((c, i) => tileAt(spot(at + d * i), R.code(c), at + i * 3, yaw(Math.sin(at + i * 2.7) * 0.025))), stand = (word, seat = 0) => [...word].map((c, i) => { const { p, q } = onRack(seat, i); return tileAt(p, c === '_' ? 0 : R.code(c), i * 5 + 2, q); });
-  const sample = () => ({ list: [...board([0]), ...lay('tile', 198, 1), ...stand('letters')], eye: [-2.4, 3.9, 8.9], at: [-1.35, 0, 4.55], fov: 0.40 });
-  const front = () => ({ list: [...board([0]), ...lay('games', 110, 1), ...lay('hed', 129, 15), ...lay('woo', 156, 1), ...lay('en', 160, 1), ...lay('t', 98, 1), ...lay('a', 128, 1), ...lay('p', 96, 1), ...lay('w', 126, 1), ...stand('winnies')], eye: [-1.9, 5.7, 9.6], at: [-0.35, 0, 2.0], fov: 0.56 });
+  const usual = fn => () => { const was = SEATS[0].lean; SEATS[0].lean = MINE; const out = fn(); SEATS[0].lean = was; return out; }; // however you're looking at yours
+  const sample = usual(() => ({ list: [...board([0]), ...lay('tile', 198, 1), ...stand('letters')], eye: [-2.4, 3.9, 8.9], at: [-1.35, 0, 4.55], fov: 0.40 }));
+  const front = usual(() => ({ list: [...board([0]), ...lay('games', 110, 1), ...lay('hed', 129, 15), ...lay('woo', 156, 1), ...lay('en', 160, 1), ...lay('t', 98, 1), ...lay('a', 128, 1), ...lay('p', 96, 1), ...lay('w', 126, 1), ...stand('winnies')], eye: [-1.9, 5.7, 9.6], at: [-0.35, 0, 2.0], fov: 0.56 }));
   let around = [0]; const corners = () => [[-size.hx, 0.4, size.z - size.hz], [size.hx, 0.4, size.z - size.hz], [-LONG, TABLE_Y, 6.05], [LONG, TABLE_Y, 6.05], [BAG[0] - 0.7, TABLE_Y, BAG[1] + 0.7], ...(around.includes(2) ? [[0, 0.4, -6.2]] : []), ...(around.includes(3) ? [[6.2, 0.4, size.z]] : [])];
-  return { cells: { cell: PW, cols: COLS, rows: ROWS }, size, CELL, TILE, H, BAG, pitch: [1.16, 0.84], corners, sample, front, board, spot, under, tileAt, faceOf, printOf, onRack, inBag, byBag, markAt, sheet, light, STEP, SEATS, tall: 0.5, set around(l) { around = l; } };
+  return { cells: { cell: PW, cols: COLS, rows: ROWS }, size, CELL, TILE, H, BAG, pitch: [1.16, 0.84], corners, sample, front, board, spot, under, tileAt, faceOf, printOf, onRack, inBag, byBag, markAt, sheet, light, STEP, SEATS, tall: 0.5, set around(l) { around = l; }, get lean() { return SEATS[0].lean; }, set lean(v) { SEATS[0].lean = v; }, MINE, LAID };
 })();

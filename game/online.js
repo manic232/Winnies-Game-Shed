@@ -104,9 +104,10 @@ const Online = (() => {
 
   // ---- talking ----
   Link.on.open = () => {
-    const by = who(); Link.send({ t: 'hi', v: V, uid: net.uid, name: by.name, colour: by.colour, rules: app.rules(), ...(mode === 'code' ? { secret } : {}), have: Object.entries(net.games).filter(([, x]) => x.log).map(([key, x]) => ({ key, n: x.log.length, over: !!x.over })) });
+    const by = who(); Link.send({ t: 'hi', v: V, uid: net.uid, name: by.name, colour: by.colour, rules: app.rules(), chat: 1, ...(mode === 'code' ? { secret } : {}), have: Object.entries(net.games).filter(([, x]) => x.log).map(([key, x]) => ({ key, n: x.log.length, over: !!x.over })) });
   };
   Link.on.close = () => { const f = friend; answer(false); if (mode !== 'on' || !f) return; seek(f); }; // it was cut off, so both sides look for each other again
+  let talks = false; // whether their copy can chat, as older ones can't
   let theirs = {}; // which rules their games go by, where that isn't the same in every copy
   const SAYS = {
     hi(m) {
@@ -114,7 +115,7 @@ const Online = (() => {
       if (m.v !== V) { const newer = m.v > V; Link.send({ t: 'old' }); step++; Link.drop(); Link.leave(); return set('off', newer ? 'Your friend has a newer version of the Game Shed. You both need the same one.' : 'Your friend has an older version of the Game Shed. You both need the same one.'); }
       const uid = /^[0-9a-f]{16}$/.test(m.uid) ? m.uid : '', name = clean(m.name) || 'Friend', mine = mode === 'seeking' ? friend.secret : mode === 'code' ? secret : /^[0-9a-f]{24}$/.test(m.secret) ? m.secret : ''; if (!uid || !mine || mode === 'seeking' && friend.id !== 'net-' + uid) { step++; Link.drop(); Link.leave(); return set('off', 'That didn’t work. Please try again with a new code.'); }
       let f = net.friends.find(x => x.id === 'net-' + uid); if (!f) net.friends.push(f = { id: 'net-' + uid, level: 'online' }); if (mode !== 'seeking') Object.assign(f, { secret: mine, side: mode === 'code' ? 'a' : 'b' });
-      Object.assign(f, { name, colour: app.colours.includes(m.colour) ? m.colour : 'blue' }); friend = f; theirs = m.rules && typeof m.rules === 'object' ? m.rules : {}; step++; Link.leave(); app.save(); set('on', ''); app.changed(true);
+      Object.assign(f, { name, colour: app.colours.includes(m.colour) ? m.colour : 'blue' }); friend = f; talks = m.chat === 1; theirs = m.rules && typeof m.rules === 'object' ? m.rules : {}; step++; Link.leave(); app.save(); set('on', ''); app.changed(true);
       const have = (Array.isArray(m.have) ? m.have : []).filter(x => x && typeof x.key === 'string' && Number.isInteger(x.n)).slice(0, 20);
       for (const x of have) { const g = Object.hasOwn(net.games, x.key) && net.games[x.key]; if (!g || g.who !== f.id || !g.log) { if (!x.over) Link.send({ t: 'gone', key: x.key }); } else for (let n = Math.max(0, x.n); n < g.log.length; n++) Link.send({ t: 'act', key: x.key, n, act: g.log[n] }); }
       for (const [key, g] of Object.entries(net.games)) if (g.who === f.id && !g.over && !have.some(x => x.key === key)) gone(key);
@@ -132,6 +133,7 @@ const Online = (() => {
       if (!Array.isArray(m.act) || typeof m.act[0] !== 'string' || !Number.isInteger(m.n) || m.n < 0 || m.n > 5000 || typeof m.key !== 'string') return; const x = Object.hasOwn(net.games, m.key) ? net.games[m.key] : null; if (x && (x.who !== friend?.id || !x.log || m.n < x.log.length) || !x && given?.key !== m.key) return;
       (inbox[m.key] ??= [])[m.n] = m.act; hand(); app.changed();
     },
+    chat(m) { Chat.heard(clean(m.text, Chat.MOST)); },
     gone(m) { if (typeof m.key === 'string') gone(m.key); },
     offer(m) { const g = waiter?.g; if (!g || g.net !== m.key || of(g)?.log.length !== m.n) return Link.send({ t: 'reply', key: m.key, yes: false }); app.ask(`${friend.name} offers a draw`, 'If you agree, the game ends now and nobody wins.', 'Agree a draw').then(yes => Link.send({ t: 'reply', key: m.key, yes })); },
     reply(m) { if (offered?.key === m.key) { const o = offered; offered = null; o.done(m.yes === true); } },
@@ -179,8 +181,8 @@ const Online = (() => {
   // ---- the window ----
   function open(say) { if (say) word = say; const d = $('onlineDialog'); draw(); if (!d.open) d.showModal(); }
   function draw() {
-    if (!$) return; const on = mode === 'on', busy = mode === 'joining' || mode === 'seeking'; $('onlineSay').textContent = on ? `You’re connected to ${friend.name}. Now either of you can pick a game, then choose the other under “Friends online”.` : word; $('onlineSay').classList.toggle('good', on);
-    $('onlineCode').textContent = mode === 'code' && code ? shown(code) : ''; $('onlineCode').hidden = !(mode === 'code' && code); $('onlineRead').hidden = $('onlineCode').hidden; $('onlineGet').hidden = mode === 'code'; $('onlineGet').disabled = busy; $('onlineJoin').disabled = busy || !!asking; $('onlineTyped').disabled = busy; $('onlineNew').hidden = on; $('onlineStop').hidden = mode === 'off'; $('onlineStop').textContent = on ? 'Disconnect' : 'Stop looking';
+    if (!$) return; if (friend) Chat.update(friend, mode === 'on' ? talks ? 'on' : 'old' : mode === 'seeking' ? 'lost' : 'gone'); const on = mode === 'on', busy = mode === 'joining' || mode === 'seeking'; $('onlineSay').textContent = on ? `You’re connected to ${friend.name}. Now either of you can pick a game, then choose the other under “Friends online”.` : word; $('onlineSay').classList.toggle('good', on);
+    $('onlineCode').textContent = mode === 'code' && code ? shown(code) : ''; $('onlineCode').hidden = !(mode === 'code' && code); $('onlineRead').hidden = $('onlineCode').hidden; $('onlineGet').hidden = mode === 'code'; $('onlineGet').disabled = busy; $('onlineJoin').disabled = busy || !!asking; $('onlineTyped').disabled = busy; $('onlineNew').hidden = on; $('onlineStop').hidden = mode === 'off'; $('onlineStop').textContent = on ? 'Disconnect' : 'Stop looking'; $('onlineCancel').hidden = on;
     const { el } = app; $('onlineFriendsTitle').hidden = !net.friends.length; $('onlineFriends').replaceChildren(...net.friends.map(f => { const here = linked(f.id), b = el('button', { type: 'button', textContent: here ? 'Connected' : mode === 'seeking' && friend === f ? 'Looking…' : 'Connect', disabled: on || busy, onclick: () => { if (named()) seek(f); } }), r = el('button', { type: 'button', className: 'small', textContent: 'Remove', onclick: () => app.remove(f) }); b.setAttribute('aria-label', `Connect to ${f.name}`); r.setAttribute('aria-label', `Remove ${f.name}`); return el('li', {}, el('span', { className: 'name', textContent: f.name }), b, r); }));
     app.changed();
   }
@@ -188,13 +190,13 @@ const Online = (() => {
     const n = clean($('onlineName').value); if (!n) { word = 'Type your name first, so your friend knows it’s you.'; draw(); $('onlineName').focus(); return false; } net.me = app.personCalled(n).id; app.save(); return true;
   }
   function init(a) {
-    app = a; $ = a.$; net = a.net; net.uid ||= hex(8); ready = true;
-    $('onlineGet').onclick = () => { if (named()) host(); }; $('onlineForm').onsubmit = e => { e.preventDefault(); if (named()) join($('onlineTyped').value); }; $('onlineStop').onclick = () => stop();
+    app = a; $ = a.$; net = a.net; net.uid ||= hex(8); ready = true; Chat.init({ send: text => Link.send({ t: 'chat', text }), spot: net.chat ??= {}, keep: app.write });
+    $('onlineGet').onclick = () => { if (named()) host(); }; $('onlineForm').onsubmit = e => { e.preventDefault(); if (named()) join($('onlineTyped').value); }; $('onlineStop').onclick = () => stop(); $('onlineCancel').onclick = () => { stop(); $('onlineDialog').close(); }; // Cancel gives up looking as well, where Done carries on looking for someone you've played before
     $('onlineTyped').oninput = e => { const d = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = d.length > 4 ? shown(d) : d; };
     $('onlineDialog').addEventListener('close', () => { if (!$('onlineDialog').open && mode !== 'on' && mode !== 'seeking') { stop(); word = ''; } });
     addEventListener('pagehide', () => { if (Link.live) Link.send({ t: 'bye' }); }); check();
   }
   function show() { word = mode === 'on' ? '' : word; $('onlineName').value = who().id ? who().name : ''; open(); }
-  function forget(f) { if (friend === f) stop(); net.friends = net.friends.filter(x => x !== f); for (const [k, x] of Object.entries(net.games)) if (x.who === f.id) delete net.games[k]; draw(); }
+  function forget(f) { if (friend === f) stop(); Chat.forget(f.id); net.friends = net.friends.filter(x => x !== f); for (const [k, x] of Object.entries(net.games)) if (x.who === f.id) delete net.games[k]; draw(); }
   return { init, show, open, far, isFriend, agree, begun, did, turn, offer, quit, check, forget, linked, seek, wrong, get friends() { return net?.friends || []; }, get mode() { return mode; }, get friend() { return friend; } };
 })();

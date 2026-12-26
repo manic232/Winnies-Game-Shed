@@ -3,6 +3,7 @@ Games.add('dots', {
   title: 'Dots and Boxes', files: ['dots.js', 'dots-rules.js'],
   make: app => Dots(app),
   table: [0, 'board', 'frame'],
+  above: true,
   way: '#playPad',
   parts: ['table', 'tablewood'],
   defaults: { dotSize: 'medium', dotColours: true, dotPencil: true, dotPencils: {}, dotHint: false, undoDots: false },

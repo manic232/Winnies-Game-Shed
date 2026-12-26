@@ -243,8 +243,8 @@ const Draughts = app => {
     document.body.classList.add('dragging'); requestAnimationFrame(t => follow(t, t - 16, drag));
   }
   function aimed(d) { // the place under the pointer: the piece rises straight up from there
-    const [x, z] = Table3D.fromScreen(d.x, d.y, d.level), keep = (a, b) => Math.max(-b, Math.min(b, a));
-    return [BOARD.x + keep(x + d.off[0] - BOARD.x, BOARD.hx + 2), BOARD.z + keep(z + d.off[1] - BOARD.z, BOARD.hz + 1.2)];
+    const [x, z] = Table3D.fromScreen(d.x, d.y, d.level);
+    return Table3D.onCloth([x + d.off[0], z + d.off[1]]);
   }
   function follow(now, before, d) { // each frame, the piece catches up with the pointer, and rises over anything in its way
     if (drag !== d) return;

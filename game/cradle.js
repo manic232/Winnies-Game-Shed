@@ -8,7 +8,8 @@ const Cradle = (() => {
   // went in, and each knock loses a little: hardly anything from a hard one, and nearly all of a gentle one, so gentle ones
   // stick together. The balls hang very slightly too close and lean on each other, which slowly sets the middle ones swaying.
   // After about 25 seconds all five are swaying together, and they go on doing that for a good while.
-  const { drop: L } = Props.CRADLE, N = 5, STEP = 0.0005, // seconds
+  const L = 1.85, N = 5, STEP = 0.0005, // seconds
+    // L: how long the strings are, in the units that the knocks were measured in
     PULL = 73.4, // how hard they swing back: a full swing takes about three quarters of a second
     AIR = 0.0567, DRAG = 0.0095, STICK = 0.75, LEAN = 0.0022, SPREAD = 0.034, REACH = 1.05; // AIR and DRAG: what slows them down in between. STICK: a knock gentler than this doesn't bounce. LEAN: how far each one is pushed from where it would hang by itself. SPREAD: how much a hard knock opens up the ones that stay together. REACH: as far as one can be pulled out
   function make() {

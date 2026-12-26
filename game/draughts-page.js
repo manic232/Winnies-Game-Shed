@@ -3,6 +3,7 @@ Games.add('draughts', {
   title: 'Draughts', files: ['draughts.js', 'draughts-rules.js'],
   make: app => Draughts(app),
   table: [1, 'board', 'frame'],
+  above: true,
   facts: ['2', '6+', '20'], cover: c => Table3D.boardPortrait(c),
   parts: ['board', 'frame', 'dark', 'light', 'table', 'tablewood'], styles: { board: 'Board', frame: 'Board frame', dark: 'Dark pieces', light: 'Light pieces' },
   defaults: { moves: false, draughtsOwn: true, undoMove: false, swap: true },

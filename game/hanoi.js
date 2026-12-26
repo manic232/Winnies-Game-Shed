@@ -100,7 +100,7 @@ const Hanoi = app => {
   }
   $('hanoiGiveUp').onclick = async () => { if (!canPlay() || !await ask('Give up this game?', 'It won’t count in the results.', 'Give up') || !canPlay()) return; run++; g = data.current = null; save(); lay(); refresh(); app.layout(); app.openPlayers(); };
   const again = () => { if (!g) app.openPlayers(); else if (over && !busy) start(g.ids); }; $('hanoiAgain').onclick = again;
-  const choices = made => [el('legend', { textContent: 'The set' }), ...[['hanoidiscs', 'Discs'], ['hanoiothers', 'Every other disc'], ['hanoibase', 'Base and posts']].map(([part, name]) => el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: name })), ...made(part, name)))];
+  const choices = made => [el('legend', { textContent: 'The set' }), ...[['hanoidiscs', 'Disc set one'], ['hanoiothers', 'Disc set two'], ['hanoibase', 'Base and posts']].map(([part, name]) => el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: name })), ...made(part, name)))];
 
   // ---- starting ----
   async function start(ids) { // the tower's built again, from the bottom up. Any that are there already stay put

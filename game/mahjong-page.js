@@ -3,6 +3,7 @@ Games.add('mahjong', {
   title: 'Mahjong', files: ['mahjong.js', 'mahjong-rules.js', 'mahjongset.js'],
   make: app => Mahjong(app),
   table: [0, 'mahfield', 'mahframe'], scene: () => MahjongSet,
+  above: true,
   facts: ['1', '8+', '15'],
   parts: ['mahtiles', 'mahbacks', 'mahfield', 'mahframe', 'table', 'tablewood'], styles: { mahtiles: 'Tiles', mahbacks: 'Backs of the tiles', mahfield: 'Playing surface', mahframe: 'Board frame' },
   defaults: { mahBoard: 'turtle', mahFree: false, mahHint: false, mahStuck: false, undoMah: false },

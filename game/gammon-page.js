@@ -3,6 +3,7 @@ Games.add('gammon', {
   title: 'Backgammon', files: ['gammon.js', 'gammon-rules.js', 'gammonboard.js'],
   make: app => Gammon(app),
   table: [0, 'gamfield', 'gamrail'],
+  above: true,
   facts: ['2', '8+', '20'], cover: (c, ivory) => Table3D.gammonPortrait(c, ivory),
   parts: ['gamfield', 'gampoints', 'gamrail', 'gamfirst', 'gamsecond', 'table', 'tablewood'], styles: { gamfield: 'Playing surface', gampoints: 'Points', gamrail: 'Board frame', gamfirst: 'First checkers', gamsecond: 'Second checkers' },
   defaults: { gamTo: 1, gamCube: false, gamHint: false },

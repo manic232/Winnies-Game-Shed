@@ -24,7 +24,7 @@ const Weather = (() => {
   const seen_ = () => { const { w, h, outlook: { x: a, y: b, tilt: [p, q, r, s] = [1, 0, 0, 1] } } = glass, det = p * s - q * r || 1, at = [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => [a + (s * (x - a) - r * (y - b)) / det, b + (p * (y - b) - q * (x - a)) / det]); return [Math.min, Math.max].flatMap(f => [0, 1].map(i => f(...at.map(v => v[i])))); };
   function place(panes, holes = [], outlook, sight) { // holes: where something's in front of the glass, outlook: where the village is behind it, and sight: the part of the page that's in the picture
     if (!panes) { hide(); return; }
-    const [xs, ys] = [0, 1].map(i => panes[0].map(p => p[i])), l = Math.floor(Math.min(...xs)), t = Math.floor(Math.min(...ys)), w = Math.ceil(Math.max(...xs)) - l, h = Math.ceil(Math.max(...ys)) - t, k = devicePixelRatio * Shed.zoom, was = glass || last;
+    const [xs, ys] = [0, 1].map(i => panes[0].map(p => p[i])), l = Math.floor(Math.min(...xs)), t = Math.floor(Math.min(...ys)), w = Math.ceil(Math.max(...xs)) - l, h = Math.ceil(Math.max(...ys)) - t, k = devicePixelRatio * Shed.zoom * Quality.k, was = glass || last;
     const L = Math.max(l, Math.floor(sight[0])), T = Math.max(t, Math.floor(sight[1])), W = Math.min(l + w, Math.ceil(sight[2])) - L, H = Math.min(t + h, Math.ceil(sight[3])) - T; if (W < 2 || H < 2) { hide(); return; } // only as much of it as we can see
     if (was && was.h !== h) for (const d of [...beads, ...runs]) { const a = w / was.w, b = h / was.h; d.x *= a; d.y *= b; d.r *= b; if (d.from !== undefined) d.from *= b; } // the drops stay where they are on the glass
     glass = { w, h, at: [L - l, T - t], outlook: outlook && { ...outlook, x: outlook.x - l, y: outlook.y - t }, ...Object.fromEntries(Object.entries({ panes, holes }).map(([k, list]) => [k, list.map(p => p.map(([a, b]) => [a - l, b - t]))])) }; canvas.hidden = false; foot = outlook ? Math.max(780, (seen_()[3] - glass.outlook.y) / outlook.k + 12) : 780; // from the table we look down through it, and see more of the garden
@@ -68,7 +68,7 @@ const Weather = (() => {
   const lit = () => !calm.matches && glass.outlook && evening > 0.6 && Daylight.special() === 'bonfire'; // when there are fireworks
   const part = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }; // the same for each drop every time
   function draw(t, dt) {
-    const { w, h, panes, holes } = glass, k = devicePixelRatio * Shed.zoom, size = h / 330, dim = 1 - 0.45 * evening;
+    const { w, h, panes, holes } = glass, k = devicePixelRatio * Shed.zoom * Quality.k, size = h / 330, dim = 1 - 0.45 * evening;
     x.setTransform(k, 0, 0, k, -glass.at[0] * k, -glass.at[1] * k); x.clearRect(0, 0, w, h); const show = lit(), alive = Life.moving && !!glass.outlook; if (!show && !alive && !level && !beads.length && !flakes.some(f => f.on)) return; x.save();
     for (const p of panes) { x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.clip(); }
     for (const p of holes) { x.beginPath(); x.rect(-9, -9, w + 18, h + 18); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.clip('evenodd'); }
@@ -96,7 +96,7 @@ const Weather = (() => {
       for (const b of beads) bead(b, 0.8 * b.a);
       for (const r of runs) { const g = x.createLinearGradient(0, Math.max(r.from, r.y - 90 * size), 0, r.y); g.addColorStop(0, 'rgba(230, 238, 244, 0)'); g.addColorStop(1, 'rgba(230, 238, 244, 0.42)'); x.globalAlpha = dim; x.strokeStyle = g; x.lineWidth = r.r * 1.1; x.beginPath(); for (let y = Math.max(r.from, r.y - 90 * size); y <= r.y; y += 5) x.lineTo(r.x + Math.sin(y * 0.07 / size + r.sway) * 0.9, y); x.stroke(); bead(r, 1); }
     } else {
-      if (o) for (const f of flakes) if (f.on) { const s = LENS / f.d, [dx, dy] = drift(o, f.d), r = Math.min(f.size * s * o.k, whole ? h / 90 : 999), big = Math.max(1.1, r); x.globalAlpha = Math.min(0.92, 0.95 * Math.max(0.5, Math.min(1, r / big + 0.2))) * dim; x.drawImage(flake, X(f.x + dx + Math.sin(f.phase) * 0.22 * s) - big, Y(f.y + dy) - big, big * 2, big * 2); } // soft edges look smaller, so each is drawn twice as big
+      if (o) for (const f of flakes) if (f.on) { const s = LENS / f.d, [dx, dy] = drift(o, f.d), n = f.size * s * o.k, r = whole ? n * 13 / (n + 13) : Math.min(n, 7.3), big = Math.max(1.1, r); x.globalAlpha = Math.min(0.92, 0.95 * Math.max(0.5, Math.min(1, r / big + 0.2))) * dim; x.drawImage(flake, X(f.x + dx + Math.sin(f.phase) * 0.22 * s) - big, Y(f.y + dy) - big, big * 2, big * 2); } // soft edges look smaller, so each is drawn twice as big
       if (o) x.restore();
     }
     x.restore();

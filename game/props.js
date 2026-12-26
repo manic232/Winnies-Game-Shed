@@ -2,7 +2,7 @@
 // Each returns { v, idx } in table3d.js's scenery layout:
 // position, normal, then the material number and two spare values.
 const Props = (() => {
-  const CHROME = 3, BLACK = 4, CORD = 5, MUG = 6, COFFEE = 7;
+  const CHROME = 3, BLACK = 4, LINE = 5;
   const V = {
     add: (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
     norm: a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
@@ -56,25 +56,31 @@ const Props = (() => {
     }
   }
 
-  // ---- Newton's cradle: balls hang from `PIVOT` high, between two rails ----
-  const CRADLE = { pivot: 2.85, drop: 1.85, rail: 0.95, ball: 0.36, size: 0.80 }; // before it's made its proper size
+  // ---- Newton's cradle ---- Michael's own one, measured in millimetres: `size` makes them table3d.js's units, where the table's as high as a real one.
+  const CRADLE = { size: CARDTABLE.K / 470, base: [178, 12, 115], high: 160, wide: 155, rail: 46, wire: 2.3, ball: 10, gap: 10 }; // high and wide: the frame, over the base; rail: how far each side of it is from the middle; ball: half a ball; gap: how far off the base they hang
+  CRADLE.pivot = CRADLE.base[1] + CRADLE.high - CRADLE.wire; CRADLE.drop = CRADLE.pivot - CRADLE.base[1] - CRADLE.gap - CRADLE.ball;
   function cradleFrame() {
-    const s = shape(), W = 1.85, r = 0.4;
-    slab(s, [0, 0.13, 0], [2.1, 0.13, 1.2], 0.06, BLACK);
+    const s = shape(), W = CRADLE.wide / 2 - CRADLE.wire, r = 15, [bw, bh, bd] = CRADLE.base, foot = bh - 2;
+    slab(s, [0, bh / 2, 0], [bw / 2, bh / 2, bd / 2], 2.2, BLACK);
     for (const z of [-CRADLE.rail, CRADLE.rail]) {
-      const p = [[-W, 0.2, z]];
+      const p = [[-W, foot, z]];
       for (const [cx, from] of [[-W + r, Math.PI], [W - r, Math.PI / 2]]) for (let i = 0; i <= 10; i++) {
         const a = from - i / 10 * Math.PI / 2; p.push([cx + Math.cos(a) * r, CRADLE.pivot - r + Math.sin(a) * r, z]);
       }
-      p.push([W, 0.2, z]);
-      tube(s, p, 0.06, CHROME);
+      p.push([W, foot, z]);
+      tube(s, p, CRADLE.wire, CHROME);
     }
     return s;
   }
+  // The ball, with a little steel tube on top of it. The line comes down from one side of the frame, goes through the tube, and up to the other.
   function cradleBall() { // origin at the pivot
-    const s = shape();
+    const s = shape(), top = -CRADLE.drop + CRADLE.ball + 0.75, half = 2.5, r = 1.35;
     ball(s, [0, -CRADLE.drop, 0], CRADLE.ball, CHROME, 1, 40);
-    for (const z of [-1, 1]) tube(s, [[0, 0, z * CRADLE.rail], [0, -CRADLE.drop + CRADLE.ball * 0.95, z * 0.04]], 0.016, CORD);
+    tube(s, [[0, top, -half], [0, top, half]], r, CHROME);
+    for (const z of [-1, 1]) { // its open ends
+      const start = s.v.length / 9; for (const [q, m] of [[r, CHROME], [r * 0.66, CHROME], [r * 0.66, BLACK], [0, BLACK]]) for (let j = 0; j <= 12; j++) { const a = j / 12 * Math.PI * 2 * z; point(s, [Math.cos(a) * q, top + Math.sin(a) * q, z * half], [0, 0, z], m); } grid(s, start, 4, 13);
+      tube(s, [[0, 0, z * CRADLE.rail], [0, top, z * half]], 0.28, LINE);
+    }
     return s;
   }
 

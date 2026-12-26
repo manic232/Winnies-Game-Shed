@@ -83,9 +83,9 @@ button:disabled { cursor: default; }
 #page { position: relative; isolation: isolate; }
 #page:has(#sheet:empty) { display: none; }
 #page canvas { position: absolute; pointer-events: none; }
-#pageUnder { left: -40px; top: -40px; width: calc(100% + 80px); height: calc(100% + 80px); z-index: -1; }
+#pageUnder { left: calc(-40px * var(--k, 1)); top: calc(-40px * var(--k, 1)); width: calc(100% + 80px * var(--k, 1)); height: calc(100% + 80px * var(--k, 1)); z-index: -1; } /* --k: see draw() in paper.js */
 #pageOver { inset: 0; width: 100%; height: 100%; mix-blend-mode: hard-light; }
-#pageEar { position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; pointer-events: none; clip-path: polygon(0 0, 100% 3%, 3% 100%); background: var(--fibre), linear-gradient(135deg, var(--paper-2), var(--paper) 22%, var(--paper-lit) 40%, var(--paper-2) 50%); }
+#pageEar { position: absolute; right: 0; bottom: 0; width: calc(24px * var(--k, 1)); height: calc(24px * var(--k, 1)); pointer-events: none; clip-path: polygon(0 0, 100% 3%, 3% 100%); background: var(--fibre), linear-gradient(135deg, var(--paper-2), var(--paper) 22%, var(--paper-lit) 40%, var(--paper-2) 50%); }
 #sheet { padding: 14px 16px 16px; }
 #sheet table { border-collapse: collapse; font-size: calc(var(--row) * .44); }
 #sheet tr { height: var(--row); }
@@ -223,7 +223,7 @@ dialog footer button, .twoWays button, .looks button, #playerForm button[type=su
 .danger:hover:enabled { background: var(--red); color: #fff; }
 .danger:disabled { opacity: .4; }
 #scoresDialog footer { justify-content: space-between; }
-.note { color: var(--ink-soft); }
+.note { color: var(--ink-soft); } fieldset > .note { margin: -2px 0 6px; } .tableLooks .note { margin: 0 0 2px; }
 .error { margin: 10px 0 0; color: var(--red); font-weight: 600; }
 .error:empty, .note:empty { display: none; }
 
@@ -278,6 +278,8 @@ legend { padding: 0; margin-bottom: 6px; }
 .setting.slider output { flex: none; width: 2.6em; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .checking { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 4px 0 12px; } .checking button { min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; } #updateState { color: var(--ink-soft); }
+/* General settings is in groups, each with a heading and a line of its own, and no lines in between */
+.group { margin-bottom: 26px; break-inside: avoid; } #settingsDialog .group h3 { margin: 0 0 8px; padding-bottom: 7px; border-bottom: 1.5px solid var(--ink-soft); font-size: 21px; line-height: 1.2; } .group .setting { padding: 9px 0; border-top: 0; } .group .note { margin: 0 0 6px; } .group .setting > button { flex: none; min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; }
 .recording { padding: 0 0 14px 36px; color: var(--ink-soft); }
 .recording p { margin: 0 0 8px; overflow-wrap: anywhere; }
 .recording button { min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; }
@@ -291,7 +293,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .setting em { display: block; font-style: normal; color: var(--red); }
 .setting em:empty { display: none; }
 .setting.locked { cursor: default; }
-.setting.locked b, .setting.locked input { opacity: .45; }
+.setting.locked b, .setting.locked input, .setting.locked select { opacity: .45; }
 
 /* ---- the list of games: inside the shed. shed.js paints the wood behind all this, to fit ---- */
 #homeDialog { outline: none; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border-radius: 0; color: #fbf3df; background: #4a3220; box-shadow: none; }
@@ -331,8 +333,8 @@ legend { padding: 0; margin-bottom: 6px; }
 .turned { background: linear-gradient(#0000 95%, #0005 95.2%), linear-gradient(90deg, #0000 64.8%, #0009 65%, #0007 67.2%, #0006 67.4%, #0003 85%), linear-gradient(#7a5738, #5d4129); }
 .room:not(.painted) #spider { opacity: 0; }
 #homeDialog { outline: none; scrollbar-color: #6b4527 #1c110a; }
-#spider { position: absolute; left: 0; top: 0; width: 480px; height: 330px; pointer-events: none; transform: translateZ(3px); }
-.turned #spider { transform: translateZ(3px) scaleX(-1); }
+#spider { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; } /* over the words on the sign */
+.room .veil { position: absolute; pointer-events: none; }
 /* Boxes get smaller once there are five or more things on the shelves, so that four or five fit on each. */
 .shelf { --box: 220px; display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--box), 1fr)); gap: 112px 26px; align-items: end; text-align: left; }
 .shelf:has(> :nth-child(5)) { --box: 198px; }
@@ -404,8 +406,8 @@ legend { padding: 0; margin-bottom: 6px; }
 #close { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .place { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: opacity .3s; }
 .place { width: 300px; height: 300px; background: none; }
-.room:has(#playOut:hover) #playKlondike { box-shadow: 0 0 22px 4px #ffcf7a55; } #playDarts { border-radius: 50%; } #playKlondike { border-radius: 14px; } #playPack, #playPad, #playHanoi { border-radius: 6px; }
-.place:not(#playPack, #playPad, #playHanoi, #lookOut):hover, .place:focus-visible { box-shadow: 0 0 22px 4px #ffcf7a55; outline: none; } /* the things on the windowsill lift up instead: see shed.js */
+.room:has(#playOut:hover) #playKlondike { box-shadow: 0 0 22px 4px #ffcf7a55; } #playDarts { border-radius: 50%; } #playKlondike { border-radius: 14px; } #playPack, #playPad, #playHanoi, #playBox { border-radius: 6px; }
+.place:not(#playPack, #playPad, #playHanoi, #playBox, #lookOut):hover, .place:focus-visible { box-shadow: 0 0 22px 4px #ffcf7a55; outline: none; } /* the things on the windowsill lift up instead, and so does the box that's leaning on the wall: see shed.js */
 .place:focus-visible { box-shadow: 0 0 0 5px #4aa3ff, 0 0 26px 8px #4aa3ff99; }
 .room:not(.turned) > .place, .place[hidden] { display: none; }
 .near > .place { opacity: 0; }
@@ -567,6 +569,22 @@ figcaption b { color: var(--ink); }
 #onlineFriends button { padding: 6px 8px; border-radius: 6px; }
 #netNote { margin: 0; padding: 4px 6px 4px 14px; border-radius: 8px; background: #000000b0; color: #fff3df; font-size: 16px; }
 #netNote button { margin-left: 8px; padding: 5px 11px; border-radius: 6px; background: #ffc94a; color: #2a1c05; font-weight: 600; }
+
+/* The chat. It's in front of everything, and where it goes is up to you: see chat.js */
+#chat { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: var(--ink); font-size: 16px; }
+#chatOpen { display: flex; align-items: center; gap: 9px; max-width: min(320px, calc(100vw - 20px)); padding: 9px 14px; border-radius: 8px; background: #20150df0; color: #fff3df; box-shadow: 0 2px 10px #0009; touch-action: none; }
+#chatOpen:hover { background: #4a321f; }
+#chatOpen .said { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #chatOpen b { min-width: 22px; padding: 1px 6px; border-radius: 11px; background: #ffc94a; color: #2a1c05; text-align: center; }
+#chatWindow { display: flex; flex-direction: column; width: min(310px, calc(100vw - 20px)); height: min(350px, calc(100dvh - 20px)); border-radius: 5px; background: var(--fibre), var(--paper); box-shadow: 0 10px 36px #000b; }
+#chatTop { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--rule); cursor: move; touch-action: none; }
+#chatTop h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chatClose { width: 34px; height: 32px; padding: 0; border-radius: 6px; font-size: 23px; line-height: 1; } #chatClose:hover { background: #0001; }
+#chatLog { flex: 1; min-height: 0; padding: 10px 12px; overflow-y: auto; user-select: text; cursor: auto; }
+#chatLog p { width: fit-content; max-width: 88%; margin: 0 0 7px; padding: 5px 11px; border-radius: 10px 10px 10px 2px; background: #e9dfc2; overflow-wrap: anywhere; } #chatLog .mine { margin-left: auto; border-radius: 10px 10px 2px 10px; background: #bfe3bd; }
+#chatLog .by { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#chatSay { margin: 0; padding: 8px 14px; background: #ffe87377; font-size: 15px; } #chatSay:empty { display: none; }
+#chatForm { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-top: 1px solid var(--rule); }
+#chatText { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 6px; background: #fffdf4; } #chatSend { padding: 0 14px; border-radius: 6px; background: #ffc94a; color: #2a1c05; font-weight: 600; } #chatForm :disabled { opacity: .5; }
 
 /* For leaving full screen: a tab that comes down from the top of the screen when the mouse is up there. It has the same icon as a window's own button. */
 #unfull { position: fixed; left: calc(50vw - 32px); right: auto; top: 0; z-index: 60; width: 64px; height: 46px; margin: 0; padding: 0; display: grid; place-items: center; border-radius: 0 0 12px 12px; background: #1c120be8; color: #fbf3df; box-shadow: 0 2px 8px #0009; }
