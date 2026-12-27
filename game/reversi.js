@@ -99,12 +99,12 @@ const Reversi = app => {
     return { winner: Math.sign(d - l), count: [d, l], how: `${why} ${d === l ? `It’s ${d} each.` : `${nameOf(d > l ? DARK : LIGHT)} has ${Math.max(d, l)} discs and ${nameOf(d > l ? LIGHT : DARK)} has ${Math.min(d, l)}.`}` };
   }
   function record(r) {
-    data.games.push({ date: Date.now(), ids: [...g.ids], winner: r.winner, count: r.count, moves: g.n, ...(r.resigned ? { resigned: 1 } : {}) });
+    data.games.push({ date: Date.now(), ids: [...g.ids], winner: r.winner, count: r.count, moves: g.n, ...(r.resigned ? { resigned: 1 } : {}), ...Hints.kept(g) });
     data.current = null; delete g.undo;
   }
   function finish(r) {
     over = true; busy = false; note = ''; refresh();
-    $('overTitle').textContent = r.winner ? `${nameOf(r.winner)} wins` : 'It’s a draw'; $('overNote').textContent = r.how;
+    $('overTitle').textContent = r.winner ? `${nameOf(r.winner)} wins` : 'It’s a draw'; $('overNote').textContent = r.how + Hints.note(data.games.at(-1), player);
     $('overList').replaceChildren(...(r.winner === LIGHT ? [LIGHT, DARK] : [DARK, LIGHT]).map(s => el('li', {}, counter(s), el('span', { className: 'name', textContent: nameOf(s) }), el('span', { className: 'flag plainFlag', textContent: `${r.count[s === DARK ? 0 : 1]} discs` }))));
     Sound.win(); if (r.winner && (!isCpu(r.winner) || isCpu(DARK) && isCpu(LIGHT))) confetti(220);
     $('overDialog').showModal();
@@ -182,9 +182,11 @@ const Reversi = app => {
     const i = on ? nextFrom(g.turn) : -1; pile.hidden = i < 0; if (i < 0) return;
     const p = g.discs[i].p, r = DISC.r + 0.05; shapeTo(pile, Array.from({ length: 12 }, (_, k) => k * Math.PI / 6).map(a => Table3D.toScreen([p[0] + Math.cos(a) * r, p[1] + (Math.sin(a) > 0 ? -DISC.h : DISC.h), p[2] + Math.sin(a) * r])), 101);
   }
+  const clue = Hints.of(app, { key: 'reversiClue', game: () => over ? null : g, who: () => idOf(g.turn), can: canPlay, at: () => board().join('') + g.turn, clear: () => { note = ''; }, refresh,
+    find: async () => { const got = await ReversiRules.ponder(board(), g.turn, 9), sq = got?.move?.sq ?? got?.move; return Number.isInteger(sq) ? { sq, word: 'Try a disc on the marked square.' } : null; } });
   function showHints() {
     if (!active) return; const can = canPlay() ? legal().map(m => m.sq) : [];
-    Table3D.setHints((set.showSquares ? can : set.discSpot ? can.filter(sq => sq === hover) : []).map(centre));
+    const c = clue.now(); Table3D.setHints((c ? [c.sq] : set.showSquares ? can : set.discSpot ? can.filter(sq => sq === hover) : []).map(centre));
   }
 
   // ---- the slip of paper, messages and buttons ----
@@ -208,14 +210,14 @@ const Reversi = app => {
     app.usePaper();
     $('revAgain').hidden = !!g && !over; $('revAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('reversi', g && over);
     $('revUndo').hidden = !g || over || busy || !g.undo; $('revResign').hidden = !g || over || !g.n || isCpu(DARK) && isCpu(LIGHT); $('revResign').disabled = !canPlay();
-    $('status').textContent = message(); showHints(); if (!app.fits()) placeButtons();
+    clue.show(); $('status').textContent = message(); showHints(); if (!app.fits()) placeButtons();
   }
   function message() {
     if (!g) return 'Choose who’s playing to start a game.';
     if (over) return 'Game over.';
     if (busy) return note;
     if (isCpu(g.turn)) return note || `${nameOf(g.turn)} is thinking…`;
-    return note || (drag?.live ? 'Drop it on a square where it traps a disc.' : `${nameOf(g.turn)}, it’s your turn.`);
+    return note || clue.word() || (drag?.live ? 'Drop it on a square where it traps a disc.' : `${nameOf(g.turn)}, it’s your turn.`);
   }
 
   $('revUndo').onclick = async () => {
@@ -270,7 +272,7 @@ const Reversi = app => {
       el('h3', { textContent: 'Player records' }),
       table([['Player', 1], ['Won'], ['Drawn'], ['Lost'], ['Won %'], ['Biggest win']], people.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.won, 'rw' + x.p.id), 'pts'), ...[x.drawn, x.lost, Math.round(x.won / x.n * 100), x.lead].map(v => cell(String(v)))))),
       el('h3', { textContent: 'Latest games' }),
-      table([['Dark', 1], ['Light', 1], ['Result', 1], ['Discs'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell(x.winner ? `${player(x.ids[x.winner === DARK ? 0 : 1]).name} won` : 'Draw', 'l'), cell(x.resigned ? 'Resigned' : x.count.join('–')), cell(day(x.date))))),
+      table([['Dark', 1], ['Light', 1], ['Result', 1], ['Discs'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell((x.winner ? `${player(x.ids[x.winner === DARK ? 0 : 1]).name} won` : 'Draw') + Hints.tag(x, player), 'l'), cell(x.resigned ? 'Resigned' : x.count.join('–')), cell(day(x.date))))),
     ];
   }
   const state = () => inPlay() ? `Carry on: ${nameOf(DARK)} and ${nameOf(LIGHT)}, move ${g.n + 1}` : '2 players, people or computers';

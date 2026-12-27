@@ -6,6 +6,7 @@ Games.add('dominoes', {
   above: true,
   facts: ['2–4', '6+', '20'], lid: '<i>Dominoes</i>', cover: c => Table3D.dominoPortrait(c),
   parts: ['bones', 'spots', 'table', 'tablewood'], styles: { bones: 'Dominoes', spots: 'Spots' },
+  hint: 'dominoClue',
   defaults: { dominoGame: 'draw', dominoOne: false, dominoPairs: false, dominoOwn: true, dominoHint: false, dominoStuck: false, dominoHide: true, undoDomino: false },
   options: [
     { id: 'setDominoOwn', key: 'dominoOwn', then: b => b.byHand(), read: b => b.own },
@@ -75,7 +76,7 @@ Games.add('dominoes', {
 
   <h3>Draw</h3>
   <ul>
-    <li>Whoever has the highest double starts the first round with it. After that, the lead passes to the left.</li>
+    <li>Whoever has the highest double starts the first round with it. After that, the lead passes to the left. If you’d rather choose who starts, pick somebody under <b>Who goes first</b> when you start a new game, and they can play whatever they like.</li>
     <li>If you can’t go, pick up spare dominoes until you can. The last two are never picked up, so when only those are left you knock and miss your turn.</li>
     <li>The round ends when someone has played their last domino. They score a point for every spot the others have left.</li>
     <li>If nobody can go, the round goes to whoever has the fewest spots left. They score what the others have, less their own. If it’s a tie, nobody scores.</li>

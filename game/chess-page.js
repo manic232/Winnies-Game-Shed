@@ -5,6 +5,7 @@ Games.add('chess', {
   table: [3, 'chequers', 'surround'],
   facts: ['2', '8+', '45'], cover: c => Table3D.chessPortrait(c),
   parts: ['set', 'chequers', 'surround', 'darkmen', 'lightmen', 'table', 'tablewood'], styles: { set: 'Style of piece', chequers: 'Board', surround: 'Board frame', darkmen: 'Dark pieces', lightmen: 'Light pieces' },
+  hint: 'chessClue',
   defaults: { chessMoves: false, chessLetters: true, swapChess: true, undoChess: false },
   options: [
     { id: 'setChessMoves', key: 'chessMoves', then: 'refresh' },

@@ -1,22 +1,34 @@
 // Rain or snow outside the shed window. Most of the time it's dry. Now and then a shower comes over, gets going, and
 // clears up again, whether or not anybody's looking. In winter it's snow. shed.js says where the glass is in the picture, and
-// is told when the sky clouds over, so that it can dull the view and the sunshine.
+// is told when the sky clouds over, so that it can dull the view and the sunshine. That comes first, and then the rain. There's a
+// setting to have it always dry, or always raining.
 const Weather = (() => {
+  const DULL = 20500; // how long it takes to cloud over, the way shed.js does it
   const any = (a, b) => a + Math.random() * (b - a), MINUTE = 60000, calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let canvas, x, tell, glass = null, evening = 0, kind = '', level = 0, want = 0, hard = 1, wind = 0, timer = null, going = false, then = 0;
+  let canvas, x, tell, glass = null, evening = 0, kind = '', level = 0, want = 0, hard = 1, wind = 0, timer = null, soon = null, mode = '', going = false, then = 0;
   let beads = [], runs = [], fresh = 0; // drops on the glass, and the ones running down it
   const FLAKES = 700, DROPS = 620, FLAT = 430, EYE = 5400, NEAR = 3.2, FAR = 170, WALL = 21; let flakes = [], spread = false; // the most at once; then how to turn places outside into places in village.js's picture: the height of the horizon, and how much the ground drops below it a metre away, from the nearest to the furthest that anything falls, and where the garden wall is
   const drift = (o, d) => o.slide ? o.slide(Math.min(FLAT + EYE / d, 1170)) : [0, 0]; // when you're looking out of the window, what's falling nearby slides past what's further off
   let foot = 780; const LENS = 900, deep = u => NEAR * Math.pow(FAR / NEAR, u), ground = d => d < WALL * 0.72 ? foot : Math.min(780, FLAT + EYE / d); // deep: how far away the one that's `u` of the way back is, in metres; ground: where it lands, which for anything this side of the garden wall is below the bottom of the glass
   const flake = (() => { const c = document.createElement('canvas'), x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); c.width = c.height = 64; g.addColorStop(0, '#ffffffff'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c; })(); // a soft white dot, stamped out at every size
 
-  function init(c, changed) { canvas = c; x = c.getContext('2d'); tell = changed; Life.init(wake); if (Math.random() < 0.16) start(any(1, 6)); else timer = setTimeout(start, any(6, 35) * MINUTE); }
+  function init(c, changed) { canvas = c; x = c.getContext('2d'); tell = changed; Life.init(wake, () => evening > 0.15 || kind === 'rain' && level > 0.15); if (mode === 'wet') start(); else if (!mode && Math.random() < 0.16) start(any(1, 6)); else timer = after(start, mode ? Infinity : any(6, 35) * MINUTE); }
+  // Like setTimeout, but it can be made to wait: while you're customising the shed, the weather stays just as it is.
+  let held = false; const jobs = new Set(), run = j => { if (j.left < 1e9) { j.at = performance.now(); j.id = setTimeout(() => { jobs.delete(j); j.f(); }, j.left); } };
+  function after(f, ms) { const j = { f, left: ms, at: 0, id: 0 }; jobs.add(j); if (!held) run(j); return j; }
+  const cancel = j => { if (j) { clearTimeout(j.id); jobs.delete(j); } };
+  function hold(on) { if (on === held) return; held = on; for (const j of jobs) if (!on) run(j); else if (j.id) { clearTimeout(j.id); j.left = Math.max(0, j.left - (performance.now() - j.at)); j.id = 0; } wake(); }
   function start(minutes = any(2, 9)) {
-    clearTimeout(timer); timer = setTimeout(stop, minutes * MINUTE);
-    const snow = Village.snowy() ? 'snow' : 'rain'; if (snow !== kind) beads = [], runs = [], flakes = [];
-    kind = snow; hard = any(0.3, 1); wind = any(-0.30, 0.04); want = 1; tell(kind === 'snow' ? -1 : 1); wake(); dispatchEvent(new Event('weatherchange'));
+    cancel(timer); cancel(soon); tell(Village.snowy() ? -1 : 1); soon = after(fall, want ? 0 : DULL); timer = after(stop, mode === 'wet' ? Infinity : minutes * MINUTE + DULL); // it's dull before the first drops
   }
-  function stop(minutes = any(12, 45)) { clearTimeout(timer); timer = setTimeout(start, minutes * MINUTE); want = 0; tell(0); wake(); dispatchEvent(new Event('weatherchange')); }
+  function fall() {
+    const snow = Village.snowy() ? 'snow' : 'rain'; if (snow !== kind) beads = [], runs = [], flakes = [];
+    kind = snow; hard = any(0.3, 1); wind = any(-0.30, 0.04); want = 1; wake(); dispatchEvent(new Event('weatherchange'));
+  }
+  function choose(m) { // '' as it comes, 'dry' or 'wet'
+    if (m === mode) return; mode = m; if (!canvas) return; if (m === 'wet') { if (want || soon && jobs.has(soon)) { cancel(timer); timer = after(stop, Infinity); } else start(); } else if (want || jobs.has(soon)) { if (m) stop(); else { cancel(timer); timer = after(stop, any(2, 9) * MINUTE); } } else { cancel(timer); timer = after(start, m ? Infinity : any(6, 35) * MINUTE); }
+  }
+  function stop(minutes = any(12, 45)) { cancel(timer); cancel(soon); timer = after(start, mode === 'dry' ? Infinity : minutes * MINUTE); want = 0; tell(0); wake(); dispatchEvent(new Event('weatherchange')); }
 
   // `panes` are two outlines, [x, y] in page pixels: the glass, and the frame we're seeing it through.
   // The village leans a bit with the window, and everything that's out there goes with it: it's all drawn as if it were upright, and lean() does the rest. seen_ is how much of the upright picture that takes, to fill the glass: left, top, right and bottom.
@@ -38,7 +50,7 @@ const Weather = (() => {
   function step(now) {
     if (!quick && now - then < 30 && seen()) { requestAnimationFrame(step); return; }
     const dt = Math.min(0.1, (now - then) / 1000); then = now; if (!seen()) { going = false; return; }
-    level += Math.max(-dt / 9, Math.min(dt / 9, want - level)); // it comes on, and eases off, over several seconds
+    if (!held) level += Math.max(-dt / 9, Math.min(dt / 9, want - level)); // it comes on, and eases off, over several seconds
     if (calm.matches) level = want; if (kind === 'snow') white(calm.matches ? 0 : dt); else if (!calm.matches) wet(dt);
     const show = lit(); draw(now / 1000, dt); quick = show || level > 0 || beads.length > 0 || flakes.some(f => f.on); going = !calm.matches && (Life.moving && !!glass.outlook || show || level > 0 || beads.length > 0 || flakes.some(f => f.on)); if (going) requestAnimationFrame(step);
   }
@@ -47,10 +59,10 @@ const Weather = (() => {
   function wet(dt) {
     const { w, h } = glass, size = h / 330;
     for (fresh += dt * level * hard * 9; fresh > 1; fresh--) if (beads.length < 150) beads.push({ x: any(0, w), y: any(0, h), r: (0.6 + 2.0 * Math.random() ** 1.7) * size, a: 1 });
-    if (Math.random() < dt * level * (0.5 + hard) * 1.1 && beads.length > 18) { const from = Array.from({ length: 4 }, () => Math.floor(Math.random() * beads.length)).sort((a, b) => beads[b].r - beads[a].r)[0], [b] = beads.splice(from, 1); runs.push({ ...b, r: Math.max(b.r, any(1.9, 2.7) * size), v: 0, go: 0, from: b.y, sway: any(0, 6) }); }
-    for (const r of runs) { // it runs, sticks, and runs on
+    if (Math.random() < dt * level * (0.5 + hard) * 1.1 && beads.length > 18) { const from = Array.from({ length: 4 }, () => Math.floor(Math.random() * beads.length)).sort((a, b) => beads[b].r - beads[a].r)[0], [b] = beads.splice(from, 1); runs.push({ ...b, r: Math.max(b.r, any(1.9, 2.7) * size), v: 0, go: 0, from: b.y }); }
+    for (const r of runs) { // it runs, sticks, and runs on, straight down
       r.go -= dt; if (r.go < 0) { r.go = any(0.1, 0.7); r.to = Math.random() < 0.35 ? 4 : any(30, 130); } r.v += (r.to * size - r.v) * Math.min(1, dt * 7);
-      r.y += r.v * dt; r.x += Math.sin(r.y * 0.07 / size + r.sway) * r.v * dt * 0.16; beads = beads.filter(b => Math.hypot(b.x - r.x, b.y - r.y) > r.r + b.r);
+      r.y += r.v * dt; beads = beads.filter(b => Math.hypot(b.x - r.x, b.y - r.y) > r.r + b.r);
     }
     runs = runs.filter(r => r.y < h + 6); if (!want) for (const b of beads) b.a -= dt / any(15, 40); beads = beads.filter(b => b.a > 0); // and it dries when the rain's over
   }
@@ -77,7 +89,7 @@ const Weather = (() => {
     if (alive) Life.draw(x, glass.outlook, evening, t, dt, kind === 'rain' && level > 0.15, calm.matches);
     const o = glass.outlook, X = v => o.x + v * o.k, Y = v => o.y + v * o.k, night = evening > 0.5, whole = !!o?.whole, [l_, t_, r_, b_] = o ? seen_() : [0, 0, w, h], top = o && !whole ? (t_ - o.y) / o.k : 0;
     if (o && level > 0) { // it hangs like a mist in front of the hills, and thins out towards us
-      const g = x.createLinearGradient(0, Y(top), 0, Y(690)), c = night ? (kind === 'snow' ? '120, 134, 160' : '58, 68, 88') : kind === 'snow' ? '232, 237, 243' : '186, 196, 206', a = level * (0.35 + 0.65 * hard) * (kind === 'snow' ? 0.62 : 0.60) * (night ? 0.45 : 1); for (const [t, k] of [[0, 0.45], [0.52, 1], [0.66, 0.70], [1, 0.10]]) g.addColorStop(t, `rgba(${c}, ${a * k})`); x.fillStyle = g; x.fillRect(l_, t_, r_ - l_, b_ - t_);
+      const g = x.createLinearGradient(0, Y(top), 0, Y(690)), c = night ? (kind === 'snow' ? '120, 134, 160' : '58, 68, 88') : kind === 'snow' ? '232, 237, 243' : '150, 160, 171', a = level * (0.35 + 0.65 * hard) * (kind === 'snow' ? 0.62 : 0.60) * (night ? 0.45 : 1); for (const [t, k] of [[0, 0.45], [0.52, 1], [0.66, 0.70], [1, 0.10]]) g.addColorStop(t, `rgba(${c}, ${a * k})`); x.fillStyle = g; x.fillRect(l_, t_, r_ - l_, b_ - t_);
     }
     if (kind === 'rain' && o) {
       x.lineCap = 'round'; const many = DROPS * (whole ? 1.6 : 1) * level * (0.35 + 0.65 * hard), wide = whole ? 1560 : (r_ - l_) / o.k + 160, left = whole ? -80 : (l_ - o.x) / o.k - 80;
@@ -94,7 +106,7 @@ const Weather = (() => {
         x.fillStyle = 'rgba(240, 246, 250, 0.75)'; x.beginPath(); x.ellipse(b.x, b.y + b.r * 0.38, b.r * 0.68, b.r * 0.55, 0, 0, 7); x.fill();
       };
       for (const b of beads) bead(b, 0.8 * b.a);
-      for (const r of runs) { const g = x.createLinearGradient(0, Math.max(r.from, r.y - 90 * size), 0, r.y); g.addColorStop(0, 'rgba(230, 238, 244, 0)'); g.addColorStop(1, 'rgba(230, 238, 244, 0.42)'); x.globalAlpha = dim; x.strokeStyle = g; x.lineWidth = r.r * 1.1; x.beginPath(); for (let y = Math.max(r.from, r.y - 90 * size); y <= r.y; y += 5) x.lineTo(r.x + Math.sin(y * 0.07 / size + r.sway) * 0.9, y); x.stroke(); bead(r, 1); }
+      for (const r of runs) { const g = x.createLinearGradient(0, Math.max(r.from, r.y - 90 * size), 0, r.y); g.addColorStop(0, 'rgba(230, 238, 244, 0)'); g.addColorStop(1, 'rgba(230, 238, 244, 0.42)'); x.globalAlpha = dim; x.strokeStyle = g; x.lineWidth = r.r * 1.1; x.beginPath(); x.moveTo(r.x, Math.max(r.from, r.y - 90 * size)); x.lineTo(r.x, r.y); x.stroke(); bead(r, 1); }
     } else {
       if (o) for (const f of flakes) if (f.on) { const s = LENS / f.d, [dx, dy] = drift(o, f.d), n = f.size * s * o.k, r = whole ? n * 13 / (n + 13) : Math.min(n, 7.3), big = Math.max(1.1, r); x.globalAlpha = Math.min(0.92, 0.95 * Math.max(0.5, Math.min(1, r / big + 0.2))) * dim; x.drawImage(flake, X(f.x + dx + Math.sin(f.phase) * 0.22 * s) - big, Y(f.y + dy) - big, big * 2, big * 2); } // soft edges look smaller, so each is drawn twice as big
       if (o) x.restore();
@@ -102,5 +114,6 @@ const Weather = (() => {
     x.restore();
   }
 
-  return { init, start, stop, place, setEvening(v) { evening = v; wake(); }, get kind() { return want ? kind : ''; } };
+  return { init, start, stop, choose, hold, after, cancel, turned() { if (want) start(); }, place, // turned: when it's become winter, or stopped being
+    setEvening(v) { evening = v; wake(); }, get kind() { return want ? kind : ''; } };
 })();

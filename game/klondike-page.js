@@ -6,6 +6,7 @@ Games.add('klondike', {
   above: true,
   way: '#playPack',
   parts: ['klonback', 'klonpattern', 'table', 'tablewood'], styles: { klonback: 'Card backs: colour', klonpattern: 'Card backs: pattern' },
+  hint: 'klonClue',
   defaults: { klonThree: false, klonTurn: false, klonShow: false, klonStuck: false, undoKlon: false, klonDouble: 'off' },
   options: [
     { id: 'setKlonTurn', key: 'klonTurn', then: 'refresh' },

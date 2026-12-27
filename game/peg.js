@@ -91,7 +91,7 @@ const Pegs = app => {
   // ---- how it ends ----
   const solved = x => x.left === 1 && (!x.middle || !!x.hit);
   function record(gave) {
-    const r = { date: Date.now(), ids: [...g.ids], board: g.board, left: left(), ...(g.middle ? { middle: 1 } : {}), ...(pegIn(BOARDS[g.board].end) >= 0 ? { hit: 1 } : {}), ...(gave ? { gave: 1 } : {}) };
+    const r = { date: Date.now(), ids: [...g.ids], board: g.board, left: left(), ...(g.middle ? { middle: 1 } : {}), ...(pegIn(BOARDS[g.board].end) >= 0 ? { hit: 1 } : {}), ...(gave ? { gave: 1 } : {}), ...Hints.kept(g) };
     data.games.push(r); data.current = null; delete g.past; return r;
   }
   async function finish(r) {
@@ -100,7 +100,7 @@ const Pegs = app => {
     if (here !== run) return; busy = false;
     $('overTitle').textContent = won ? 'Solved!' : pegsLeft(r.left);
     $('overNote').textContent = r.gave ? `${player(r.ids[0]).name} gave up.` : won ? (r.middle ? 'One peg left, in the circled hole. Perfect!' : 'One peg left. Well done!')
-      : r.left === 1 ? 'One peg left, but not in the circled hole. So close!' : r.left === 2 ? 'No more jumps. So close!' : r.left < 5 ? 'No more jumps. That’s a good try.' : 'No more jumps.';
+      : r.left === 1 ? 'One peg left, but not in the circled hole. So close!' : r.left === 2 ? 'No more jumps. So close!' : r.left < 5 ? 'No more jumps. That’s a good try.' : 'No more jumps.'; $('overNote').textContent += Hints.note(r, player);
     const row = (text, flag) => el('li', {}, counter(), el('span', { className: 'name', textContent: text }), el('span', { className: 'flag plainFlag', textContent: flag }));
     $('overList').replaceChildren(row(player(r.ids[0]).name, pegsLeft(r.left)), ...(best ? [row(`Best on ${name} before`, pegsLeft(best))] : []));
     if (won) { Sound.win(); confetti(220); } $('overDialog').showModal(); refresh();
@@ -144,9 +144,12 @@ const Pegs = app => {
     b.addEventListener('pointerdown', e => grab(e, i)); b.addEventListener('pointerenter', () => { hover = i; light(); }); b.addEventListener('pointerleave', () => { if (hover === i) { hover = -1; light(); } });
     b.addEventListener('focus', light); b.addEventListener('blur', light); $('squares').append(b); return b;
   });
+  const clue = Hints.of(app, { key: 'pegClue', game: () => over ? null : g, who: () => g.ids[0], can: canPlay, at: () => filled().map(Number).join(''), none: 'I can’t see a way to finish from here, though there may be one.', clear: () => { note = ''; }, refresh,
+    find: async () => { const got = await PegRules.solve(g.board, filled(), g.middle); return got?.lost ? { word: `There’s no way to finish with one peg from here.${g.past?.length ? ' You could undo some of it, or see how few you can leave.' : ' See how few you can leave.'}` } : got && { from: got.move[0], to: got.move[2], word: 'Try the peg that’s lit up. Jump it into the marked hole.' }; } });
   function light() { // the peg you're pointing at, and the ones that can jump if those are being shown
     if (!g || !active || over) return; const on = canPlay(), can = on && set.pegMoves ? new Set(moves().map(m => m[0])) : null, f = buttons.findIndex(b => b.matches(':focus-visible'));
     g.pegs.forEach((p, i) => { if (views[i]) views[i].glow = !on || p.at < 0 ? 0 : p.at === sel ? 0.7 : p.at === hover || p.at === f ? 1 : can?.has(p.at) && sel < 0 ? 0.55 : 0; });
+    const c = on && clue.now(); if (c && c.from >= 0 && (sel < 0 || sel === c.from)) { if (sel < 0) views[pegIn(c.from)].glow = 1; return Table3D.setPegs({ marks: [c.to] }); }
     Table3D.setPegs({ marks: on && sel >= 0 && set.pegMoves ? moves().filter(m => m[0] === sel).map(m => m[2]) : on && f >= 0 && sel >= 0 && pegIn(f) < 0 ? [f] : can && sel < 0 ? [...can] : [] }); // the ones that can jump have a bright ring round them too, as a peg lit up on its own is easy to miss
   }
   function placeButtons() {
@@ -196,13 +199,13 @@ const Pegs = app => {
     const done = !!g && over && !busy;
     $('pegAgain').hidden = !!g && !done; $('pegAgain').textContent = g ? 'Play again' : 'Choose a board'; app.whereNext('peg', done);
     $('pegUndo').hidden = !g || over || !g.past?.length; $('pegUndo').disabled = busy; $('pegGiveUp').hidden = !g || over || !g.n; $('pegGiveUp').disabled = !canPlay();
-    $('status').textContent = message(); light(); if (!app.fits()) placeButtons();
+    clue.show(); $('status').textContent = message(); light(); if (!app.fits()) placeButtons();
   }
   function message() {
     if (!g) return 'Choose who’s playing and a board to start.';
     if (over) return busy ? '' : 'Game over.';
     if (busy) return '';
-    return note || (drag?.live ? 'Let go over an empty hole.' : sel >= 0 ? 'Now click the hole it should jump to.' : g.n ? `${pegsLeft(left())}.` : `${player(g.ids[0]).name}, pick a peg to jump with.`);
+    return note || clue.word() || (drag?.live ? 'Let go over an empty hole.' : sel >= 0 ? 'Now click the hole it should jump to.' : g.n ? `${pegsLeft(left())}.` : `${player(g.ids[0]).name}, pick a peg to jump with.`);
   }
 
   $('pegUndo').onclick = async () => {
@@ -258,7 +261,7 @@ const Pegs = app => {
       el('h3', { textContent: 'Best on each board' }),
       table([['Board', 1], ['Player', 1], ['Pegs left'], ['Solved']], boards.map(x => el('tr', {}, cell(BOARDS[x.k].name, 'l'), cell(x.who.length > 2 ? `${x.who[0]} and ${x.who.length - 1} others` : x.who.join(' and ') || '–', 'l'), cell(x.few ? String(x.few) : '–'), cell(`${x.list.filter(solved).length} of ${x.list.length}`)))),
       el('h3', { textContent: 'Latest games' }),
-      table([['Player', 1], ['Board', 1], ['Result', 1], ['Pegs left'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, el('td', { className: 'l name' }, el('span', { className: solved(x) ? 'won' : '', textContent: player(x.ids[0]).name })), cell(BOARDS[x.board].name, 'l'), cell(x.gave ? 'Gave up' : solved(x) ? x.middle ? 'Solved, in the circle' : 'Solved' : 'Not solved', 'l'), cell(String(x.left)), cell(day(x.date))))),
+      table([['Player', 1], ['Board', 1], ['Result', 1], ['Pegs left'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, el('td', { className: 'l name' }, el('span', { className: solved(x) ? 'won' : '', textContent: player(x.ids[0]).name })), cell(BOARDS[x.board].name, 'l'), cell((x.gave ? 'Gave up' : solved(x) ? x.middle ? 'Solved, in the circle' : 'Solved' : 'Not solved') + Hints.tag(x, player), 'l'), cell(String(x.left)), cell(day(x.date))))),
     ];
   }
   const state = () => inPlay() ? `Carry on: ${player(g.ids[0]).name}, ${BOARDS[g.board].name}, ${pegsLeft(left())}` : '1 player, 14 boards';

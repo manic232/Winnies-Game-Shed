@@ -127,11 +127,11 @@ const Chess = app => {
     return g.half >= 100 ? { winner: 0, how: 'That’s 50 moves each without a piece being taken or a pawn moving.' } : null;
   }
   function record(r) {
-    data.games.push({ date: Date.now(), ids: [...g.ids], winner: r.winner, moves: Math.ceil(g.n / 2), ...(r.mate ? { mate: 1 } : {}), ...(r.resigned ? { resigned: 1 } : {}) }); data.current = null; delete g.undo;
+    data.games.push({ date: Date.now(), ids: [...g.ids], winner: r.winner, moves: Math.ceil(g.n / 2), ...(r.mate ? { mate: 1 } : {}), ...(r.resigned ? { resigned: 1 } : {}), ...Hints.kept(g) }); data.current = null; delete g.undo;
   }
   function finish(r) {
     over = true; busy = false; note = ''; refresh();
-    $('overTitle').textContent = r.winner ? `${nameOf(r.winner)} wins` : 'It’s a draw'; $('overNote').textContent = r.how;
+    $('overTitle').textContent = r.winner ? `${nameOf(r.winner)} wins` : 'It’s a draw'; $('overNote').textContent = r.how + Hints.note(data.games.at(-1), player);
     $('overList').replaceChildren(...(r.winner === DARK ? [DARK, LIGHT] : [LIGHT, DARK]).map(s => el('li', {}, counter(s), el('span', { className: 'name', textContent: nameOf(s) }), el('span', { className: 'flag plainFlag', textContent: `took ${taken(s)}` }))));
     Sound.win(); if (r.winner && (!isCpu(r.winner) || isCpu(DARK) && isCpu(LIGHT))) confetti(220);
     $('overDialog').showModal();
@@ -245,9 +245,13 @@ const Chess = app => {
       n.setAttribute('aria-label', `${ChessRules.nameOf(sq)}, ${k ? `${nameOf(Math.sign(p.b[sq]))}’s ${KINDS[k]}` : 'empty'}`); n.setAttribute('aria-pressed', picked?.sq === sq);
     });
   }
+  const clue = Hints.of(app, { key: 'chessClue', game: () => over ? null : g, who: () => idOf(g.turn), can: canPlay, at: () => board_(), clear: () => { note = ''; }, refresh,
+    find: async () => { const got = await ChessRules.ponder(pos(), 9, g.seen), m = got?.move || got; if (!m || !(m.from >= 0)) return null; const i = manOn(m.from); return { from: m.from, to: m.to, word: `Try the ${KINDS[g.men[i].k]} on ${ChessRules.nameOf(m.from)}. Take it to ${ChessRules.nameOf(m.to)}, the marked square.` }; } });
+  const board_ = () => { const p = pos(); return [p.b.join(''), p.side, p.castle, p.ep].join('|'); };
   function showHints() {
     if (!active) return; const on = set.chessMoves && canPlay(), can = on && !picked ? movable() : new Set(), take = new Set(on && picked ? picked.routes.filter(m => m.took && m.at === m.to).map(m => m.at) : []);
     views.forEach((v, i) => { v.glow = !g ? 0 : can.has(g.men[i].sq) ? 0.40 : take.has(g.men[i].sq) ? 0.75 : 0; });
+    const c = clue.now(); if (c && (!picked || picked.sq === c.from)) { if (!picked) views[manOn(c.from)].glow = 0.8; return Table3D.setHints([centre(c.to)]); }
     Table3D.setHints(on && picked ? [...new Set(picked.routes.map(m => m.to))].map(centre) : []);
   }
 
@@ -271,7 +275,7 @@ const Chess = app => {
     $('chessAgain').hidden = !!g && !over; $('chessAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('chess', g && over);
     $('chessUndo').hidden = !g || over || busy || !g.undo; $('chessDraw').hidden = $('chessResign').hidden = !person || !g.n; $('chessDraw').disabled = $('chessResign').disabled = !mine;
     $('chessDraw').textContent = two ? 'Agree a draw' : 'Offer a draw';
-    $('status').textContent = message(); showHints(); if (!app.fits()) placeButtons();
+    clue.show(); $('status').textContent = message(); showHints(); if (!app.fits()) placeButtons();
   }
   function message() {
     if (!g) return 'Choose who’s playing to start a game.';
@@ -279,14 +283,14 @@ const Chess = app => {
     if (busy) return note;
     const said = note ? note + ' ' : '', name = nameOf(g.turn);
     if (isCpu(g.turn)) return said + (ChessRules.inCheck(pos()) ? `Check! ${name} is thinking…` : `${name} is thinking…`);
-    if (picked) return note || 'Choose where to move it.';
+    if (!note && clue.word()) return clue.word(); if (picked) return note || 'Choose where to move it.';
     return said + (/^(You’re|Moving|That)/.test(note) ? '' : ChessRules.inCheck(pos()) ? `Check! ${name}, protect your king.` : `${name}, it’s your turn.`);
   }
 
   $('chessUndo').onclick = async () => {
     if (!g || over || busy || !g.undo) return;
     const here = ++run; busy = true; picked = null; note = ''; refresh();
-    g = data.current = JSON.parse(g.undo); save(); views.length = g.men.length; Table3D.setPieces(views); // a spare that a pawn became goes away again
+    const had = g.hints; g = data.current = JSON.parse(g.undo); if (had) g.hints = had; save(); views.length = g.men.length; Table3D.setPieces(views); // a spare that a pawn became goes away again
     const moved = i => [...views[i].p, ...views[i].q].some((x, k) => Math.abs(x - [...g.men[i].p, ...g.men[i].o][k]) > 1e-3);
     await Promise.all(views.map((_, i) => i).filter(moved).map((i, k) => wait(k * 90).then(() => here === run && carry(i, 620, 1.75))));
     if (here !== run) return; click(g.turn, 0.4, 0); busy = false; refresh(); computerTurn();
@@ -349,7 +353,7 @@ const Chess = app => {
       el('h3', { textContent: 'Player records' }),
       table([['Player', 1], ['Won'], ['Drawn'], ['Lost'], ['Won %'], ['Checkmates']], people.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.won, 'cw' + x.p.id), 'pts'), ...[x.drawn, x.lost, Math.round(x.won / x.n * 100), x.mates].map(v => cell(String(v)))))),
       el('h3', { textContent: 'Latest games' }),
-      table([['Light', 1], ['Dark', 1], ['Result', 1], ['Moves'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell(!x.winner ? 'Draw' : `${player(x.ids[x.winner === LIGHT ? 0 : 1]).name} won${x.mate ? ' by checkmate' : ''}`, 'l'), cell(String(x.moves)), cell(day(x.date))))),
+      table([['Light', 1], ['Dark', 1], ['Result', 1], ['Moves'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell((!x.winner ? 'Draw' : `${player(x.ids[x.winner === LIGHT ? 0 : 1]).name} won${x.mate ? ' by checkmate' : ''}`) + Hints.tag(x, player), 'l'), cell(String(x.moves)), cell(day(x.date))))),
     ];
   }
   const state = () => inPlay() ? `Carry on: ${nameOf(LIGHT)} and ${nameOf(DARK)}, move ${Math.floor(g.n / 2) + 1}` : '2 players, people or computers';

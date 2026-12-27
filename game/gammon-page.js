@@ -6,6 +6,7 @@ Games.add('gammon', {
   above: true,
   facts: ['2', '8+', '20'], cover: (c, ivory) => Table3D.gammonPortrait(c, ivory),
   parts: ['gamfield', 'gampoints', 'gamrail', 'gamfirst', 'gamsecond', 'table', 'tablewood'], styles: { gamfield: 'Playing surface', gampoints: 'Points', gamrail: 'Board frame', gamfirst: 'First checkers', gamsecond: 'Second checkers' },
+  hint: 'gammonClue',
   defaults: { gamTo: 1, gamCube: false, gamHint: false },
   options: [
     { id: 'setGamHint', key: 'gamHint', then: 'refresh' },
@@ -44,7 +45,7 @@ Games.add('gammon', {
 
   <h3>Your turn</h3>
   <ul>
-    <li>To start with, you each roll one die. Whoever rolls higher goes first, and uses both numbers.</li>
+    <li>To start with, you each roll one die. Whoever rolls higher goes first, and uses both numbers. If you’d rather choose, pick somebody under <b>Who goes first</b> when you start a new game, and they roll both dice as usual.</li>
     <li>After that, click the dice, or press <b>Roll</b>, to throw both. Each number is one move: a 6 and a 3 means one checker moves 6 points and another moves 3, or the same one does both, one after the other.</li>
     <li>If you roll a double, you get each number twice. Two 4s means four moves of 4.</li>
     <li>You can land on a point that’s empty, has your own checkers on it, or has <b>just one</b> of the other player’s. Two or more of theirs and it’s blocked. You can pass over anything.</li>

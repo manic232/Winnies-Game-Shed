@@ -113,7 +113,7 @@ const DominoEffect = app => {
   function under(e) { // the one you're pointing at: the first that a line from the eye goes through
     for (let y = BONE.l; y >= 0; y -= 0.08) { const [x, z] = Table3D.fromScreen(e.clientX, e.clientY, TABLE_Y + y), i = list.findIndex(b => { const s = Math.sin(b.turn), c = Math.cos(b.turn), dx = x - b.x, dz = z - b.z; return Math.abs(dx * s + dz * c) < BONE.h / 2 + 0.05 && Math.abs(dx * c - dz * s) < BONE.w / 2 + 0.04; }); if (i >= 0) return i; } return -1;
   }
-  function point(i, at) { const had = held; held = null; if (i < 0 && at) hold(...at); if (over !== i) { over = i; table.style.cursor = i >= 0 ? 'grab' : ''; } else if (!had && !held) return; draw(); } // at: where you're pointing on the table
+  function point(i, at) { const had = held; held = null; if (i < 0 && at) hold(...at); if (over !== i) { over = i; table.style.cursor = ''; } else if (!had && !held) return; draw(); } // at: where you're pointing on the table
   table.addEventListener('pointerdown', e => {
     if (!on || state !== 'build' || e.button) return; const i = under(e), [x, z] = spot(e); table.setPointerCapture(e.pointerId); spoke = ''; if (i >= 0) held = null; else hold(x, z);
     hand = i >= 0 ? { b: list[i], dx: list[i].x - x, dz: list[i].z - z } : { from: [x, z], last: null };

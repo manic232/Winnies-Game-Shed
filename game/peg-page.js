@@ -6,6 +6,7 @@ Games.add('peg', {
   above: true,
   facts: ['1', '6+', '10'], cover: c => Table3D.pegPortrait(c),
   parts: ['pegboard', 'pegs', 'table', 'tablewood'], styles: { pegboard: 'Board', pegs: 'Pegs' },
+  hint: 'pegClue',
   defaults: { pegMoves: false, undoPeg: false, pegBoard: 'classic', pegMiddle: false },
   options: [
     { id: 'setPegMoves', key: 'pegMoves', then: 'refresh' },

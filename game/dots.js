@@ -123,8 +123,10 @@ const Dots = app => {
     if (!sheet || !g) return; const on = hover >= 0 && canPlay() && !now.lines[hover]; sheet.board.classList.toggle('can', on); sheet.board.classList.toggle('keys', !!cursor); sheet.ghost.style.display = on || cursor && hover >= 0 && canPlay() ? '' : 'none'; if (hover < 0) return;
     const [[a, b], [c, d]] = plan().ends(hover), p = at(a, b), q = at(c, d); sheet.ghost.setAttribute('d', `M${p.join(' ')}L${q.join(' ')}`); sheet.ghost.setAttribute('stroke', g && !over ? ink(now.turn) : LEAD); sheet.ghost.classList.toggle('taken', !!now.lines[hover]);
   }
+  const clue = Hints.of(app, { key: 'dotsClue', game: () => over ? null : g, who: () => g.ids[now.turn], can: () => canPlay() && !pending, at: () => g.moves.join(), clear: () => { note = ''; }, refresh,
+    find: async () => { const got = await DotsRules.ponder(g.size, now.lines, 9, g.ids.length); return got?.moves?.length ? { e: got.moves[0], word: 'Try the line that’s marked.' } : null; } });
   function showHints() { // boxes with three sides, if you've asked for them to be pointed out
-    if (!sheet || !g) return; const P = plan(); sheet.hints.replaceChildren(...(set.dotHint && canPlay() ? P.sides.map((s, b) => [b, s.filter(e => !now.lines[e]).length]).filter(x => x[1] === 1).map(([b]) => svg('rect', { class: 'dotHint', x: EDGE + b % P.C * 100 + 7, y: EDGE + Math.floor(b / P.C) * 100 + 7, width: 86, height: 86, rx: 8 })) : []));
+    if (!sheet || !g) return; const P = plan(); sheet.hints.replaceChildren(...(set.dotHint && canPlay() ? P.sides.map((s, b) => [b, s.filter(e => !now.lines[e]).length]).filter(x => x[1] === 1).map(([b]) => svg('rect', { class: 'dotHint', x: EDGE + b % P.C * 100 + 7, y: EDGE + Math.floor(b / P.C) * 100 + 7, width: 86, height: 86, rx: 8 })) : [])); const c = clue.now(); if (c) { const [a, b] = P.ends(c.e); sheet.hints.append(svg('path', { class: 'dotClue', d: `M${at(...a).join(' ')}L${at(...b).join(' ')}` })); }
   }
   function keys(ev) { // the arrows go from line to line. They're counted in halves of a box, so lines that go across have an odd x and an even y
     const P = plan(), move = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key], enter = ev.key === 'Enter' || ev.key === ' '; if (!move && !enter) return; ev.preventDefault();
@@ -153,14 +155,14 @@ const Dots = app => {
   }
 
   // ---- how it ends ----
-  function record() { data.games.push({ date: Date.now(), ids: [...g.ids], size: g.size, scores: [...now.scores] }); data.current = null; }
+  function record() { data.games.push({ date: Date.now(), ids: [...g.ids], size: g.size, scores: [...now.scores], ...Hints.kept(g) }); data.current = null; }
   const best = x => { const m = Math.max(...x.scores); return x.scores.map((n, t) => n === m ? t : -1).filter(t => t >= 0); };
   async function finish() {
     const here = run, won = best(now); pending++; refresh(); // the winner's score gets a ring round it
     const rings = [...sheet.heads.children].filter((_, t) => won.includes(t)).map(h => { const s = svg('svg', { class: 'dotRing', viewBox: '0 0 100 100', preserveAspectRatio: 'none' }, svg('path', { d: 'M78 14 C52 -6 12 8 5 44 C0 78 34 99 62 93 C94 86 103 46 84 22 C76 10 60 4 44 7' })); h.append(s); return s; });
     if (!calm.matches && set.dotPencil) { Hand.colour(''); await Hand.write(rings, { pace: 1.6 }); } pending--; if (here !== run) return;
     const r = won.length === 1 ? won[0] : -1, n = now.scores; refresh();
-    $('overTitle').textContent = r >= 0 ? `${nameOf(r)} wins` : 'It’s a draw'; $('overNote').textContent = r >= 0 ? `${n[r]} of the ${plan().boxes} boxes ${n[r] === 1 ? 'is' : 'are'} theirs.` : `${won.map(nameOf).join(' and ')} finished with the same number of boxes.`;
+    $('overTitle').textContent = r >= 0 ? `${nameOf(r)} wins` : 'It’s a draw'; $('overNote').textContent = r >= 0 ? `${n[r]} of the ${plan().boxes} boxes ${n[r] === 1 ? 'is' : 'are'} theirs.` : `${won.map(nameOf).join(' and ')} finished with the same number of boxes.`; $('overNote').textContent += Hints.note(data.games.at(-1), player);
     $('overList').replaceChildren(...g.ids.map((_, t) => t).sort((a, b) => n[b] - n[a]).map(t => el('li', {}, mark(ink(t), letters()[t]), el('span', { className: 'name', textContent: nameOf(t) }), el('span', { className: 'flag plainFlag', textContent: `${n[t]} box${n[t] === 1 ? '' : 'es'}` }))));
     Sound.win(); if (r >= 0 && (!isCpu(r) || g.ids.every((_, t) => isCpu(t)))) confetti(220); $('overDialog').showModal(); refresh();
   }
@@ -185,16 +187,17 @@ const Dots = app => {
     const t = document.createElement('template'), k = text.length > 1 ? 0.105 : 0.13; t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.4 2.8 L17.8 2.2 L17.4 17.6 L2.2 17.9Z" fill="${hex}" fill-opacity=".14" stroke="${hex}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
     const n = t.content.firstChild; if (text) n.append(svg('g', { transform: `translate(${10 - text.length * 31 * k} ${10 - 50 * k}) scale(${k})`, fill: 'none', stroke: hex, 'stroke-width': 13, 'stroke-linecap': 'round' }, ...Hand.letters(text, 'm'))); return n;
   }
+  const hinted = (td, x) => { td.append(Hints.tag(x, player)); return td; };
   const counter = () => mark(LEAD, ''), disc = hex => mark(hex, '');
   let onSill = null; function refresh() {
     if (spare() !== onSill) { onSill = spare(); app.showShed(); } // the pencil on the windowsill's another colour now
     if (!active) return; if (!g) { sheet = null; $('sheet').replaceChildren(); } else { if (!sheet || !sheet.board.isConnected || !pending && sheet.key !== keyOf()) lay(); if (!(over && sheet.heads.querySelector('.dotRing'))) heads(over && !pending); showHints(); showGhost(); } if (app.hasGL()) { Table3D.setPaper(paper()); Table3D.redraw(); }
     app.usePaper(); const done = !!g && over && !pending; $('dotAgain').hidden = !!g && !done; $('dotAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('dots', done);
-    $('dotUndo').hidden = !g || over || !set.undoDots || !!g.net || !now.by.some(t => !isCpu(t)); $('dotUndo').disabled = !!pending || !canPlay(); $('dotEnd').hidden = !g || over; $('status').textContent = message(); app.fits();
+    $('dotUndo').hidden = !g || over || !set.undoDots || !!g.net || !now.by.some(t => !isCpu(t)); $('dotUndo').disabled = !!pending || !canPlay(); $('dotEnd').hidden = !g || over; clue.show(); $('status').textContent = message(); app.fits();
   }
   function message() {
     if (!g) return 'Choose who’s playing to start a game.'; if (over) return pending ? note : 'Game over.';
-    if (isCpu(now.turn)) return note || `${nameOf(now.turn)} is thinking…`; return note || `${nameOf(now.turn)}, it’s your turn.${g.moves.length ? '' : ' Draw a line between two dots.'}`;
+    if (isCpu(now.turn)) return note || `${nameOf(now.turn)} is thinking…`; return note || clue.word() || `${nameOf(now.turn)}, it’s your turn.${g.moves.length ? '' : ' Draw a line between two dots.'}`;
   }
   $('dotUndo').onclick = () => { // back to before the last line a person drew
     if (!canPlay() || pending) return; run++; let i = now.by.length - 1; while (i > 0 && isCpu(now.by[i])) i--; g.moves.length = i; now = read(); note = ''; save(); lay(); refresh(); app.layout(); computerTurn();
@@ -244,7 +247,7 @@ const Dots = app => {
       el('h3', { textContent: 'Player records' }),
       table([['Player', 1], ['Won'], ['Drawn'], ['Lost'], ['Won %'], ['Boxes']], people.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.won, 'ow' + x.p.id), 'pts'), ...[x.drawn, x.n - x.won - x.drawn, Math.round(x.won / x.n * 100), x.boxes].map(v => cell(String(v)))))),
       el('h3', { textContent: 'Latest games' }),
-      table([['Size', 1], ['Players and boxes', 1], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, cell(SIZES[x.size].name, 'l'), who(x), cell(day(x.date))))),
+      table([['Size', 1], ['Players and boxes', 1], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, cell(SIZES[x.size].name, 'l'), hinted(who(x), x), cell(day(x.date))))),
     ];
   }
   const state = () => inPlay() ? `Carry on: ${g.ids.map(id => player(id).name).join(' and ')}, ${now.owner.filter(t => t >= 0).length} of ${plan().boxes} boxes done`.replace(/ and (?=.* and )/g, ', ') : '2 to 4 players, 3 sizes';

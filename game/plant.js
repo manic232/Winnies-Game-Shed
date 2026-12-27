@@ -63,9 +63,9 @@ bool gone(vec3 at, float old) { // across (from -1 to 1), along, and the leaf's 
     return { ready() {}, solid() { gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, n); gl.bindVertexArray(null); } };
   }
   const VS = `#version 300 es
-precision highp float; layout(location=0) in vec3 aAt; layout(location=1) in vec3 aN; layout(location=2) in vec4 aWhat; layout(location=3) in vec2 aAge; uniform mat4 uView_; uniform vec4 uFoot; // where it stands, and how long a metre is
+precision highp float; layout(location=0) in vec3 aAt; layout(location=1) in vec3 aN; layout(location=2) in vec4 aWhat; layout(location=3) in vec2 aAge; uniform mat4 uView_; uniform vec4 uFoot; uniform vec2 uLong; // where it stands, and how long a metre is; how much wider and deeper it is than usual
 out vec3 vW, vN, vAt; out vec4 vWhat; out vec2 vAge;
-void main() { vAt = aAt; vWhat = aWhat; vAge = aAge; vN = vec3(aN.x, -aN.y, aN.z); vW = uFoot.xyz + vec3(aAt.x, -aAt.y, aAt.z) * uFoot.w; gl_Position = uView_ * vec4(vW, 1.0); }`;
+void main() { vAt = aAt; vWhat = aWhat; vAge = aAge; vN = vec3(aN.x / uLong.x, -aN.y, aN.z / uLong.y); vW = uFoot.xyz + vec3(aAt.x * uLong.x, -aAt.y, aAt.z * uLong.y) * uFoot.w; gl_Position = uView_ * vec4(vW, 1.0); }`;
   // For seeing which parts the light gets to: how far off each is from it.
   const DEEP = `#version 300 es
 precision highp float; in vec4 vWhat; in vec2 vAge; ${CUTS}
@@ -98,7 +98,7 @@ void main() {
     base = mix(base, vec3(0.56, 0.43, 0.32), uWear * 0.50 * smoothstep(0.50, 0.82, a * 0.65 + c * 0.35)); base = mix(base, vec3(0.055, 0.085, 0.022), uWear * 0.60 * smoothstep(0.60, 0.80, noise(vec2(round_ * 3.0 + 9.0, vAt.y * 9.0)) * 0.7 + c * 0.3) * smoothstep(0.24, 0.05, vAt.y));
     ao = (0.45 + 0.55 * smoothstep(0.0, 0.09, vAt.y)) * (1.0 - 0.35 * smoothstep(0.045, 0.0, 0.234 - vAt.y) * step(vAt.y, 0.232)); if (length(vAt.xz) < 0.128 && vAt.y > 0.24) ao = 0.4; shine = 0.15;
   } else { base = vec3(0.042, 0.026, 0.015) * (0.6 + 0.9 * noise(vAt.xz * 160.0)); ao = 0.35; shine = 0.0; }
-  float l = lit(vW), turned = dot(n, L), ndl = max(turned, 0.0), sh = past(vW + n * 0.004 * uFoot_, 0.0045, 0.0022); vec3 H = normalize(L - rd), R = reflect(rd, n);
+  float l = lit(vW), turned = dot(n, L), ndl = max(turned, 0.0), sh = eased(past(vW + n * 0.004 * uFoot_, 0.0045, 0.0022)); vec3 H = normalize(L - rd), R = reflect(rd, n);
   vec3 c = base * (keyLight() * ndl * sh * l * 0.78 + ambient() * ao * (0.55 + 0.45 * l)); c += base * vec3(1.5, 1.35, 0.5) * keyLight() * thin * max(-turned, 0.0) * past(vW - n * 0.004 * uFoot_, 0.006, 0.0022) * l * 0.6; // light coming through a leaf from behind
   float edge = pow(1.0 - max(dot(n, -rd), 0.0), 4.0); vec3 around = mix(vec3(0.10, 0.09, 0.08), mix(vec3(0.95, 1.00, 1.08), vec3(0.95, 0.62, 0.32), uEve), smoothstep(-0.1, 0.95, dot(R, L))); c += around * shine * ao * (0.035 + 0.22 * edge) * (0.35 + 0.65 * l);
   c += keyLight() * l * sh * pow(max(dot(n, H), 0.0), tight) * 0.085 * shine;
@@ -106,9 +106,9 @@ void main() {
 }`;
   // Its shadow on the wall and the floor, which is softer the further that is from it.
   const FLOORED = SHADED + `
-in vec3 vW; uniform vec4 uGround; // the floor, the middle of the pot along the wall and out from it, and how long a metre is
+in vec3 vW; uniform vec2 uLong; uniform vec4 uGround; // the floor, the middle of the pot along the wall and out from it, and how long a metre is
 void main() {
-  float metre = uGround.w, away = length(vW.xz - uGround.yz) / metre, up = (uGround.x - vW.y) / metre, l = lit(vW); bool wall = vW.y < uGround.x - 0.001 * metre; float soft = wall ? 0.030 : mix(0.010, 0.030, smoothstep(0.10, 0.60, away)), sh = past(vW, soft, 0.003);
+  float metre = uGround.w, away = length((vW.xz - uGround.yz) / uLong) / metre, up = (uGround.x - vW.y) / metre, l = lit(vW); bool wall = vW.y < uGround.x - 0.001 * metre; float soft = wall ? 0.030 : mix(0.010, 0.030, smoothstep(0.10, 0.60, away)), sh = eased(past(vW, soft, 0.003));
   float near = wall ? 0.0 : 0.55 * exp(-max(away - 0.140, 0.0) * 16.0); o = vec4(0.0, 0.0, 0.0, 1.0 - (1.0 - 0.62 * l / (l + 0.28) * (1.0 - sh)) * (1.0 - near));
 }`;
   return { build, BOX, VS, DEEP, SHADED, FS: 'uniform float uFoot_;\n' + FS, FLOORED };

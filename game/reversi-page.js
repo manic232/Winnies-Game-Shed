@@ -6,6 +6,7 @@ Games.add('reversi', {
   above: true,
   facts: ['2', '7+', '20'], lid: '<i>Reversi</i>', cover: c => Table3D.discPortrait(c),
   parts: ['mat', 'edge', 'darkside', 'lightside', 'table', 'tablewood'], styles: { mat: 'Board', edge: 'Board frame', darkside: 'Dark side of the discs', lightside: 'Light side of the discs' },
+  hint: 'reversiClue',
   defaults: { showSquares: false, discSpot: false, countDiscs: true, swapDiscs: true, undoDisc: false },
   options: [
     { id: 'setSquares', key: 'showSquares', then: 'refresh' },

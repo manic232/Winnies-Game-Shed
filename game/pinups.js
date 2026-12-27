@@ -28,12 +28,12 @@ const Pinups = (() => {
       fill(x, '#ead9ae'); x.save(); x.beginPath(); x.rect(0, 238, TW, 268); x.clip(); x.translate(256, 380); x.transform(1, 0, -0.35, 0.62, 0, 0); x.rotate(0.5); for (let i = -6; i < 6; i++) for (let j = -6; j < 6; j++) { x.fillStyle = (i + j) & 1 ? '#33221a' : '#cf4a2c'; x.fillRect(i * 74, j * 74, 74, 74); } x.restore();
       for (const [a, b, c, d] of [[172, 392, '#f0e2bc', '#c0a876'], [318, 346, '#1d1a1a', '#4a4240'], [366, 446, '#1d1a1a', '#4a4240']]) { x.fillStyle = d; x.beginPath(); x.ellipse(a, b + 15, 52, 31, 0, 0, 7); x.fill(); x.fillStyle = c; x.beginPath(); x.ellipse(a, b, 52, 31, 0, 0, 7); x.fill(); x.strokeStyle = d; x.lineWidth = 4; x.beginPath(); x.ellipse(a, b, 35, 20, 0, 0, 7); x.stroke(); }
       x.fillStyle = '#a92d1c'; x.fillRect(0, 0, TW, 238); x.fillRect(0, 506, TW, 8); say(x, 'GRAND', 88, 74, HEAVY, '#f3e4bb', { weight: 400 }); say(x, 'DRAUGHTS', 160, 90, HEAVY, '#f3e4bb', { weight: 400 }); say(x, 'TOURNAMENT', 218, 56, HEAVY, '#f7c65a', { weight: 400 });
-      say(x, 'SATURDAY 14 MARCH 1987', 566, 40, PRINT, '#33221a'); say(x, 'The Village Hall, 2 o’clock', 612, 34, PRINT, '#33221a', { weight: 600 }); say(x, 'Entry 50p. Tea and cake.', 654, 32, PRINT, '#a92d1c', { weight: 600 });
+      say(x, 'SATURDAY 14 MARCH 1987', 566, 40, PRINT, '#33221a'); say(x, 'Uffington Village Hall, 2 o’clock', 612, 34, PRINT, '#33221a', { weight: 600 }); say(x, 'Entry 50p. Tea and cake.', 654, 32, PRINT, '#a92d1c', { weight: 600 });
     },
     x => { // chess, 1992
       fill(x, '#1f3550'); x.fillStyle = '#e7dcc0'; x.beginPath(); x.moveTo(0, 480); x.lineTo(TW, 330); x.lineTo(TW, TH); x.lineTo(0, TH); x.fill();
       x.save(); x.font = '360px "Segoe UI Symbol", serif'; x.textAlign = 'center'; x.fillStyle = '#0005'; x.fillText('♞', 268, 512); x.fillStyle = '#d99a2b'; x.fillText('♞', 256, 502); x.restore();
-      say(x, 'CHESS', 128, 132, OLD, '#e7dcc0'); say(x, 'CHAMPIONSHIP', 176, 48, OLD, '#d99a2b'); say(x, '1992', 598, 92, OLD, '#1f3550'); say(x, 'Twelve players, one crown', 642, 32, OLD, '#1f3550', { weight: 600 }); say(x, 'Final: 6 June, in the shed', 680, 28, OLD, '#8a3a22', { weight: 600 });
+      say(x, 'UFFINGTON', 58, 48, OLD, '#d99a2b'); say(x, 'CHESS', 160, 124, OLD, '#e7dcc0'); say(x, 'CHAMPIONSHIP', 207, 48, OLD, '#d99a2b'); say(x, '1992', 598, 92, OLD, '#1f3550'); say(x, 'Twelve players, one crown', 642, 32, OLD, '#1f3550', { weight: 600 }); say(x, 'Final: 6 June, in the shed', 680, 28, OLD, '#8a3a22', { weight: 600 });
     },
     x => { // dominoes
       fill(x, '#dfe3cf'); x.fillStyle = '#2f6a52'; x.fillRect(0, 214, TW, 318); domino(x, 150, 372, -0.42, 6, 6, 1.12); domino(x, 268, 366, 0.10, 5, 3, 1.12); domino(x, 384, 384, 0.56, 1, 4, 1.12);
@@ -48,7 +48,7 @@ const Pinups = (() => {
       fill(x, '#f1dfa4'); for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) { x.fillStyle = ['#e9b44c', '#8fb9a8', '#f7ecc9', '#d9775a'][(i * 3 + j * 5) % 4]; x.globalAlpha = 0.6; x.fillRect(28 + i * 76, 218 + j * 62, 74, 60); } x.globalAlpha = 1;
       x.strokeStyle = '#7a4c22'; x.lineWidth = 9; for (const d of [0, 46]) { x.beginPath(); x.moveTo(80 + d, 520); x.lineTo(196 + d, 226); x.stroke(); } x.lineWidth = 6; for (let i = 1; i < 9; i++) { const a = 80 + 116 * i / 9, b = 520 - 294 * i / 9; x.beginPath(); x.moveTo(a, b); x.lineTo(a + 46, b); x.stroke(); }
       const body = new Path2D('M430 250 C330 230 300 300 360 340 S440 420 350 440 S270 500 330 520'); x.lineCap = 'round'; x.strokeStyle = '#1d5b33'; x.lineWidth = 40; x.stroke(body); x.strokeStyle = '#3f9a4d'; x.lineWidth = 29; x.stroke(body); x.setLineDash([3, 34]); x.strokeStyle = '#f2d24b'; x.lineWidth = 15; x.stroke(body); x.setLineDash([]); x.fillStyle = '#1d5b33'; x.beginPath(); x.ellipse(436, 252, 33, 25, 0.2, 0, 7); x.fill(); for (const d of [-9, 11]) { disc(x, 442, 249 + d, 6.5, '#fff'); disc(x, 444, 249 + d, 3.2, '#111'); }
-      say(x, 'SNAKES', 98, 104, HEAVY, '#1d5b33', { weight: 400 }); say(x, '& LADDERS', 180, 84, HEAVY, '#b8402a', { weight: 400 }); say(x, 'GRAND FINAL', 592, 62, HEAVY, '#1d5b33', { weight: 400 }); say(x, 'Bank Holiday Monday, 2003', 636, 34, PRINT, '#5c3a1a'); say(x, 'All ages. No pushing on the ladders.', 676, 28, PRINT, '#5c3a1a', { weight: 600 });
+      say(x, 'SNAKES', 98, 104, HEAVY, '#1d5b33', { weight: 400 }); say(x, '& LADDERS', 180, 84, HEAVY, '#b8402a', { weight: 400 }); say(x, 'GRAND FINAL', 592, 62, HEAVY, '#1d5b33', { weight: 400 }); say(x, 'Uffington Village Fête, 2003', 636, 34, PRINT, '#5c3a1a'); say(x, 'All ages. No pushing on the ladders.', 676, 28, PRINT, '#5c3a1a', { weight: 600 });
     },
     x => { // a whole weekend of it
       const g = x.createLinearGradient(0, 0, 0, TH); g.addColorStop(0, '#f0a93c'); g.addColorStop(1, '#c84a2e'); fill(x, g); x.save(); x.translate(256, 400); x.fillStyle = '#ffe9b330'; for (let i = 0; i < 16; i++) { x.rotate(Math.PI / 8); x.beginPath(); x.moveTo(0, 0); x.lineTo(-70, -640); x.lineTo(70, -640); x.fill(); } x.restore();
@@ -92,7 +92,12 @@ const Pinups = (() => {
 
   // Which are up this time, the biggest first, and how carelessly each was put up.
   const PINS = ['#b8262b', '#2558a8', '#2f7d46', '#d9a420', '#e8e6df'];
-  const up = [...shuffled(POSTERS.map((_, i) => i)).slice(0, 4).map(i => ({ tile: i, w: 0.385, h: 0.545, tilt: any(-0.035, 0.035) })), ...shuffled(NOTES.map((_, i) => i)).slice(0, 5).map(i => ({ tile: 6 + i, w: NOTES[i].w * 0.00066, h: NOTES[i].h * 0.00066, tilt: any(-0.11, 0.11) }))].map(p => ({ ...p, first: 1 + Math.floor(any(0, 1e6)) }));
+  const one = tile => ({ tile, ...(tile < 6 ? { w: 0.385, h: 0.545, tilt: any(-0.035, 0.035) } : { w: NOTES[tile - 6].w * 0.00066, h: NOTES[tile - 6].h * 0.00066, tilt: any(-0.11, 0.11) }), first: 1 + Math.floor(any(0, 1e6)) });
+  const drawn = [...shuffled(POSTERS.map((_, i) => i)).slice(0, 4), ...shuffled(NOTES.map((_, i) => 6 + i)).slice(0, 5)].map(one), spare = {}; let up = drawn; // drawn: the ones for this visit; up: those with any that are always there, which rearrange.js knows about
+  function choose(kept) { // each that's kept takes the place of another, so there are as many as ever
+    const has = tile => kept.some(k => k.tile === tile), list = drawn.filter(p => has(p.tile) || !kept.some(k => k.instead === p.tile)); for (const { tile } of kept) if (!list.some(p => p.tile === tile)) { if (list.length >= drawn.length) { const i = list.findLastIndex(p => !has(p.tile) && p.tile < 6 === tile < 6); if (i >= 0) list.splice(i, 1); } list.push(spare[tile] ??= one(tile)); }
+    if (list.map(p => p.tile).join() !== up.map(p => p.tile).join()) { up = list; api.version++; }
+  }
 
   // ---- this year's calendar ---- A game for every month. The days that have gone are crossed off, and today has a ring round it.
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], CAL = { tile: 12, w: 0.31, h: 0.495 };
@@ -154,15 +159,16 @@ const Pinups = (() => {
   const NUDGES = Array.from({ length: 441 }, (_, i) => [(i % 21 - 10) / 20, (Math.floor(i / 21) - 10) / 20]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b)); // nowhere first, and then further and further from it
   let tried = 0; // how big the room was the last time we looked for places
   function hang(zones, avoid, metre, place, more) { // place: where the calendar goes; more: whether any that there wasn't room for before can go up now
-    seed = start; for (let i = 0; i < 9; i++) rand(); const taken = [...avoid], out = [];
+    seed = start; for (let i = 0; i < 9; i++) rand(); const taken = [...avoid], out = [], kept = api.kept(); choose(kept);
+    for (const k of kept) { const p = up.find(p => p.tile === k.tile), hw = p.w * metre / 2, hh = p.h * metre / 2, c = Math.abs(Math.cos(k.turn)), s = Math.abs(Math.sin(k.turn)), w = hw * k.wide * c + hh * k.high * s, h = hh * k.high * c + hw * k.wide * s; taken.push({ side: k.side, l: k.x - w, r: k.x + w, t: k.y - h, b: k.y + h }); out.push({ side: k.side, x: k.x, y: k.y, hw: hw * TW / (TW - 2 * EDGE), hh: hh * TH / (TH - 2 * EDGE), c: Math.cos(k.turn), s: Math.sin(k.turn), tile: k.tile }); }
     { const k = Math.min(1, (place.r - place.l) / (CAL.w * metre), (place.b - place.t) / (CAL.h * metre)), hw = CAL.w * metre * k / 2, hh = CAL.h * metre * k / 2, x = (place.l + place.r) / 2, y = place.t + hh; if (k > 0.45) { taken.push({ side: place.side, l: x - hw, r: x + hw, t: y - hh, b: y + hh }); out.push({ side: place.side, x, y, hw: hw * TW / (TW - 2 * EDGE), hh: hh * TH / (TH - 2 * EDGE), c: 1, s: 0, tile: CAL.tile }); } }
     // Each is given its place once, as [which part of the wall, how far across it, how far down it], and never hangs anywhere else while the shed's open. When the window's another shape and something's in the way, it's as near to there as it can be.
     const clear = (z, x, y, w, h, gap) => taken.every(o => o.side !== z.side || x + w + gap < o.l || x - w - gap > o.r || y + h + gap < o.t || y - h - gap > o.b);
     const at = (z, u, v, w, h, gap) => { const a = z.r - z.l - 2 * w, b = z.b - z.t - 2 * h, x = z.l + w + a * u, y = z.t + h + b * v; if (a < 0 || b < 0 || !clear(z, x, y, w, h, gap)) return; taken.push({ side: z.side, l: x - w, r: x + w, t: y - h, b: y + h }); if (z.most) z.most--; return { side: z.side, x, y }; };
     const put = (p, spot, gap) => { const hw = p.w * metre / 2, hh = p.h * metre / 2, s = Math.abs(Math.sin(p.tilt)), found = at(zones[spot[0]], spot[1], spot[2], hw + hh * s, hh + hw * s, gap * metre); if (found) out.push({ ...found, hw: hw * TW / (TW - 2 * EDGE), hh: hh * TH / (TH - 2 * EDGE), c: Math.cos(p.tilt), s: Math.sin(p.tilt), tile: p.tile }); return found; };
-    for (const p of up) if (p.place) NUDGES.some(([a, b]) => { const [n, u, v] = p.place, x = u + a, y = v + b; return x >= 0 && x <= 1 && y >= 0 && y <= 1 && put(p, [n, x, y], 0); });
+    const free = up.filter(p => !kept.some(k => k.tile === p.tile)); for (const p of free) if (p.place) NUDGES.some(([a, b]) => { const [n, u, v] = p.place, x = u + a, y = v + b; return x >= 0 && x <= 1 && y >= 0 && y <= 1 && put(p, [n, x, y], 0); });
     if (metre > tried * 1.02 && (more || !tried)) {
-      tried = metre; for (const p of up) for (let i = 0; i < 60 && !p.place && out.length < MOST; i++) { const spot = [Math.floor(rand(0, zones.length)), rand(), rand()]; if (zones[spot[0]].most !== 0 && put(p, spot, 0.045)) p.place = spot; }
+      tried = metre; for (const p of free) for (let i = 0; i < 60 && !p.place && out.length < MOST; i++) { const spot = [Math.floor(rand(0, zones.length)), rand(), rand()]; if (zones[spot[0]].most !== 0 && put(p, spot, 0.045)) p.place = spot; }
     }
     return out.slice(0, MOST);
   }
@@ -197,5 +203,6 @@ const Pinups = (() => {
     if (worn) { const g = x.createRadialGradient(C, C, 90, C, C, 250); g.addColorStop(0, '#8a5a1e00'); g.addColorStop(1, '#6e421480'); x.fillStyle = g; x.fillRect(0, 0, S, S); for (let i = 0; i < 90; i++) { const a = rand(0, S), b = rand(0, S), r = rand(1, 7); disc(x, a, b, r, `rgba(104, 62, 22, ${rand(0.06, 0.26)})`); } x.strokeStyle = '#5a3a1a3c'; x.lineWidth = 1.6; for (let i = 0; i < 5; i++) { x.beginPath(); let a = rand(60, 450), b = rand(60, 450); x.moveTo(a, b); for (let k = 0; k < 9; k++) x.lineTo(a += rand(-16, 22), b += rand(-20, 20)); x.stroke(); } } // yellowed, with fine cracks
     return c;
   }
-  return { papers, hang, rug, dial, RUG: { ...RUG, w: RUG.w * (1 + 2 * EDGING / (5 * KNOTS[0])), h: RUG.h * (1 + 2 * EDGING / (5 * KNOTS[1])) }, MOST, COLS, ROWS };
+  const api = { version: 0, visit: start, kept: () => [], NAMES: ['Draughts', 'Chess', 'Dominoes', 'Backgammon', 'Snakes and Ladders', 'Games weekend', 'House rules', 'Dominoes scores', 'Mate in two?', 'Borrowed a game?', 'Shopping list', 'Rosette'], papers, hang, rug, dial, RUG: { ...RUG, w: RUG.w * (1 + 2 * EDGING / (5 * KNOTS[0])), h: RUG.h * (1 + 2 * EDGING / (5 * KNOTS[1])) }, MOST, COLS, ROWS }; // version goes up when different ones are hung
+  return api;
 })();

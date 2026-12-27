@@ -6,6 +6,7 @@ Games.add('dots', {
   above: true,
   way: '#playPad',
   parts: ['table', 'tablewood'],
+  hint: 'dotsClue',
   defaults: { dotSize: 'medium', dotColours: true, dotPencil: true, dotPencils: {}, dotHint: false, undoDots: false },
   options: [
     { id: 'setDotColours', key: 'dotColours', then: 'refresh' },

@@ -149,13 +149,13 @@ const Draughts = app => {
     return null;
   }
   function record(r) {
-    data.games.push({ date: Date.now(), ids: [...g.ids], winner: r.winner, taken: [taken(DARK), taken(LIGHT)], moves: Math.ceil(g.n / 2) });
+    data.games.push({ date: Date.now(), ids: [...g.ids], winner: r.winner, taken: [taken(DARK), taken(LIGHT)], moves: Math.ceil(g.n / 2), ...Hints.kept(g) });
     data.current = null; delete g.undo;
   }
   function finish(r) {
     over = true; busy = false; note = ''; refresh();
     $('overTitle').textContent = r.winner ? `${nameOf(r.winner)} wins` : 'It’s a draw';
-    $('overNote').textContent = r.how;
+    $('overNote').textContent = r.how + Hints.note(data.games.at(-1), player);
     const order = r.winner === LIGHT ? [LIGHT, DARK] : [DARK, LIGHT];
     $('overList').replaceChildren(...order.map(s => { const n = taken(s); return el('li', {}, counter(s), el('span', { className: 'name', textContent: nameOf(s) }), el('span', { className: 'flag plainFlag', textContent: n === 12 ? 'took all 12' : `took ${n}` })); }));
     Sound.win(); if (r.winner && !isCpu(r.winner) || r.winner && isCpu(DARK) && isCpu(LIGHT)) confetti(220);
@@ -296,9 +296,11 @@ const Draughts = app => {
       n.setAttribute('aria-label', `Square ${sq + 1}, ${b[sq] ? `${nameOf(Math.sign(b[sq]))}’s ${Math.abs(b[sq]) === 2 ? 'king' : 'piece'}` : 'empty'}`); n.setAttribute('aria-pressed', picked?.sq === sq);
     });
   }
+  const clue = Hints.of(app, { key: 'draughtsClue', game: () => over ? null : g, who: () => idOf(g.turn), can: canPlay, at: () => board().join('') + g.turn, clear: () => { note = ''; }, refresh,
+    find: async () => { const got = await DraughtsRules.ponder(board(), g.turn, 9, g.seen.map(boardOf)), m = got?.move; return m && { from: m.from, path: [...m.path], word: `Try the piece that’s lit up. Take it to the ${m.path.length > 1 ? 'marked squares, one after the other' : 'marked square'}.` }; } });
   function showHints() {
     const on = active && store.settings.moves && canPlay() && !alone(), can = on && !picked ? movable() : new Set();
-    views.forEach((v, i) => { v.glow = g && can.has(g.men[i].sq) ? 0.45 : 0; });
+    views.forEach((v, i) => { v.glow = g && can.has(g.men[i].sq) ? 0.45 : 0; }); const c = active && clue.now(); if (c && (!picked || picked.sq === c.from)) { if (!picked) views.forEach((v, i) => { if (g.men[i].sq === c.from) v.glow = 0.8; }); return Table3D.setHints([...new Set(c.path)].map(centre)); }
     Table3D.setHints(on && picked ? [...new Set(picked.routes.flatMap(m => m.path.slice(picked.done.length)))].map(centre) : []);
   }
 
@@ -323,14 +325,14 @@ const Draughts = app => {
     $('undoMove').hidden = !g || over || busy || !g.undo; $('undoMove').textContent = 'Undo last move';
     $('offerDraw').hidden = $('resign').hidden = !person || !g.n; $('offerDraw').disabled = $('resign').disabled = !mine || !!picked?.done.length;
     $('offerDraw').textContent = two ? 'Agree a draw' : 'Offer a draw';
-    $('status').textContent = message(); showHints(); if (!app.fits()) placeButtons();
+    clue.show(); $('status').textContent = message(); showHints(); if (!app.fits()) placeButtons();
   }
   function message() {
     if (!g) return 'Choose who’s playing to start a game.';
     if (over) return 'Game over.';
     const said = note ? note + ' ' : '';
     if (isCpu(g.turn)) return said + (busy ? '' : `${nameOf(g.turn)} is thinking…`);
-    if (busy) return note;
+    if (busy) return note; if (!note && clue.word()) return clue.word();
     if (picked) return said || (alone() && picked.done.length ? `${nameOf(g.turn)}, it’s still your turn.` : 'Choose where to move it.');
     if (said && !/king/.test(said)) return said;
     return said + (!alone() && DraughtsRules.moves(board(), g.turn)[0].took.length ? `${nameOf(g.turn)}, you have to take a piece.` : `${nameOf(g.turn)}, it’s your turn.`);
@@ -412,7 +414,7 @@ const Draughts = app => {
       el('h3', { textContent: 'Player records' }),
       table([['Player', 1], ['Won'], ['Drawn'], ['Lost'], ['Won %'], ['Pieces taken']], people.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.won, 'dw' + x.p.id), 'pts'), ...[x.drawn, x.lost, Math.round(x.won / x.n * 100), x.took].map(v => cell(String(v)))))),
       el('h3', { textContent: 'Latest games' }),
-      table([['Dark', 1], ['Light', 1], ['Result', 1], ['Moves'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell(x.winner ? `${player(x.ids[x.winner === DARK ? 0 : 1]).name} won` : 'Draw', 'l'), cell(String(x.moves)), cell(day(x.date))))),
+      table([['Dark', 1], ['Light', 1], ['Result', 1], ['Moves'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell((x.winner ? `${player(x.ids[x.winner === DARK ? 0 : 1]).name} won` : 'Draw') + Hints.tag(x, player), 'l'), cell(String(x.moves)), cell(day(x.date))))),
     ];
   }
   const state = () => inPlay() ? `Carry on: ${nameOf(DARK)} and ${nameOf(LIGHT)}, move ${Math.floor(g.n / 2) + 1}` : '2 players, people or computers';

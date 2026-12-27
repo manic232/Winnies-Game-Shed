@@ -27,14 +27,14 @@ const DominoRules = (() => {
       return { game, n, pairs: !!pairs, one: !!one, to: targetOf(game, n, pairs), scores: new Array(pairs ? 2 : n).fill(0), round: 0, lead: -1, hands: [], yard: [], line: [], arms: null, spin: null, turn: 0, first: -1, passed: 0, lacks: new Array(n).fill(0) };
     }
     const shuffled = rnd => { const a = TILES.map((_, i) => i); for (let i = 27; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    function deal(s, winner = -1, rnd = Math.random) { // winner: who won the last round, or -1
-      const g = GAMES[s.game], each = g.hand[s.pairs ? 3 : s.n - 2], doubled = g.lead === 'always' || g.lead === 'double' && !s.round; let top = -1;
+    function deal(s, winner = -1, rnd = Math.random, chosen = -1) { // winner: who won the last round, or -1; chosen: who's to start the first round, if you've picked somebody
+      const g = GAMES[s.game], each = g.hand[s.pairs ? 3 : s.n - 2], named = !s.round && chosen >= 0, doubled = g.lead === 'always' || g.lead === 'double' && !s.round && !named; let top = -1;
       do {
         const a = shuffled(rnd); s.hands = Array.from({ length: s.n }, (_, p) => a.slice(p * each, p * each + each)); s.yard = a.slice(s.n * each);
-        top = -1; if (doubled) for (const t of s.hands.flat()) if (DOUBLE[t] && (top < 0 || PIPS[t] > PIPS[top])) top = t;
+        top = -1; if (doubled) for (const t of named ? s.hands[chosen] : s.hands.flat()) if (DOUBLE[t] && (top < 0 || PIPS[t] > PIPS[top])) top = t;
       } while (doubled && top < 0); // nobody has a double, so they're mixed up again
       Object.assign(s, { line: [], arms: null, spin: null, passed: 0, first: top, lacks: new Array(s.n).fill(0) });
-      s.lead = doubled ? s.hands.findIndex(h => h.includes(top)) : s.round && g.lead === 'winner' && winner >= 0 ? winner : s.round && g.lead !== 'winner' ? (s.lead + 1) % s.n : Math.floor(rnd() * s.n);
+      s.lead = doubled ? s.hands.findIndex(h => h.includes(top)) : named ? chosen : s.round && g.lead === 'winner' && winner >= 0 ? winner : s.round && g.lead !== 'winner' ? (s.lead + 1) % s.n : Math.floor(rnd() * s.n);
       s.turn = s.lead; s.round++; return s;
     }
     const clone = s => ({ ...s, scores: [...s.scores], hands: s.hands.map(h => [...h]), yard: [...s.yard], line: [...s.line], arms: s.arms && s.arms.map(a => a && { ...a }), spin: s.spin && { ...s.spin }, lacks: [...s.lacks] });

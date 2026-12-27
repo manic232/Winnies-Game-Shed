@@ -70,7 +70,7 @@
   <canvas id="shed" aria-hidden="true"></canvas>
   <canvas id="weather" aria-hidden="true" hidden></canvas>
   <div class="lid">
-    <canvas id="spider" aria-hidden="true"></canvas>
+    <canvas id="flies" aria-hidden="true"></canvas><canvas id="spider" aria-hidden="true"></canvas>
     <header class="sign">
       <h2 id="homeTitle"><small data-paint="yellow">Winnie’s</small> Game Shed</h2>
       <p class="edition" data-version data-paint="yellow"></p>
@@ -91,7 +91,6 @@
   <button type="button" class="place" id="playPack" aria-label="A pack of cards"></button>
   <button type="button" class="place" id="playPad" aria-label="Paper and a pencil"></button>
   <button type="button" class="place" id="playHanoi" aria-label="Three wooden posts and a stack of discs"></button>
-  <button type="button" class="place" id="playBox" hidden></button>
   <button type="button" class="place" id="playKlondike" aria-label="The card table"></button>
   <button type="button" class="place" id="playOut" tabindex="-1" aria-hidden="true"></button>
   <canvas id="close" aria-hidden="true" hidden></canvas>
@@ -102,6 +101,9 @@
 <dialog id="playersDialog" aria-labelledby="playersTitle">
   <h2 id="playersTitle">Who’s playing?</h2>
   <p class="note" id="playersNote"></p>
+  <div id="playersParts">
+  <div>
+  <section>
   <ul id="roster"></ul>
   <button type="button" class="plain" id="addPlayer">Add a player</button>
   <form id="playerForm" autocomplete="off">
@@ -115,13 +117,23 @@
     </div>
     <p class="error" id="playerError" role="alert"></p>
   </form>
+  </section>
+  <section>
   <h3 id="friendsTitle">Friends online</h3>
   <ul id="friends" aria-labelledby="friendsTitle"></ul>
   <button type="button" class="plain" id="openOnline">Play a friend online…</button>
+  </section>
+  <fieldset id="firstGo" hidden><legend>Who goes first</legend><select id="firstPick" aria-label="Who goes first"></select><p class="note" id="firstNote"></p></fieldset>
+  <fieldset id="diceColour"><legend>Colour of the dice</legend><div id="colours" class="dyes"></div></fieldset>
+  </div>
+  <div>
+  <section id="foes">
   <h3 id="opponentsTitle">Computer opponents</h3>
   <ul id="opponents" aria-labelledby="opponentsTitle"></ul>
+  </section>
   <fieldset id="sides" hidden></fieldset>
-  <fieldset id="diceColour"><legend>Colour of the dice</legend><div id="colours" class="dyes"></div></fieldset>
+  </div>
+  </div>
   <footer>
     <button type="button" class="plain" data-cancel>Cancel</button>
     <button type="button" class="plain" id="swapSides" hidden>Swap sides</button>
@@ -200,9 +212,11 @@
   <details class="tableLooks"><summary><b>Table top</b> <small id="genTop"></small></summary><p class="note" id="tableNote">This is one table, shared by every game and by the shed. Changing it here changes it everywhere.</p><div class="looks" id="gen-table"></div></details>
   <details class="tableLooks"><summary><b>Table/stool set</b> <small id="genEdge"></small></summary><p class="note">This is one table and its stools, shared by every game and by the shed. Changing it here changes it everywhere.</p><div class="looks" id="gen-tablewood"></div></details>
   <label class="setting choice"><span><b>Lighting</b>Daylight, or warm lamplight in the evening. <small id="eveningNote"></small></span><select id="setEvening"><option value="auto">By time of day</option><option value="off">Always daylight</option><option value="on">Always evening</option></select></label>
+  <label class="setting choice"><span><b>Weather</b>As it comes, it’s mostly dry, with a shower now and then, or snow in winter. You can also keep it dry, or have it rain or snow all the time.</span><select id="setWeather"><option value="">As it comes</option><option value="dry">Dry</option><option value="wet">Rain, or snow in winter</option></select></label>
   <label class="setting"><input type="checkbox" id="setWear"><span><b>Used appearance</b>Coffee stains, cup rings, small tears in the felt, knocks on the trays, scuffs on the boards, nicks in the dice, pieces and discs, and well-used paper. The shed gets old and weathered, with leaves and mud on the floor.</span></label>
   <label class="setting choice"><span><b>Picture quality</b>How finely the shed and the games are drawn. If they’re slow or jerky on your computer, try Medium or Low. They’re a little softer, but much less work for it.</span><select id="setQuality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
   <label class="setting"><input type="checkbox" id="setSharp"><span><b>Always at full sharpness</b>For faster computers. Usually the picture’s a little rougher while the view’s moving, as when you go to a table or zoom in and out, so that it moves smoothly. This keeps it sharp all the way.</span></label>
+  <label class="setting"><input type="checkbox" id="setArachnophobia"><span><b>Arachnophobia mode</b>Keeps the spider out of the shed. Only its cobweb is left.</span></label>
   </div>
   <div class="group" id="groupView">
   <h3>View</h3>
@@ -215,24 +229,23 @@
   </div>
   <div class="group" id="groupSound">
   <h3>Sound</h3>
-  <label class="setting slider"><span><b>Sound volume</b></span><input type="range" id="setVolume" min="0" max="1" step="0.05"><output for="setVolume"></output></label>
+  <label class="setting slider"><span><b>Master volume</b></span><input type="range" id="setVolume" min="0" max="1" step="0.05"><output for="setVolume"></output></label>
   <label class="setting slider"><span><b>Game sounds</b></span><input type="range" id="setGameVolume" min="0" max="1" step="0.05"><output for="setGameVolume"></output></label>
   <label class="setting slider"><span><b>Newton’s cradle</b></span><input type="range" id="setCradleVolume" min="0" max="1" step="0.05"><output for="setCradleVolume"></output></label>
   <label class="setting"><input type="checkbox" id="setBack"><span><b>Background sound</b>Quietly plays a recording of the season in the shed and during every game. When it rains outside, you hear that as well.</span></label>
   <div class="recording">
     <p id="backState" role="status"></p>
-    <p>Put recordings in the <b>sounds</b> folder, next to the file that starts the game. Name them <b>spring-summer.mp3</b>, <b>autumn-winter.mp3</b> and <b>rain.mp3</b>. You don’t need all three.</p>
+    <p>To use recordings of your own, put them in the <b>sounds</b> folder, next to the file that starts the game, in place of the ones that are there: <b>spring-summer.mp3</b>, <b>autumn-winter.mp3</b> and <b>rain.mp3</b>.</p>
     <p>There are free ones at <b>freesound.org</b>, if you make a free account. There’s a shortcut to it in that folder.</p>
     <button type="button" class="plain" id="copyFreesound">Copy address</button>
   </div>
-  <label class="setting slider" id="warmVolumeRow"><span><b>Spring and summer</b></span><input type="range" id="setWarmVolume" min="0.05" max="1" step="0.05"><output for="setWarmVolume"></output></label>
-  <label class="setting slider" id="coldVolumeRow"><span><b>Autumn and winter</b></span><input type="range" id="setColdVolume" min="0.05" max="1" step="0.05"><output for="setColdVolume"></output></label>
-  <label class="setting slider" id="rainVolumeRow"><span><b>Rain volume</b></span><input type="range" id="setRainVolume" min="0.05" max="1" step="0.05"><output for="setRainVolume"></output></label>
+  <label class="setting slider" id="warmVolumeRow"><span><b>Spring and summer</b><small id="warmWhen"></small></span><input type="range" id="setWarmVolume" min="0.05" max="1" step="0.05"><output for="setWarmVolume"></output></label>
+  <label class="setting slider" id="coldVolumeRow"><span><b>Autumn and winter</b><small id="coldWhen"></small></span><input type="range" id="setColdVolume" min="0.05" max="1" step="0.05"><output for="setColdVolume"></output></label>
+  <label class="setting slider" id="rainVolumeRow"><span><b>Rain</b><small id="rainWhen"></small></span><input type="range" id="setRainVolume" min="0.05" max="1" step="0.05"><output for="setRainVolume"></output></label>
   </div>
   <div class="group" id="groupGeneral">
   <h3>General</h3>
   <label class="setting"><input type="checkbox" id="setExit"><span><b>Ask before exiting</b>Checks with you before the game closes.</span></label>
-  <label class="setting"><input type="checkbox" id="setArachnophobia"><span><b>Arachnophobia mode</b>Keeps the spider out of the shed. Only its cobweb is left.</span></label>
   </div>
   <div class="group" id="groupUpdates">
   <h3>Updates</h3>
@@ -271,6 +284,7 @@
   <p class="note" data-version></p>
   <p class="lead">This game shed is 100% AI-generated, directed and fully tested by Michael Winn.</p>
   <p>All of the code, graphics and built-in sounds were made by Claude, an AI by Anthropic. Michael came up with the ideas, decided how it should look and play, and tested it.</p>
+  <p>The recordings of the seasons and the rain are by people who share theirs on freesound.org. They’re named in “Read me.txt” in the sounds folder.</p>
   <p>AI isn’t for everyone, so I want to be open and honest about how it was created.</p>
   <footer><button type="button" class="main" data-close>Done</button></footer>
 </dialog>
@@ -360,6 +374,7 @@
 <script src="klondike-page.js"></script>
 <script src="hanoi-page.js"></script>
 
+<script src="hints.js"></script>
 <script src="rules.js"></script>
 <script src="thinking.js"></script>
 <script src="draughts-rules.js"></script>
@@ -402,6 +417,7 @@
 <script src="boxwear.js"></script>
 <script src="dartset.js"></script>
 <script src="flags.js"></script>
+<script src="pointer.js"></script>
 <script src="bones.js"></script>
 <script src="table3d.js"></script>
 <script src="village.js"></script>

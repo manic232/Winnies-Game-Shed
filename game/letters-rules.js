@@ -25,8 +25,8 @@ const LettersRules = (() => {
 
   // ---- starting ----
   function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-  function fresh(n) { // everyone draws one to see who starts: the nearest to A, and a blank beats them all
-    const bag = shuffle(TILES.map((_, i) => i)); let still = Array.from({ length: n }, (_, i) => i), at = 0; const draws = [];
+  function fresh(n, first = -1) { // everyone draws one to see who starts: the nearest to A, and a blank beats them all. If it's been settled already, `first` is who
+    const bag = shuffle(TILES.map((_, i) => i)); let still = first < 0 ? Array.from({ length: n }, (_, i) => i) : [first], at = 0; const draws = [];
     while (still.length > 1) { const got = still.map(p => [p, bag[at++]]); draws.push(got); const low = Math.min(...got.map(g => TILES[g[1]])); still = got.filter(g => TILES[g[1]] === low).map(g => g[0]); }
     shuffle(bag); return { n, board: Array(CELLS).fill(-1), as: {}, racks: Array.from({ length: n }, () => bag.splice(0, HAND)), bag, scores: Array(n).fill(0), best: Array(n).fill(null), turn: still[0], first: still[0], draws, moves: 0, passes: 0, last: null, out: -1, end: null };
   }

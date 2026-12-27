@@ -6,6 +6,7 @@ Games.add('draughts', {
   above: true,
   facts: ['2', '6+', '20'], cover: c => Table3D.boardPortrait(c),
   parts: ['board', 'frame', 'dark', 'light', 'table', 'tablewood'], styles: { board: 'Board', frame: 'Board frame', dark: 'Dark pieces', light: 'Light pieces' },
+  hint: 'draughtsClue',
   defaults: { moves: false, draughtsOwn: true, undoMove: false, swap: true },
   options: [
     { id: 'setDraughtsOwn', key: 'draughtsOwn', then: b => b.byHand(), read: b => b.own },

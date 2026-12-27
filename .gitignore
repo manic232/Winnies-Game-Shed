@@ -1,7 +1,10 @@
 # Players, scores and settings
 saves/
 
-# Your own recordings
+# Your own recordings, but not the ones that come with the game
 sounds/*
 !sounds/Read me.txt
 !sounds/Freesound (free recordings).url
+!sounds/spring-summer.mp3
+!sounds/autumn-winter.mp3
+!sounds/rain.mp3

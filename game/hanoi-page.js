@@ -6,6 +6,7 @@ Games.add('hanoi', {
   way: '#playHanoi',
   parts: ['hanoidiscs', 'hanoiothers', 'hanoibase', 'table', 'tablewood'], styles: { hanoidiscs: 'Disc set one', hanoiothers: 'Disc set two', hanoibase: 'Base and posts' },
   looks: ({ solid }) => ({ hanoibase: solid, hanoidiscs: solid, hanoiothers: solid }), first: { hanoibase: 'walnut', hanoidiscs: 'maple', hanoiothers: 'mahogany' },
+  hint: 'hanoiClue',
   defaults: { hanoiShow: false },
   options: [
     { id: 'setHanoiShow', key: 'hanoiShow', then: 'refresh' },

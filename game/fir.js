@@ -99,12 +99,12 @@ void one(vec4 b, vec3 at, vec3 n, float wrap, inout vec3 now_, inout vec3 more) 
   const VS = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in vec3 aAt; layout(location=1) in vec3 aN; layout(location=2) in vec4 aWhat; layout(location=3) in vec2 aAge; layout(location=4) in vec4 aFrom; layout(location=5) in vec4 aWay; layout(location=6) in vec2 aOwn; layout(location=7) in vec4 aNear;
-uniform mat4 uView_; uniform vec4 uFoot; uniform vec3 uEye_; uniform int uTwig; out vec3 vW, vN, vAt, vNow, vMore; out vec4 vWhat; out vec2 vAge;
+uniform mat4 uView_; uniform vec4 uFoot; uniform vec2 uLong; uniform vec3 uEye_; uniform int uTwig; out vec3 vW, vN, vAt, vNow, vMore; out vec4 vWhat; out vec2 vAge;
 ${LIGHTS}
 void main() {
   vAt = aAt; vWhat = aWhat; vAge = aAge; vec3 n = aN; vNow = vMore = vec3(0.0);
   if (uTwig == 1) { vec3 d = aWay.xyz, s = normalize(cross(d, vec3(0.0, 1.0, 0.0))), u = cross(s, d); float t = aWhat.z; vAt = aFrom.xyz + d * (aFrom.w * t + aAt.x) + s * aAt.y + u * aAt.z; vAt.y -= 0.10 * aFrom.w * t; n = normalize(0.8 * (s * aN.y + u * aN.z) + d * 0.1 + vec3(0.0, 0.65, 0.0)); vWhat = vec4(aWhat.xy, t, aWhat.x > 1.5 ? 1.0 : aOwn.y); vAge = vec2(aWay.w * 0.6 + t * 0.4, aOwn.x); }
-  vN = vec3(n.x, -n.y, n.z); vW = uFoot.xyz + vec3(vAt.x, -vAt.y, vAt.z) * uFoot.w;
+  vN = vec3(n.x / uLong.x, -n.y, n.z / uLong.y); vW = uFoot.xyz + vec3(vAt.x * uLong.x, -vAt.y, vAt.z * uLong.y) * uFoot.w;
   if (uTwig == 1) {
     for (int i = 0; i < 4; i++) one(uBulb[int(aNear[i] + 0.5)], vAt, n, 0.5, vNow, vMore);
   }
@@ -130,7 +130,7 @@ void main() {
   else { base = vec3(0.42, 0.022, 0.018); shine = 0.5; }
   if (m > 1.5 && dot(n, rd) > 0.0) n = -n;
   vec3 un = vec3(n.x, -n.y, n.z), on_ = vNow, on2 = vMore; bool twig = m < 1.5 || m < 2.5 && vWhat.w > 0.5; if (!twig) for (int i = 0; i < uBulbs; i++) one(uBulb[i], vAt, un, 0.0, on_, on2);
-  float l = lit(vW), turned = dot(n, L), ndl = max(turned, 0.0), sh = few(vW + n * 0.004 * uFoot_); vec3 H = normalize(L - rd), R = reflect(rd, n); if (m < 1.5) ndl = 0.35 * ndl + 0.65 * max(0.0, (turned + 0.4) / 1.4);
+  float l = lit(vW), turned = dot(n, L), ndl = max(turned, 0.0), sh = eased(few(vW + n * 0.004 * uFoot_)); vec3 H = normalize(L - rd), R = reflect(rd, n); if (m < 1.5) ndl = 0.35 * ndl + 0.65 * max(0.0, (turned + 0.4) / 1.4);
   vec3 c = base * (keyLight() * ndl * sh * l * 0.80 + ambient() * ao * (0.55 + 0.45 * l)) + base * keyLight() * thin * max(-turned, 0.0) * sh * l * 0.5, by = (base + (m < 1.5 ? vec3(0.012, 0.020, 0.010) : vec3(0.0))) * glow * mix(0.35, 1.0, ao) * 2.6;
   c += by * on_; more += by * on2;
   if (mirror > 0.5) { // what's shining in a bauble: the window or the lamp, the room, the tree behind it, and the lights nearby
@@ -144,11 +144,11 @@ void main() {
 }`;
   // Its shadow on the wall and the floor, and what the lights throw on them.
   const FLOORED = 'uniform int uBulbs;\n' + Plant.SHADED + LIGHTS + `
-in vec3 vW; uniform vec4 uGround;
+in vec3 vW; uniform vec2 uLong; uniform vec4 uGround;
 void main() {
-  bool adding = dot(uMore, vec4(1.0)) > 0.0; float metre = uGround.w, away = length(vW.xz - uGround.yz) / metre, l = lit(vW); bool wall = vW.y < uGround.x - 0.001 * metre; float near = wall ? 0.0 : 0.6 * exp(-max(away - 0.080, 0.0) * 18.0);
-  vec3 at = vec3((vW.x - uGround.y) / metre, (uGround.x - vW.y) / metre, (vW.z - uGround.z) / metre), g = vec3(0.0); for (int i = 0; i < uBulbs; i++) { vec3 d = uBulb[i].xyz - at; float q = dot(d, d); g += tint(uBulb[i]) * (wall ? d.z : d.y) / sqrt(q) / (q * 60.0 + 0.5) * much(uBulb[i], adding ? uMore : uOn); }
-  g *= vec3(0.55, 0.42, 0.30) * 0.070 * mix(0.10, 1.35, uEve); if (adding) { o = vec4(g, 0.0); return; } float soft = wall ? 0.030 : mix(0.010, 0.030, smoothstep(0.10, 0.60, away)), sh = past(vW, soft, 0.003);
+  bool adding = dot(uMore, vec4(1.0)) > 0.0; float metre = uGround.w, away = length((vW.xz - uGround.yz) / uLong) / metre, l = lit(vW); bool wall = vW.y < uGround.x - 0.001 * metre; float near = wall ? 0.0 : 0.6 * exp(-max(away - 0.080, 0.0) * 18.0);
+  vec3 at = vec3((vW.x - uGround.y) / metre / uLong.x, (uGround.x - vW.y) / metre, (vW.z - uGround.z) / metre / uLong.y), g = vec3(0.0); for (int i = 0; i < uBulbs; i++) { vec3 d = uBulb[i].xyz - at; float q = dot(d, d); g += tint(uBulb[i]) * (wall ? d.z : d.y) / sqrt(q) / (q * 60.0 + 0.5) * much(uBulb[i], adding ? uMore : uOn); }
+  g *= vec3(0.55, 0.42, 0.30) * 0.070 * mix(0.10, 1.35, uEve); if (adding) { o = vec4(g, 0.0); return; } float soft = wall ? 0.030 : mix(0.010, 0.030, smoothstep(0.10, 0.60, away)), sh = eased(past(vW, soft, 0.003));
   o = vec4(g, 1.0 - (1.0 - 0.62 * l / (l + 0.28) * (1.0 - sh)) * (1.0 - near));
 }`;
   return { build, BOX, VS, DEEP: `#version 300 es

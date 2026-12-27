@@ -40,6 +40,22 @@ const KlondikeRules = (() => {
     const l = cards(g, from); if (from.waste) g.waste.pop(); else if (from.home !== undefined) g.homes[from.home].pop(); else g.piles[from.pile].splice(from.n); (to.home !== undefined ? g.homes[to.home] : g.piles[to.pile]).push(...l);
     const i = from.pile, flip = !leave && i !== undefined && g.piles[i].length > 0 && g.down[i] === g.piles[i].length; if (flip) g.down[i]--; return { from, to, n: l.length, flip };
   }
+  // A sensible next thing to do, for a hint, going only by what the player can see: { from, to }, { over: a column whose last card wants turning over }, { turn: true } for the pack, or null.
+  function hint(g) {
+    const i7 = [0, 1, 2, 3, 4, 5, 6], homes = [0, 1, 2, 3].map(h => ({ home: h })), piles = i7.map(i => ({ pile: i })), high = q => g.homes.find(l => l.length && suit(l[0]) === q)?.length || 0, over = i7.find(i => covered(g, i)); if (over !== undefined) return { over };
+    const home = from => { const to = homes.find(t => !bar(g, from, t)); return to && { from, to }; }, k_ = from => cards(g, from)[0], safe = k => rank(k) <= 2 || Math.min(...(red(k) ? [0, 3] : [1, 2]).map(high)) >= rank(k) - 1; // safe: nothing could need it any more
+    const lasts = i7.filter(i => g.piles[i].length).map(i => ({ pile: i, n: g.piles[i].length - 1 })), waste = g.waste.length ? [{ waste: true }] : [], ends = [...lasts, ...waste]; for (const f of ends) if (safe(k_(f))) { const m = home(f); if (m) return m; }
+    const king = [...waste, ...i7.filter(i => g.piles[i].length > g.down[i] && g.down[i]).map(i => ({ pile: i, n: g.down[i] }))].some(f => rank(k_(f)) === 13), runs = i7.filter(i => g.piles[i].length > g.down[i] && (g.down[i] || king && rank(g.piles[i][0]) !== 13)).sort((a, b) => g.down[b] - g.down[a]).map(i => ({ pile: i, n: g.down[i] })); // whole runs, where that uncovers something or makes room for a king
+    for (const from of runs) { const to = piles.find(t => !bar(g, from, t)); if (to) return { from, to }; } for (const f of lasts) if (f.n === g.down[f.pile] && f.n) { const m = home(f); if (m) return m; }
+    for (const f of waste) { const to = piles.find(t => !bar(g, f, t)); if (to) return { from: f, to }; } for (const f of ends) { const m = home(f); if (m) return m; }
+    for (const i of i7) for (let n = g.down[i] + 1; n < g.piles[i].length; n++) { const up = g.piles[i][n - 1], from = { pile: i, n }; if (rank(up) === high(suit(up)) + 1) { const to = piles.find(t => !bar(g, from, t)); if (to) return { from, to }; } } // part of a run, if that lets the card above it go home
+    if (g.stock.length || g.waste.length) { // the pack's worth going through if there's anything in it to use. Until it's been through once, nobody knows
+      if (g.stock.length && !g.moves?.some(m => m.again)) return { turn: true };
+      const all = [...g.waste, ...[...g.stock].reverse()], N = all.length, at = new Set(); if (g.three) { for (let a = g.waste.length; a < N; a = Math.min(N, a + 3)) if (a) at.add(a); for (let a = 3; a < N; a += 3) at.add(a); at.add(N); } else for (let a = 1; a <= N; a++) at.add(a);
+      for (const a of at) { const G = { ...g, waste: [all[a - 1]] }; if ([...homes, ...piles].some(t => !bar(G, { waste: true }, t))) return { turn: true }; }
+    }
+    return null;
+  }
   const covered = (g, i) => g.piles[i].length > 0 && g.down[i] === g.piles[i].length, uncover = (g, i) => { g.down[i]--; return { up: i }; }; // a column with nothing face up, and turning its last card over
   function turn(g) { // the next card or three from the stock, or if there are none left, the whole of the waste goes back
     if (g.stock.length) { const n = Math.min(g.three ? 3 : 1, g.stock.length); for (let i = 0; i < n; i++) g.waste.push(g.stock.pop()); return { turn: n }; } if (!g.waste.length) return null; g.stock = g.waste.reverse(); g.waste = []; return { again: true };
@@ -50,5 +66,5 @@ const KlondikeRules = (() => {
     const { from, to } = m; if (m.flip) g.down[from.pile]++; const l = (to.home !== undefined ? g.homes[to.home] : g.piles[to.pile]).splice(-m.n); (from.waste ? g.waste : from.home !== undefined ? g.homes[from.home] : g.piles[from.pile]).push(...l);
   }
   const home = g => g.homes.reduce((a, l) => a + l.length, 0);
-  return { rank, suit, red, goes, deal, cards, bar, move, covered, uncover, turn, undo, home, think: E.think, ponder: E.ponder };
+  return { rank, suit, red, goes, deal, cards, bar, move, covered, uncover, turn, undo, home, hint, think: E.think, ponder: E.ponder };
 })();

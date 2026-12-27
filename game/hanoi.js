@@ -15,7 +15,9 @@ const Hanoi = app => {
 
   // ---- where things go ----
   const spot = n => { const p = g.posts.findIndex(l => l.includes(n)); return B.seat(p, g.posts[p].indexOf(n)); }, allowed = () => sel < 0 || !set.hanoiShow ? [] : [0, 1, 2].filter(p => R.can(g.posts, sel, p));
-  const show_ = () => Table3D.setPieces([...B.board(canPlay() ? allowed() : []), ...views]);
+  const clue = Hints.of(app, { key: 'hanoiClue', game: () => over ? null : g, who: () => g.ids[0], can: canPlay, at: () => g.posts.join('|'), clear: () => { note = ''; }, refresh: () => refresh(),
+    find: async () => { const m = R.next(g.posts), on = ['left', 'middle', 'right']; return m && { from: m[0], to: m[1], word: `Try moving the top disc on the ${on[m[0]]} post to the ${on[m[1]]} one.` }; } });
+  const show_ = () => { const c = canPlay() && clue.now(); if (c && sel < 0) { const n = R.top(g.posts, c.from); if (views[n - 1]) views[n - 1].glow = 0.8; } Table3D.setPieces([...B.board(c && (sel < 0 || sel === c.from) ? [c.to] : canPlay() ? allowed() : []), ...views]); };
   function lay() { // puts everything straight where it belongs
     sel = -1; drag = null; const posts = g ? g.posts : R.start(); views = []; posts.forEach((l, p) => l.forEach((n, i) => { views[n - 1] = B.discAt(n, B.seat(p, i)); })); show_();
   }
@@ -43,10 +45,10 @@ const Hanoi = app => {
   }
 
   // ---- how it ends ----
-  function record() { data.games.push({ date: Date.now(), ids: [...g.ids], moves: g.n }); data.current = null; over = true; }
+  function record() { data.games.push({ date: Date.now(), ids: [...g.ids], moves: g.n, ...Hints.kept(g) }); data.current = null; over = true; }
   async function finish() {
     const here = run, r = data.games.at(-1), name = player(r.ids[0]).name, before = bestOf(r.ids[0], data.games.slice(0, -1)); busy = true; refresh(); await wait(450); if (here !== run) return; busy = false;
-    $('overTitle').textContent = 'Solved!'; $('overNote').textContent = r.moves === FEWEST ? `${name} moved the whole tower in ${FEWEST} moves. It can’t be done in fewer!` : `${name} moved the whole tower in ${moves(r.moves)}. The fewest it can take is ${FEWEST}.`;
+    $('overTitle').textContent = 'Solved!'; $('overNote').textContent = r.moves === FEWEST ? `${name} moved the whole tower in ${FEWEST} moves. It can’t be done in fewer!` : `${name} moved the whole tower in ${moves(r.moves)}. The fewest it can take is ${FEWEST}.`; $('overNote').textContent += Hints.note(r, player);
     $('overList').replaceChildren(el('li', {}, counter(), el('span', { className: 'name', textContent: name }), el('span', { className: 'flag', textContent: !before ? 'First time solved' : r.moves < before ? 'New personal best' : '' }), Hand.number(r.moves, 'ho' + r.date)));
     Sound.win(); confetti(220); $('overDialog').showModal(); refresh();
   }
@@ -92,10 +94,10 @@ const Hanoi = app => {
       $('sheet').replaceChildren(el('table', { className: 'slip' }, el('thead', {}, el('tr', {}, el('th', { textContent: 'Tower of Hanoi', scope: 'col' }), el('th', { textContent: 'Moves', scope: 'col' }))), el('tbody', {}, row(player(g.ids[0]).name, n, 'hn' + n, !over), ...(best ? [row('Best so far', best, 'hb' + best)] : []))));
     }
     app.usePaper(); const done = !!g && over && !busy; $('hanoiAgain').hidden = !!g && !done; $('hanoiAgain').textContent = g ? 'Play again' : 'Choose a player'; app.whereNext('hanoi', done); $('hanoiGiveUp').hidden = !g || over || !g.n; $('hanoiGiveUp').disabled = !canPlay();
-    $('status').textContent = message(); light(); if (!app.fits()) placeButtons();
+    clue.show(); $('status').textContent = message(); light(); if (!app.fits()) placeButtons();
   }
   function message() {
-    if (!g) return 'Choose who’s playing to start.'; if (over) return busy ? '' : 'Game over.'; if (note) return note; if (busy) return '';
+    if (!g) return 'Choose who’s playing to start.'; if (over) return busy ? '' : 'Game over.'; if (note) return note; if (busy) return ''; if (clue.word()) return clue.word();
     return drag?.live ? 'Let go over the post it should go on.' : sel >= 0 ? 'Now click the post it should go on.' : g.n ? `${moves(g.n)} so far.` : `${player(g.ids[0]).name}, move the whole tower to one of the other posts.`;
   }
   $('hanoiGiveUp').onclick = async () => { if (!canPlay() || !await ask('Give up this game?', 'It won’t count in the results.', 'Give up') || !canPlay()) return; run++; g = data.current = null; save(); lay(); refresh(); app.layout(); app.openPlayers(); };
@@ -124,7 +126,7 @@ const Hanoi = app => {
     if (!data.games.length) return noGames('Nobody’s solved it yet. Results appear here when you do.');
     const people = everyone().map(p => ({ p, n: played(p.id).length, best: bestOf(p.id) })).filter(x => x.n).sort((a, b) => a.best - b.best);
     return [el('h3', { textContent: 'Player records' }), table([['Player', 1], ['Fewest moves'], ['Solved']], people.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.best, 'hw' + x.p.id), 'pts'), cell(String(x.n))))),
-      el('h3', { textContent: 'Latest games' }), table([['Player', 1], ['Moves'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, name(player(x.ids[0])), cell(String(x.moves)), cell(day(x.date)))))];
+      el('h3', { textContent: 'Latest games' }), table([['Player', 1], ['Moves'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, name(player(x.ids[0])), cell(String(x.moves) + Hints.tag(x, player)), cell(day(x.date)))))];
   }
   const state = () => inPlay() ? `Carry on: ${player(g.ids[0]).name}, ${moves(g.n)}` : '1 player';
 

@@ -3,6 +3,7 @@ Games.add('fivedive', {
   title: 'Five Dice', files: ['rules.js', 'stats.js'],
   facts: ['1–6', '8+', '30'], cover: (c, ivory) => Table3D.portrait(c, [ivory, ivory, ivory, ivory, ivory]),
   parts: ['felt', 'table', 'tablewood', 'tray'], styles: { felt: 'Felt' },
+  hint: 'diceClue',
   defaults: { hints: false, totals: true, undo: false },
   css: `
 [data-box=fivedive] { --side: #54246e; }
@@ -83,7 +84,7 @@ Games.add('fivedive', {
 
   <h3>In this game</h3>
   <ul>
-    <li>To choose who goes first, the usual way is for everyone to roll all five dice, with the highest total starting. Then pick the players in that order.</li>
+    <li>To choose who goes first, the usual way is for everyone to roll all five dice, with the highest total starting. Then pick that player under <b>Who goes first</b> when you start a new game.</li>
     <li>Computer players roll the same fair dice as you, and see only their own card.</li>
     <li>Now and then a die bounces out of the tray. It still counts, and you can keep it or roll it again as usual.</li>
   </ul>

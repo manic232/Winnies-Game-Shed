@@ -5,6 +5,7 @@ Games.add('four', {
   table: [0, 'board', 'frame'],
   facts: ['2', '6+', '10'], cover: c => Table3D.fourPortrait(c),
   parts: ['grid', 'stand', 'ones', 'twos', 'table', 'tablewood'], styles: { grid: 'Grid', stand: 'Stand', ones: 'First player’s discs', twos: 'Second player’s discs' },
+  hint: 'fourClue',
   defaults: { fourPick: false, fourHint: false, fourTurns: true, undoFour: false },
   options: [
     { id: 'setFourHint', key: 'fourHint', then: 'refresh' },

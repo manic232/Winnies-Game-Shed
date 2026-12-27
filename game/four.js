@@ -92,7 +92,7 @@ const Four = app => {
     return `${nameOf(side)} has ${lines.length > 1 && n > 5 ? `${lines.length} lines of four at once` : `four in a row, ${way}`}.`;
   }
   function record(r) {
-    data.games.push({ date: Date.now(), ids: [...g.ids], winner: r.winner, moves: g.n, ...(r.resigned ? { resigned: 1 } : {}) });
+    data.games.push({ date: Date.now(), ids: [...g.ids], winner: r.winner, moves: g.n, ...(r.resigned ? { resigned: 1 } : {}), ...Hints.kept(g) });
     data.current = null; delete g.undo;
   }
   async function finish(r, line) {
@@ -102,7 +102,7 @@ const Four = app => {
       await Table3D.animate(calm.matches ? 500 : 1300, t => { for (const v of won) v.glow = calm.matches ? 0.8 : t < 1 ? 0.9 * (0.5 - 0.5 * Math.cos(t * 5 * Math.PI)) : 0.8; }); if (here !== run) return;
     }
     busy = false;
-    $('overTitle').textContent = r.winner ? `${nameOf(r.winner)} wins` : 'It’s a draw'; $('overNote').textContent = r.how;
+    $('overTitle').textContent = r.winner ? `${nameOf(r.winner)} wins` : 'It’s a draw'; $('overNote').textContent = r.how + Hints.note(data.games.at(-1), player);
     const used = s => g.discs.filter(d => d.s === s && d.sq >= 0).length;
     $('overList').replaceChildren(...(r.winner === -1 ? [-1, 1] : [1, -1]).map(s => el('li', {}, counter(s), el('span', { className: 'name', textContent: nameOf(s) }), el('span', { className: 'flag plainFlag', textContent: `${used(s)} disc${used(s) === 1 ? '' : 's'} played` }))));
     Sound.win(); if (r.winner && (!isCpu(r.winner) || isCpu(1) && isCpu(-1))) confetti(220);
@@ -177,8 +177,10 @@ const Four = app => {
     const i = on ? nextOf(g.turn) : -1; pile.hidden = i < 0; if (i < 0) return; pile.tabIndex = set.fourPick ? 0 : -1; if (set.fourPick) { pile.removeAttribute('aria-hidden'); pile.setAttribute('aria-label', held >= 0 ? 'Put the disc back on your pile' : 'Pick up a disc'); } else pile.setAttribute('aria-hidden', 'true');
     const p = g.discs[i].p, r = FOUR.r + 0.06; shapeTo(pile, Array.from({ length: 12 }, (_, k) => k * Math.PI / 6).map(a => Table3D.toScreen([p[0] + Math.cos(a) * r, p[1] + (Math.sin(a) > 0 ? -FOUR.h : FOUR.h), p[2] + Math.sin(a) * r])), 101);
   }
+  const clue = Hints.of(app, { key: 'fourClue', game: () => over ? null : g, who: () => idOf(g.turn), can: canPlay, at: () => board().join('') + g.turn, clear: () => { note = ''; }, refresh,
+    find: async () => { const got = await FourRules.ponder(board(), g.turn, 9), c = got?.move ?? got; return Number.isInteger(c) && c >= 0 ? { sq: FourRules.landing(board(), c), word: 'Try the column with the mark in it.' } : null; } });
   function showHints() { // the place it would land in
-    if (!active) return; const sq = set.fourHint && hover >= 0 && canPlay() ? FourRules.landing(board(), hover) : -1;
+    if (!active) return; const c = clue.now(), sq = c ? c.sq : set.fourHint && hover >= 0 && canPlay() ? FourRules.landing(board(), hover) : -1;
     Table3D.setHints(sq < 0 ? [] : [spot(sq).slice(0, 2)]);
   }
 
@@ -201,7 +203,7 @@ const Four = app => {
     const done = !!g && over && !busy;
     $('fourAgain').hidden = !!g && !done; $('fourAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('four', done);
     $('fourUndo').hidden = !g || over || busy || !g.undo; $('fourResign').hidden = !g || over || !g.n || isCpu(1) && isCpu(-1); $('fourResign').disabled = !canPlay();
-    $('status').textContent = message(); showHints(); if (!app.fits()) placeButtons();
+    clue.show(); $('status').textContent = message(); showHints(); if (!app.fits()) placeButtons();
     if (canPlay() && held < 0 && !drag) { const c = buttons.findIndex(b => b.matches(':hover, :focus-visible')); if (c >= 0 && matchMedia('(hover: hover)').matches && !document.querySelector('dialog[open]')) { const n = note; hold(c); note = n; } } // still pointing at a column when the turn comes round
   }
   function message() {
@@ -209,7 +211,7 @@ const Four = app => {
     if (over) return busy ? '' : 'Game over.';
     if (busy) return note;
     if (isCpu(g.turn)) return `${nameOf(g.turn)} is thinking…`;
-    return note || (drag?.live ? 'Let go over a column.' : set.fourPick && held >= 0 ? 'Click the column you want it to go down.' : set.fourPick ? `${nameOf(g.turn)}, it’s your turn. Pick up a disc from your pile.` : `${nameOf(g.turn)}, it’s your turn.`);
+    return note || clue.word() || (drag?.live ? 'Let go over a column.' : set.fourPick && held >= 0 ? 'Click the column you want it to go down.' : set.fourPick ? `${nameOf(g.turn)}, it’s your turn. Pick up a disc from your pile.` : `${nameOf(g.turn)}, it’s your turn.`);
   }
 
   $('fourUndo').onclick = async () => {
@@ -289,7 +291,7 @@ const Four = app => {
       el('h3', { textContent: 'Player records' }),
       table([['Player', 1], ['Won'], ['Drawn'], ['Lost'], ['Won %'], ['Quickest win']], people.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.won, 'fw' + x.p.id), 'pts'), ...[x.drawn, x.lost, Math.round(x.won / x.n * 100), x.quick].map(v => cell(String(v)))))),
       el('h3', { textContent: 'Latest games' }),
-      table([['Players', 1], ['', 1], ['Result', 1], ['Discs played'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell(x.winner ? `${player(x.ids[x.winner === 1 ? 0 : 1]).name} won${x.resigned ? ' (resigned)' : ''}` : 'Draw', 'l'), cell(String(x.moves)), cell(day(x.date))))),
+      table([['Players', 1], ['', 1], ['Result', 1], ['Discs played'], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell((x.winner ? `${player(x.ids[x.winner === 1 ? 0 : 1]).name} won${x.resigned ? ' (resigned)' : ''}` : 'Draw') + Hints.tag(x, player), 'l'), cell(String(x.moves)), cell(day(x.date))))),
     ];
   }
   const state = () => inPlay() ? `Carry on: ${nameOf(1)} and ${nameOf(-1)}, move ${g.n + 1}` : '2 players, people or computers';

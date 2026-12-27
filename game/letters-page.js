@@ -15,8 +15,8 @@ Games.add('letters', {
     { id: 'setLetHide', key: 'letHide', then: 'showIfOut' },
   ],
   css: `
-[data-box=letters] { --side: #1f4a3a; }
-[data-box=letters] b { top: 0; padding: 2.8cqw 0 3.2cqw; background: linear-gradient(#f3e6c6, #e4cf9f); border-bottom: .9cqw solid #1f4a3a; font: 700 15cqw/1 "Gill Sans MT", "Trebuchet MS", var(--print); letter-spacing: .05em; color: #1f4a3a; text-shadow: 0 .4cqw 0 #fff8e2; }
+[data-box=letters] { --side: #14523a; }
+[data-box=letters] b { top: 0; padding: 2.8cqw 0 3.2cqw; background: linear-gradient(#17603f, #104a30); border-bottom: .9cqw solid #d9b45f; font: 700 15cqw/1 "Gill Sans MT", "Trebuchet MS", var(--print); letter-spacing: .05em; color: #f6e6bd; text-shadow: 0 .5cqw 0 #06261a; }
   `,
   toolbar: `
     <button type="button" id="letAgain" class="go" hidden>Play again</button>
@@ -117,6 +117,7 @@ Games.add('letters', {
 
   <h3>Playing here</h3>
   <ul>
+    <li>You all draw a letter to see who goes first. If you’d rather choose, pick somebody under <b>Who goes first</b> when you start a new game.</li>
     <li>Drag a letter to a square, or click it and then click the square. Click it again to take it back.</li>
     <li>When your word’s finished, press <b>Play</b> or the Enter key. If the letters can’t go there, you’ll be told why.</li>
     <li>Drag letters along your rack to put them in a different order, or press <b>Shuffle</b>.</li>

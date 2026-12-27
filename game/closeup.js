@@ -15,12 +15,13 @@ const Closeup = (() => {
   const VIEW = `uniform mat4 uView_;`;
   const END = `
 vec3 shade(vec3 base, vec3 n, vec3 w, float gloss, float tight, float sh, float metal) { // lit the same way as everything in furnishings.js
+  sh = eased(sh);
   vec3 L = normalize(mix(SUN, lampWay(w), uEve)), rd = normalize(w - uCam), H = normalize(L - rd), R = reflect(rd, n); float l = lit(w), ndl = max(dot(n, L), 0.0);
   vec3 c = base * (1.0 - metal) * (keyLight() * ndl * sh * l * 0.78 * uStrong + ambient() * (0.55 + 0.45 * l));
   vec3 around = mix(vec3(0.20, 0.16, 0.12), mix(vec3(1.15, 1.18, 1.25), vec3(1.30, 0.86, 0.46), uEve), smoothstep(-0.25, 0.95, dot(R, normalize(vec3(-0.45, -0.65, 0.75))))); c += base * metal * around * l * (0.55 + 0.45 * sh) * 1.15;
   return c + keyLight() * l * sh * uStrong * pow(max(dot(n, H), 0.0), tight) * (0.10 * gloss + 0.28 * metal * dot(base, vec3(0.5)));
 }
-float dark(vec3 w, float sh) { float l = lit(w); return 0.62 * l / (l + 0.28) * uStrong * (1.0 - sh); } // how much a shadow takes away
+float dark(vec3 w, float sh) { sh = eased(sh); float l = lit(w); return 0.62 * l / (l + 0.28) * uStrong * (1.0 - sh); } // how much a shadow takes away
 vec3 done(vec3 c) { vec2 v = (vec2(gl_FragCoord.x, uTall - gl_FragCoord.y) / (uPx * 100.0) / uSize - 0.5) * 2.0; return finish(c * (1.0 - 0.30 * smoothstep(0.45, 1.35, length(v * vec2(0.85, 0.9))))); }
 `;
   const HEAD = `uniform float uStrong, uTall;`;
@@ -129,7 +130,7 @@ void main() {
   function table(use) {
     const u = use(kit.flat), T = Shed.onTable, o = T([0, 0, 0]), s = T([1, 0, 0])[0] - o[0], L = Shed.lightWay(o), need = Math.round(Math.max(700, Math.min(1500, cam.f / Math.abs(dot(cam.ahead, add(o, cam.c, -1))) * s * 100 * Shed.zoom * devicePixelRatio * Quality.k * 1.1)) / 100) * 100; gl.disable(gl.DEPTH_TEST);
     const key = scene.back + Cards.pattern + Shed.worn; if (sheet?.key !== key || !Shed.moving && (sheet.need < need || sheet.need > need + 400)) { const t = texture(Cards.sheet(need, LOOKS.klonback[scene.back].hex, Shed.worn), sheet?.t); sheet = { key, t, need }; } gl.bindVertexArray(kit.square); gl.bindTexture(gl.TEXTURE_2D, sheet.t);
-    const { mug, big } = Shed.left; gl.uniform4f(u.uTable_, Shed.corner, s, o[2], Shed.tableBack); gl.uniform3f(u.uMug_, mug[0], mug[1], big.mug); gl.uniform2f(u.uHalf, Cards.W / 2, Cards.H / 2);
+    const { mug, big } = Shed.left; gl.uniform4f(u.uTable_, Shed.corner, s, o[2], Shed.tableBack); gl.uniform3f(u.uMug_, mug[0], mug[1], big.mug * (Shed.long('mug')[0] + Shed.long('mug')[1]) / 2); gl.uniform2f(u.uHalf, Cards.W / 2, Cards.H / 2);
     const quad = (p, U, V) => { gl.uniform3f(u.uO, ...T(p)); gl.uniform3f(u.uU, U[0] * s, -U[1] * s, U[2] * s); gl.uniform3f(u.uV, V[0] * s, -V[1] * s, V[2] * s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     gl.uniform1i(u.uWhat, 2); for (const x of scene.spots) { gl.uniform4f(u.uMore, x.glow || 0, 0, 0, 0); quad([x.p[0], CLOTH, x.p[1]], [Cards.W / 2, 0, 0], [0, 0, Cards.H / 2]); }
     for (const x of scene.cards) {

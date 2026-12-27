@@ -1,18 +1,40 @@
 SOUNDS
 
-Put your recordings in this folder. The game finds them by their names, and plays
-them quietly in the shed and all through every game.
+These are the recordings that the game plays quietly in the shed and all through
+every game. It finds them by their names:
 
     spring-summer.mp3    from spring to the end of summer
     autumn-winter.mp3    from autumn to the end of winter
     rain.mp3             on top of the other one, while it's raining outside the shed
 
-You only need the ones you want. These types work: mp3, ogg, wav, m4a, flac and opus.
+You can put your own here in place of any of them, with the same names. You only need
+the ones you want. These types work: mp3, ogg, wav, m4a, flac and opus.
 Files with any other name are ignored, so you can keep spares here.
 
 The seasons follow the date and where you are in the world.
 A recording of a minute or more works best, so you don't notice it repeating.
-Set how loud they are under General settings in the game.
+Set how loud they are under General settings in the game, or turn them off.
+
+WHO MADE THEM
+
+    spring-summer.mp3    "summer-day polder farmland Lage-Zwaluwe Netherlands
+                         217 pm 240727_0845" by klankbeeld
+                         https://freesound.org/s/848041/
+                         Creative Commons Attribution 4.0
+                         https://creativecommons.org/licenses/by/4.0/
+                         Changed from FLAC to MP3.
+
+    autumn-winter.mp3    "fields Febr NL 904AM 210221_0258" by klankbeeld
+                         https://freesound.org/s/620125/
+                         Creative Commons Attribution 4.0
+                         https://creativecommons.org/licenses/by/4.0/
+                         Changed from WAV to MP3.
+
+    rain.mp3             "Light rain" by George Papargyris (George_Papargyris)
+                         https://freesound.org/s/832956/
+                         Creative Commons Attribution 4.0
+                         https://creativecommons.org/licenses/by/4.0/
+                         Changed from WAV to MP3.
 
 Free recordings: https://freesound.org/ (there's a shortcut in this folder)
 Each one has its own licence. Check it before you share this folder with anyone.

@@ -106,13 +106,13 @@ const Gammon = app => {
   function win(s, worth, gave) { // this game, and maybe the match
     const n = worth * g.cube.n; g.out = { s, worth, n, gave: gave ? 1 : 0 }; g.score[s] += n; g.phase = 'end'; g.left = []; if (worth > 1) g.big[s]++; if (g.score[s] >= g.to) record(s);
   }
-  function record(s, resigned) { data.games.push({ date: Date.now(), ids: [...g.ids], winner: s, to: g.to, score: [...g.score], games: g.round, big: [...g.big], worth: g.out?.worth || 1, ...(resigned ? { resigned: 1 } : {}) }); data.current = null; over = true; }
+  function record(s, resigned) { data.games.push({ date: Date.now(), ids: [...g.ids], winner: s, to: g.to, score: [...g.score], games: g.round, big: [...g.big], worth: g.out?.worth || 1, ...(resigned ? { resigned: 1 } : {}), ...Hints.kept(g) }); data.current = null; over = true; }
   const KIND = { 1: 'the game', 2: 'a gammon', 3: 'a backgammon' }, plural = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
   const WHY = { 2: s => `${nameOf(other(s))} hadn’t taken any off`, 3: s => `${nameOf(other(s))} hadn’t taken any off, and still had one on the bar or in ${nameOf(s)}’s home` };
   function howItWent() { const { s, worth, n, gave } = g.out; if (gave) return `${nameOf(other(s))} gave up the game, so ${nameOf(s)} gets ${plural(n, 'point')}.`; return worth > 1 ? `${nameOf(s)} wins ${KIND[worth]}, as ${WHY[worth](s)}.${g.to > 1 ? ` That’s ${plural(worth, 'point')}${g.cube.n > 1 ? `, and ${g.cube.n} on the cube makes it ${n}` : ''}.` : ''}` : `${nameOf(s)} got all 15 off first${g.to > 1 ? ` and gets ${plural(n, 'point')}` : ''}.`; }
   async function finish(resigned) {
     const here = run; note = said = ''; sel = -1; refresh(); if (!over) { busy = false; Sound.place(); refresh(); computerTurn(); return; } busy = true; refresh(); await wait(600); if (here !== run) return; busy = false; const w = resigned ? other(resigned.s) : g.out.s;
-    $('overTitle').textContent = g.to > 1 ? `${nameOf(w)} wins the match` : `${nameOf(w)} wins`; $('overNote').textContent = resigned ? `${nameOf(resigned.s)} resigned.` : howItWent();
+    $('overTitle').textContent = g.to > 1 ? `${nameOf(w)} wins the match` : `${nameOf(w)} wins`; $('overNote').textContent = resigned ? `${nameOf(resigned.s)} resigned.` : howItWent(); $('overNote').textContent += Hints.note(data.games.at(-1), player);
     $('overList').replaceChildren(...[w, other(w)].map(s => el('li', {}, counter(s ? -1 : 1), el('span', { className: 'name', textContent: nameOf(s) }), el('span', { className: 'flag plainFlag', textContent: g.to > 1 ? plural(g.score[s], 'point') : `${list(s)[0]} off` }))));
     Sound.win(); if (!isCpu(w) || isCpu(other(w))) confetti(220); $('overDialog').showModal(); refresh();
   }
@@ -215,10 +215,16 @@ const Gammon = app => {
       n.setAttribute('aria-label', what); n.setAttribute('aria-pressed', sel === i);
     });
   }
+  const before = () => { const at = g.men.map(m => m.at); for (const t of [...g.trail].reverse()) { at[t.i] = t.from; if (t.hit >= 0) at[t.hit] = 25 - t.to; } return at; }; // where everything stood when they rolled
+  const clue = Hints.of(app, { key: 'gammonClue', game: () => over ? null : g, who: () => g.ids[g.phase === 'move' ? g.turn : asked()], can: () => canMove() && !!steps().length, at: () => [g.round, g.turn, g.roll, before()].join('|'), clear: () => { note = said = ''; }, refresh,
+    find: async () => { const at = before(), count = s => { const l = new Array(26).fill(0); g.men.forEach((m, i) => { if (m.s === s) l[at[i]]++; }); return l; }, got = await R.ponder('move', count(g.turn), count(other(g.turn)), 9, ...g.roll); return got?.steps?.length ? { steps: got.steps } : null; } });
+  // The hint is for the whole roll, and shows one move of it at a time.
+  function clued() { const c = clue.now(); if (!c) return null; const todo = [...c.steps]; for (const t of g.trail) { const i = todo.findIndex(x => x.from === t.from && x.die === t.die); if (i < 0) return null; /* they've gone another way. Taking it back brings the hint back too */ todo.splice(i, 1); } const x = todo.find(x => steps().some(y => y.from === x.from && y.die === x.die)); if (!x) return null; const to = Math.max(0, x.from - x.die); return { from: x.from, to, word: `Try the checker that’s lit up. ${to ? `Move it ${x.die}, to the marked point.` : 'It can come off the board.'}` }; }
+  const tip = () => clued()?.word || (clue.now() ? '' : clue.word());
   function showHints() {
     if (!active || !g) return; const on = canMove() && !drag?.live, ready = on && sel < 0, can = ready && set.gamHint ? new Set(steps().map(x => x.from)) : new Set(), at = hover < 0 ? -1 : hover === 0 ? 0 : hover === 25 ? 25 : mineOf(hover);
     if (!busy) g.men.forEach((m, i) => { const t = canMove() && m.s === g.turn && m.at > 0 && top(m.s, m.at) === i; views[i].glow = t && sel === m.at ? 0.5 : ready && t && (at === m.at && (!set.gamHint || can.has(m.at)) ? 1 : can.has(m.at)) ? at === m.at ? 1.6 : 0.8 : 0; });
-    const lit = set.gamHint && canMove() && sel >= 0 ? [...routes(sel).keys()].map(i => i ? mineOf(i) : isNear(g.turn) ? 0 : 25) : []; Table3D.setGammon({ lit, cube: cubeView });
+    const lit = set.gamHint && canMove() && sel >= 0 ? [...routes(sel).keys()].map(i => i ? mineOf(i) : isNear(g.turn) ? 0 : 25) : []; const c = canMove() && clued(); if (c && c.from && (sel < 0 || sel === c.from)) { if (sel < 0 && !busy) views[top(g.turn, c.from)].glow = 1.2; lit.splice(0, lit.length, c.to ? mineOf(c.to) : isNear(g.turn) ? 0 : 25); } Table3D.setGammon({ lit, cube: cubeView });
   }
 
   // ---- the slip of paper, messages and buttons ----
@@ -234,12 +240,12 @@ const Gammon = app => {
     $('gamAgain').hidden = !!g && !done; $('gamAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('gammon', done); $('gamRoll').hidden = !g || over || busy || !(g.phase === 'open' ? starts() : g.phase === 'roll' && me);
     $('gamDouble').hidden = !me || !canDouble(); if (g) $('gamDouble').textContent = `Double to ${g.cube.n * 2}`; $('gamTake').hidden = $('gamDrop').hidden = !me || g.phase !== 'offer'; $('gamDone').hidden = !stuck; $('gamBack').hidden = !mine || !g.trail.length;
     $('gamNext').hidden = !g || over || busy || g.phase !== 'end' || !starts(); $('gamResign').hidden = !g || !!g.net && (g.phase === 'open' || g.phase === 'end') || over || g.phase === 'open' && g.round === 1 || isCpu(0) && isCpu(1); $('gamResign').disabled = busy || !!g && g.phase !== 'end' && isCpu(asked());
-    $('status').textContent = message(stuck); showHints(); if (!app.fits()) placeButtons();
+    clue.show(); $('status').textContent = message(stuck); showHints(); if (!app.fits()) placeButtons();
   }
   function message(stuck) {
     if (!g) return 'Choose who’s playing to start a game.'; const s = asked(), add = x => [said, x].filter(Boolean).join(' '); if (over) return busy ? '' : 'Game over.'; if (g.phase === 'end') return howItWent() + (g.net && !g.host ? ` ${player(host()).name} starts the next game.` : ''); if (busy) return said;
     if (g.phase === 'open') return starts() ? 'Roll one die each. The higher number goes first.' : `${player(host()).name} rolls one die for each of you. The higher number goes first.`; if (g.phase === 'offer') return isCpu(s) ? `${nameOf(g.turn)} doubled. ${nameOf(s)} is thinking…` : `${nameOf(g.turn)} wants to double. ${nameOf(s)}, take it and play on for ${g.cube.n * 2} points, or give up this game and lose ${g.cube.n}.`;
-    if (isCpu(s)) return g.phase === 'move' && !steps().length && !g.trail.length ? `${nameOf(s)} rolled ${g.roll.join(' and ')}. ${whyNone()}` : add(`${nameOf(s)} is thinking…`); if (note) return note;
+    if (isCpu(s)) return g.phase === 'move' && !steps().length && !g.trail.length ? `${nameOf(s)} rolled ${g.roll.join(' and ')}. ${whyNone()}` : add(`${nameOf(s)} is thinking…`); if (note) return note; if (tip()) return tip();
     if (g.phase === 'roll') return add(`${nameOf(s)}, roll the dice${canDouble() ? ', or double first' : ''}.`); if (stuck) return g.left.length ? `${g.trail.length ? '' : `You rolled ${g.roll.join(' and ')}. `}${whyNone()} Press Done.` : 'That’s all your numbers used. Press Done, or take it back.';
     if (sel >= 0) return drag?.live ? 'Let go over the point you want.' : 'Now click where it should go, or click it again to put it back.'; if (list(s)[25]) return add(`${nameOf(s)}, you have ${spoken()} to use. Bring your checker in from the bar first.`);
     if (g.trail.length) return `You still have ${spoken()} to use.`; return add(g.left.length === 4 ? `${nameOf(s)}, you rolled a double, so you have ${spoken()} to use.` : `${nameOf(s)}, you have ${spoken()} to use.`);
@@ -266,7 +272,7 @@ const Gammon = app => {
       views.forEach((v, i) => { const m = g.men[i], from = !empty && was[i] || { p: GammonBoard.spot(0, i % 15, isNear(m.s)), q: facing({ ...m, at: 0 }) }; v.p = [...from.p]; v.q = from.q; v.over = true; }); Table3D.redraw();
       await Promise.all(views.map((v, i) => { const k = 14 - i % 15, far = Math.hypot(place(g.men[i])[0] - v.p[0], place(g.men[i])[2] - v.p[2]) > 0.06; return wait(k * 55 + (i > 14 ? 25 : 0)).then(() => here === run && (far ? bring(i, 420, rand(0.18, 0.32)) : carry(v, place(g.men[i]), facing(g.men[i]), 120, 0))); })); if (here !== run) return;
     }
-    views.forEach((v, i) => { v.over = above(g.men[i]); }); busy = false; refresh(); computerTurn();
+    views.forEach((v, i) => { v.over = above(g.men[i]); }); busy = false; const first = g.round === 1 ? app.starter('gammon', g.ids) : -1; if (first >= 0) { Object.assign(g, { phase: 'roll', turn: first, offered: 1 }); said = `${nameOf(first)} goes first.`; save(); } refresh(); computerTurn(); // if you've picked who starts, there's no need to roll for it. Nobody doubles before anything's happened
   }
   async function start(ids) {
     if (Online.far(ids) && !await Online.agree('gammon', ids)) return; 
@@ -298,7 +304,7 @@ const Gammon = app => {
       el('h3', { textContent: 'Player records' }),
       table([['Player', 1], ['Won'], ['Lost'], ['Won %'], ['Gammons']], people.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.won, 'bw' + x.p.id), 'pts'), ...[x.n - x.won, Math.round(x.won / x.n * 100), x.big].map(v => cell(String(v)))))),
       el('h3', { textContent: 'Latest games' }),
-      table([['Players', 1], ['', 1], ['Length', 1], ['Result', 1], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell(x.to > 1 ? `To ${x.to}` : 'One game', 'l'), cell(how(x), 'l'), cell(day(x.date))))),
+      table([['Players', 1], ['', 1], ['Length', 1], ['Result', 1], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell(x.to > 1 ? `To ${x.to}` : 'One game', 'l'), cell(how(x) + Hints.tag(x, player), 'l'), cell(day(x.date))))),
     ];
   }
   const state = () => inPlay() ? `Carry on: ${nameOf(0)} and ${nameOf(1)}${g.to > 1 ? `, ${g.score.join('–')}` : ''}` : '2 players, people or computers';
@@ -306,7 +312,7 @@ const Gammon = app => {
   // What comes down when somebody wins: see bits.js.
   const bits = () => { const c = diceTint('gammon'), men = ['gamfirst', 'gamsecond'].map(p => [Bits.disc({ r: 0.55, d: 0.22, front: LOOKS[p][look[p]].hex, rings: [0.70] })]); return [...men, ...men, ...men, Bits.die(c.hex, c.pip, 0.66)]; };
 
-  return { bits, name: 'Backgammon', proper: true, noun: 'checkers', parts: PART, places: ['First', 'Second'], get sides() { return [0, 1].map(s => made(s).name); }, rim: 'gamrail', rules: 'gammonRules', get corner() { return [GAMMON.hx, GAMMON.top, GAMMON.z - GAMMON.deep]; }, extras,
+  return { bits, name: 'Backgammon', starts: 'Roll a die each for it', startsNote: 'Whoever rolls higher goes first, and uses both numbers.', proper: true, noun: 'checkers', parts: PART, places: ['First', 'Second'], get sides() { return [0, 1].map(s => made(s).name); }, rim: 'gamrail', rules: 'gammonRules', get corner() { return [GAMMON.hx, GAMMON.top, GAMMON.z - GAMMON.deep]; }, extras,
     data, start, again, show, hide, refresh, dyeDice, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose, steps: () => steps() };
 };

@@ -26,7 +26,7 @@ Games.add('mahjong', {
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setMahFree"><span><b>Show which tiles are free</b>Lights up the ones you could take now.</span></label>
-  <label class="setting"><input type="checkbox" id="setMahHint"><span><b>Allow hints</b>Adds a button that points out a pair you can take. The results say how many hints you had.</span></label>
+  <label class="setting"><input type="checkbox" id="setMahHint"><span><b>Allow hints</b>Adds a button that points out a pair you can take. You can have up to three in a game, and the results say how many you had.</span></label>
   <label class="setting"><input type="checkbox" id="setMahStuck"><span><b>Tell me when I’m stuck</b>Says so when there are no pairs left to take.</span></label>
   <label class="setting"><input type="checkbox" id="setUndoMah"><span><b>Allow undo</b>Lets you put pairs back, one at a time, right to the start.</span></label>
   `,

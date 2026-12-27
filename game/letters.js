@@ -7,7 +7,7 @@ const Letters = app => {
   // ids: the players, in the order they take turns; s: the game, as in letters-rules.js; near: who's sitting nearest us; put: the letters that have been put on the board this turn but not
   // played yet, as { at, id, as }; won: who has won, or -2 for a draw.
   let g = data.current, over = false, busy = false, active = false, run = 0, note = '', said = '', seen = false;
-  let views = [], sel = -1, drag = null, hover = -1, aim = -1, swapping = null, ghost = null, bright = []; // views: what's drawn, one for each letter; sel: the one that's picked up; aim: the square it would go on; swapping: the ones that are going back in the bag; bright: the word that's just been played
+  let views = [], sel = -1, drag = null, hover = -1, aim = -1, swapping = null, ghost = null, bright = [], drawing = null; // drawing: while you all draw to see who starts, the letters that have come out of the bag, as { letter: square }; views: what's drawn, one for each letter; sel: the one that's picked up; aim: the square it would go on; swapping: the ones that are going back in the bag; bright: the word that's just been played
 
   const s = () => g.s, nameOf = p => player(g.ids[p]).name, isCpu = p => !!levelOf(player(g.ids[p])), people = () => g.ids.map((_, p) => p).filter(p => !isCpu(p)), inPlay = () => !!(g && !over && s().begun), going = () => !!g && !over && !s().end;
   const hides = () => set.letHide && people().length > 1, open = () => !!g && (over || !!s().end || !hides() || seen), myTurn = () => active && going() && !busy && !isCpu(s().turn) && s().turn === g.near && !R.ready(s()) && s().out < 0, canPlay = () => myTurn() && open(), doubting = () => active && going() && !busy && !isCpu(s().turn) && !!s().last?.open && !g.put.length && !swapping;
@@ -18,13 +18,13 @@ const Letters = app => {
   const seats = () => g ? { 2: [0, 2], 3: [0, 1, 3], 4: [0, 1, 2, 3] }[g.ids.length] : [0, 2], seatOf = p => seats()[(p - g.near + g.ids.length) % g.ids.length], lean = (id, k) => { const v = Math.sin((id + 1) * 12.9898 + k * 78.233 + (g?.sheet || 0)) * 43758.5; return (v - Math.floor(v) - 0.5) * 2; }; // nobody puts them down perfectly straight
   const onBoard = (at, id) => { const [x, y, z] = B.spot(at); return { p: [x + lean(id, 1) * 0.008, y, z + lean(id, 2) * 0.008], q: Q.axis(0, 1, 0, lean(id, 3) * 0.022) }; };
   function poses() { // where each letter should be, and what's showing on it
-    const out = R.TILES.map(() => ({ ...B.inBag(), face: 0, bag: true })); if (!g) return out; s().board.forEach((id, at) => { if (id >= 0) out[id] = { ...onBoard(at, id), face: B.faceOf(id, s().as[id]) }; });
+    const out = R.TILES.map(() => ({ ...B.inBag(), face: 0, bag: true })); if (!g) return out; if (drawing) { for (const [id, at] of Object.entries(drawing)) out[id] = { ...onBoard(at, +id), face: B.faceOf(+id) }; return out; } s().board.forEach((id, at) => { if (id >= 0) out[id] = { ...onBoard(at, id), face: B.faceOf(id, s().as[id]) }; });
     s().racks.forEach((r, p) => r.forEach((id, i) => { const own = p === g.near, shown = own ? open() : over || !!s().end; out[id] = { ...B.onRack(seatOf(p), i, own && !shown), face: shown ? B.faceOf(id) : 0 }; })); for (const c of g.put) out[c.id] = { ...onBoard(c.at, c.id), face: B.faceOf(c.id, c.as) };
     if (sel >= 0 && !placed(sel)) out[sel] = lifted(out[sel]); for (const id of swapping || []) out[id] = lifted(out[id]); return out;
   }
   const lifted = to => ({ ...to, p: [to.p[0], to.p[1] + 0.20, to.p[2] - 0.12] });
   const show_ = () => Table3D.setPieces([...B.board(seats()), ...views.filter(v => v.out), ...(ghost ? [ghost] : [])]), wear = (id, face) => { views[id].print = B.printOf(face); };
-  function put() { B.lean = app.above() ? B.LAID : B.MINE; sel = -1; swapping = null; ghost = null; bright = []; B.around = seats(); const at = poses(); views = at.map((to, id) => ({ ...B.tileAt(to.p, to.face, id, to.q), out: !to.bag })); show_(); } // everything straight where it belongs
+  function put() { B.lean = app.above() ? B.LAID : B.MINE; sel = -1; swapping = null; ghost = null; bright = []; drawing = null; B.around = seats(); const at = poses(); views = at.map((to, id) => ({ ...B.tileAt(to.p, to.face, id, to.q), out: !to.bag })); show_(); } // everything straight where it belongs
   // Moves a letter: up, across and down if there's a `high`, or straight there. In and out of the bag it slides through the opening first. A later job for the same one takes over.
   function carry(id, to, ms, high) {
     const v = views[id], q = v.q, job = v.job = {}, by = B.byBag(), out = high !== undefined && !v.out, back = high !== undefined && to.bag, a = v.p, p = out ? by : a, end = back ? by : to.p; if (high !== undefined) high = Math.max(high, p[1], end[1]); v.home = to; if (!v.out) { v.out = true; show_(); } if (to.face) wear(id, to.face);
@@ -182,11 +182,23 @@ const Letters = app => {
   const again = () => { if (!g) app.openPlayers(); else if (over && !busy) start(g.ids); }; $('letAgain').onclick = again;
 
   // ---- starting ----
-  const whole = x => x && x.n === 2 && (x.turn === 0 || x.turn === 1) && x.moves === 0 && x.last === null && x.end === null && x.board.length === R.CELLS && x.board.every(v => v === -1) && x.racks.length === 2 && x.racks.every(r => r.length === R.HAND) && x.scores.join() === '0,0' && [...x.racks.flat(), ...x.bag].sort((a, b) => a - b).join() === R.TILES.map((_, i) => i).join(); // a fair start, with every letter there
+  // Everyone draws a letter from the bag and puts it down in front of them, for all to see. If it's a tie, those players draw again. Then they all go back.
+  const drew = t => R.TILES[t] ? `${/[aefhilmnorsx]/.test(R.char(R.TILES[t])) ? 'an' : 'a'} ${R.char(R.TILES[t]).toUpperCase()}` : 'a blank';
+  async function drawForIt(here) {
+    drawing = {}; const last = s().draws.length - 1, long = ms => wait(calm.matches ? ms * 1.3 : ms);
+    for (const [n, round] of s().draws.entries()) {
+      said = n ? `It’s a tie, so ${list(round.map(([p]) => nameOf(p)))} draw again.` : 'Everyone draws a letter, to see who goes first. The nearest to A starts.'; refresh(); await long(n ? 900 : 700); if (here !== run) return false;
+      for (const [p, t] of round) { const k = (n % 5) * 2 - (last > 0 ? Math.min(4, last) : 0); drawing[t] = [157 + k, 109 + k * 15, 67 + k, 115 + k * 15][seatOf(p)]; } await settle(); if (here !== run) return false; // in front of them, with the next go beside it
+      said = `${list(round.map(([p, t]) => `${nameOf(p)} drew ${drew(t)}`))}.`; refresh(); await long(1300 + 350 * round.length); if (here !== run) return false;
+    }
+    const [p, t] = s().draws[last].slice().sort((a, b) => R.TILES[a[1]] - R.TILES[b[1]])[0]; said = `${nameOf(p)} goes first, with ${drew(t)}${R.TILES[t] ? '' : ', which beats everything'}.`; bright = [t]; views[t].glow = 0.55; refresh(); Table3D.redraw(); await long(1900); if (here !== run) return false;
+    bright = []; views[t].glow = 0; drawing = {}; await settle(); drawing = null; return here === run;
+  }
+  const drawn = v => Array.isArray(v) && v.length > 0 && v.length < 40 && v.every(r => Array.isArray(r) && r.length === 2 && r.every(d => Array.isArray(d) && (d[0] === 0 || d[0] === 1) && Number.isInteger(d[1]) && d[1] >= 0 && d[1] < R.TILES.length)), whole = x => x && drawn(x.draws) && x.n === 2 && (x.turn === 0 || x.turn === 1) && x.moves === 0 && x.last === null && x.end === null && x.board.length === R.CELLS && x.board.every(v => v === -1) && x.racks.length === 2 && x.racks.every(r => r.length === R.HAND) && x.scores.join() === '0,0' && [...x.racks.flat(), ...x.bag].sort((a, b) => a - b).join() === R.TILES.map((_, i) => i).join(); // a fair start, with every letter there
   async function start(ids) {
     if (Online.far(ids) && !await Online.agree('letters', ids)) return; 
-    ids = [...ids].slice(0, 4); const here = ++run; over = false; busy = true; note = said = ''; seen = false; drag = null; g = data.current = { ids, near: 0, sheet: 1 + Math.floor(Math.random() * 1e6), put: [], s: R.fresh(ids.length) }; Online.begun('letters', g, { s: whole }); data.lineup = [...ids]; const who = people(), first = s().turn; g.near = !isCpu(first) ? first : who[0] ?? 0; save();
-    put(); for (const v of views) v.out = false; show_(); app.layout(); const [p, t] = s().draws.at(-1).slice().sort((a, b) => R.TILES[a[1]] - R.TILES[b[1]])[0]; said = `${nameOf(p)} drew ${R.TILES[t] ? `${/[aefhilmnorsx]/.test(R.char(R.TILES[t])) ? 'an' : 'a'} ${R.char(R.TILES[t]).toUpperCase()}, the nearest to A,` : 'a blank'} and goes first.`; refresh();
+    ids = [...ids].slice(0, 4); const here = ++run; over = false; busy = true; note = said = ''; seen = false; drag = null; g = data.current = { ids, near: 0, sheet: 1 + Math.floor(Math.random() * 1e6), put: [], s: R.fresh(ids.length, app.starter('letters', ids)) }; Online.begun('letters', g, { s: whole }); data.lineup = [...ids]; const who = people(), first = s().turn; g.near = !isCpu(first) ? first : who[0] ?? 0; save();
+    put(); for (const v of views) v.out = false; show_(); app.layout(); if (s().draws.length) { if (!await drawForIt(here)) return; } else { said = `${nameOf(first)} goes first.`; refresh(); }
     await settle(); if (here !== run) return; busy = false; onwards();
   }
   function show() { active = true; run++; busy = false; drag = null; note = ''; hover = aim = -1; seen = false; put(); refresh(); if (going()) onwards(); }
@@ -199,7 +211,7 @@ const Letters = app => {
     erase(data, id, kept); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } else views = []; }
   }
   const choices = (made, then) => [el('legend', { textContent: 'Letters and racks' }), ...[['lettiles', 'Letters'], ['letracks', 'Racks']].map(([part, name]) => el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: name })), ...made(part, name)))];
-  const about = n => `Click a name to choose who’s playing, from two to four. ${n > 1 ? 'Turns go in the order shown. Everyone draws a letter to see who starts.' : 'Then press Start.'}`;
+  const about = n => `Click a name to choose who’s playing, from two to four. ${n > 1 ? 'Turns go in the order shown, from whoever goes first.' : 'Then press Start.'}`;
 
   // ---- results ----
   const played = id => data.games.filter(x => x.ids.includes(id)), wonBy = (x, id) => x.winner >= 0 && x.ids[x.winner] === id, of = (x, id) => x.scores[x.ids.indexOf(id)];
@@ -219,6 +231,6 @@ const Letters = app => {
     return [...Array(27).keys()].map(n => [Bits.block({ w: 0.9, h: 0.9, d: 0.22, colour: c, front: (x, w) => x.drawImage(s, n % cols * cell, Math.floor(n / cols) * cell, cell, cell, 0, 0, w, w), back: null })]);
   };
 
-  return { lie, bits, name: NAME, proper: true, seats: 4, noun: 'letters', parts: ['lettiles', 'letracks'], rim: 'letframe', rules: 'lettersRules', get corner() { return g?.ids.length > 2 ? [6.25, 0.5, B.size.z - 2.6] : [B.size.hx, 0.5, B.size.z - B.size.hz]; }, choices, about, data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
+  return { lie, bits, name: NAME, starts: 'Draw letters for it', startsNote: 'Everyone draws a letter from the bag. The nearest to A goes first.', proper: true, seats: 4, noun: 'letters', parts: ['lettiles', 'letracks'], rim: 'letframe', rules: 'lettersRules', get corner() { return g?.ids.length > 2 ? [6.25, 0.5, B.size.z - 2.6] : [B.size.hx, 0.5, B.size.z - B.size.hz]; }, choices, about, data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose, click, play, get canPlay() { return canPlay(); } };
 };

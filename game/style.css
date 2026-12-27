@@ -20,8 +20,7 @@
 html, body { height: 100%; margin: 0; }
 body { overflow: hidden; background: #1a0e08; color: var(--ink); font: 15px/1.35 var(--print); user-select: none; }
 button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; border: 0; background: none; }
-button:disabled { cursor: default; }
+button { border: 0; background: none; } button, label, select, summary { cursor: inherit; } /* pointer.js draws what it looks like */
 :focus-visible { outline: 3px solid #4aa3ff; outline-offset: 2px; }
 .defs { position: absolute; }
 
@@ -61,9 +60,9 @@ button:disabled { cursor: default; }
 #diceButtons button { position: fixed; transform: translate(-50%, -50%); border-radius: 18%; }
 
 #squares button { position: fixed; touch-action: none; }
-#cradle button { position: fixed; transform: translate(-50%, -50%); border-radius: 50%; touch-action: none; cursor: grab; } #cradle button.held { cursor: grabbing; }
+#cradle button { position: fixed; transform: translate(-50%, -50%); border-radius: 50%; touch-action: none; } #cradle button.held { cursor: var(--fist, grabbing); }
 #toys { position: absolute; pointer-events: none; }
-.dragging, .dragging * { cursor: grabbing !important; }
+.dragging, .dragging * { cursor: var(--fist, grabbing) !important; }
 .offTable, .offTable * { cursor: zoom-out !important; } /* a click there takes you back to the shed */
 #squares button:focus-visible { outline: none; background: #4aa3ff66; } /* an outline would be clipped away */
 /* A card by each player's dominoes, with their name on. */
@@ -110,6 +109,7 @@ button:disabled { cursor: default; }
 #sheet tr.sum td.now, #sheet tr.grand td.now { background: #ffe87380; }
 #sheet td.box > button { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; }
 #sheet td.box > button:hover:enabled { background: #ffdc3b8c; }
+#sheet td.box > button.clued { background: #ffcf1766; box-shadow: inset 0 0 0 2px #b98a00; }
 #sheet td.box > button.picked { background: #ffcf17; box-shadow: inset 0 0 0 2px var(--ink); }
 #sheet td.box > button:focus-visible { outline-offset: -3px; }
 
@@ -132,6 +132,7 @@ button:disabled { cursor: default; }
 #overList .flag.plainFlag { margin-left: auto; color: var(--ink-soft); }
 :is(#roster, #friends, #opponents) .state .counter { width: 18px; height: 18px; margin: -4px 7px -4px -3px; vertical-align: middle; }
 #sides { margin: 18px 0 4px; }
+#firstGo { margin: 18px 0 4px; } #firstGo legend { font-weight: 700; font-size: 17px; } #firstGo select { display: block; min-width: 260px; max-width: 100%; height: 38px; margin: 8px 0 6px; padding: 0 8px; border: 1.5px solid var(--rule); border-radius: 8px; background: #fffefa; color: var(--ink); } #firstGo .note { margin: 0; }
 #sides .side { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
 #sides legend { font-weight: 700; font-size: 17px; }
 #sides .which { flex: none; width: 74px; font-size: 14px; color: var(--ink-soft); }
@@ -170,7 +171,7 @@ button:disabled { cursor: default; }
 :root[data-game=dots] #sheetArea:not(.lone) #page { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 :root[data-game=dots] #sheet { padding: 0 calc(var(--s) * .15); }
 #dotBoard { display: block; touch-action: manipulation; border-radius: 6px; }
-#dotBoard.can { cursor: pointer; }
+#dotBoard.can { cursor: inherit; }
 #dotBoard, #dotBoard:focus-visible { outline: none; }
 #dotBoard.keys:focus { outline: 2px solid #4aa3ff; outline-offset: -2px; }
 #dotBoard path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -180,14 +181,15 @@ button:disabled { cursor: default; }
 .dotLine.fresh path { animation: fresh 1.1s ease-out; }
 @keyframes fresh { 0% { opacity: 0; stroke-width: calc(var(--w) * 2.6); } 18% { opacity: 1; } 45% { stroke-width: calc(var(--w) * 2.6); } }
 .pencils { display: flex; align-items: center; gap: 2px; padding: 5px 0; } .pencils .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 19px/1.4 var(--hand); color: var(--graphite); }
-.pencils label { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; cursor: pointer; } .pencils label:hover { background: #ffe87366; }
-.pencils input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .pencils svg { width: 24px; height: 24px; margin: 0; } .pencils path { fill-opacity: .6; }
+.pencils label { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; } .pencils label:hover { background: #ffe87366; }
+.pencils input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; } .pencils svg { width: 24px; height: 24px; margin: 0; } .pencils path { fill-opacity: .6; }
 .pencils label:has(:checked) { box-shadow: 0 0 0 2px var(--ink); } .pencils label:has(:focus-visible) { box-shadow: 0 0 0 3px #4aa3ff; }
 @media (max-width: 560px) { .pencils { flex-wrap: wrap; } .pencils .name { flex: 0 0 100%; } }
 .dotTint { opacity: .15; }
 .dotTint.appear { animation: tint .5s ease-out; }
 @keyframes tint { from { opacity: 0; } }
 .dotHint { fill: #ffd92e66; }
+.dotClue { fill: none; stroke: #ffc400a6; stroke-width: 15; stroke-linecap: round; }
 #dotBoard .dotGhost { stroke-width: calc(var(--w) * 1.5); opacity: .32; }
 #dotBoard .dotGhost.taken { opacity: .16; stroke-width: calc(var(--w) * 4); }
 .dotHeads { display: flex; justify-content: center; gap: calc(var(--s) * .12); height: calc(var(--s) * .78); padding: calc(var(--s) * .14) calc(var(--s) * .1) calc(var(--s) * .08); box-sizing: border-box; }
@@ -264,13 +266,13 @@ dialog footer button, .twoWays button, .looks button, #playerForm button[type=su
 fieldset { margin: 14px 0 0; padding: 0; border: 0; }
 legend { padding: 0; margin-bottom: 6px; }
 .dyes { display: flex; flex-wrap: wrap; gap: 8px; }
-.dyes label { position: relative; display: block; cursor: pointer; }
-.dyes input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.dyes label { position: relative; display: block; }
+.dyes input { position: absolute; inset: 0; opacity: 0; margin: 0; }
 .dyes .chip { display: block; width: 38px; height: 38px; border-radius: 10px; }
 .dyes input:checked + .chip { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
 .dyes input:focus-visible + .chip { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px #4aa3ff; }
 
-.setting { display: flex; gap: 14px; align-items: flex-start; padding: 13px 0; border-top: 1px solid var(--rule); cursor: pointer; color: var(--ink-soft); }
+.setting { display: flex; gap: 14px; align-items: flex-start; padding: 13px 0; border-top: 1px solid var(--rule); color: var(--ink-soft); }
 .setting b { display: block; color: var(--ink); font-size: 17px; }
 .setting input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--ink); }
 .setting.slider { align-items: center; justify-content: space-between; }
@@ -278,11 +280,12 @@ legend { padding: 0; margin-bottom: 6px; }
 .setting.slider output { flex: none; width: 2.6em; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .checking { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 4px 0 12px; } .checking button { min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; } #updateState { color: var(--ink-soft); }
+.setting button { flex: none; min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; color: var(--ink); }
 /* General settings is in groups, each with a heading and a line of its own, and no lines in between */
 .group { margin-bottom: 26px; break-inside: avoid; } #settingsDialog .group h3 { margin: 0 0 8px; padding-bottom: 7px; border-bottom: 1.5px solid var(--ink-soft); font-size: 21px; line-height: 1.2; } .group .setting { padding: 9px 0; border-top: 0; } .group .note { margin: 0 0 6px; } .group .setting > button { flex: none; min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; }
 .recording { padding: 0 0 14px 36px; color: var(--ink-soft); }
 .recording p { margin: 0 0 8px; overflow-wrap: anywhere; }
-.recording button { min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; }
+.recording button { color: var(--ink); min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; }
 .recording b, #backState { color: var(--ink); }
 
 .setting.choice { align-items: center; justify-content: space-between; }
@@ -292,7 +295,7 @@ legend { padding: 0; margin-bottom: 6px; }
 
 .setting em { display: block; font-style: normal; color: var(--red); }
 .setting em:empty { display: none; }
-.setting.locked { cursor: default; }
+.setting.locked { cursor: inherit; }
 .setting.locked b, .setting.locked input, .setting.locked select { opacity: .45; }
 
 /* ---- the list of games: inside the shed. shed.js paints the wood behind all this, to fit ---- */
@@ -331,10 +334,9 @@ legend { padding: 0; margin-bottom: 6px; }
 .later { transform: translateZ(2px); }
 /* Until it's painted: the two walls, the post between them and a bit of floor. */
 .turned { background: linear-gradient(#0000 95%, #0005 95.2%), linear-gradient(90deg, #0000 64.8%, #0009 65%, #0007 67.2%, #0006 67.4%, #0003 85%), linear-gradient(#7a5738, #5d4129); }
-.room:not(.painted) #spider { opacity: 0; }
+.room:not(.painted) :is(#spider, #flies) { opacity: 0; }
 #homeDialog { outline: none; scrollbar-color: #6b4527 #1c110a; }
-#spider { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; } /* over the words on the sign */
-.room .veil { position: absolute; pointer-events: none; }
+#spider, #flies { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; } /* over the words on the sign */
 /* Boxes get smaller once there are five or more things on the shelves, so that four or five fit on each. */
 .shelf { --box: 220px; display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--box), 1fr)); gap: 112px 26px; align-items: end; text-align: left; }
 .shelf:has(> :nth-child(5)) { --box: 198px; }
@@ -359,7 +361,9 @@ legend { padding: 0; margin-bottom: 6px; }
 .turned .shelf:has(> :nth-child(12)) { grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 14px; }
 /* A game's box, standing up with its front to us. The edge of the lid shows along the top. */
 .box { position: relative; container-type: inline-size; } /* no filter here: a browser draws anything with one at its size on the page, so the boxes would be blurred when we're close to them */
-.box::after { content: ""; position: absolute; inset: 0; border-radius: 3px; background: #4a2c08; opacity: calc(.13 * var(--eve, 0)); pointer-events: none; } /* the lamp's yellower than the sun */
+@property --wet { syntax: "<number>"; inherits: true; initial-value: 0; }
+.room { transition: --wet 6s ease-in-out; }
+.box::after { content: ""; position: absolute; inset: 0; border-radius: 3px; background: linear-gradient(rgb(74 44 8 / calc(.13 * var(--eve, 0))) 0 0), rgb(30 38 50 / calc(.30 * var(--wet) * (1 - var(--eve, 0)))); pointer-events: none; } /* the lamp's yellower than the sun, and it's dull when it rains */
 .painted .box::before { display: none; } /* shed.js paints the sides */
 .box::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 13px; clip-path: polygon(1.5% 0, 98.5% 0, 100% 100%, 0 100%); background: linear-gradient(#0000 0 4px, #0007 4px 5px, #fff3 5px 6px, #0000 6px), var(--side); }
 /* Every box is the same size, and square. */
@@ -379,7 +383,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .facts strong { font-size: 1.35em; }
 /* A slip of paper pinned to the edge of the shelf: how the game's going, and its settings. The paper itself is ::before, so that it can have torn edges, and the pin's ::after. */
 .ticket { position: absolute; left: 4%; right: 4%; top: calc(100% + 13px); min-height: 46px; display: flex; align-items: center; gap: 8px; padding: 9px 5px 5px 12px; color: #2a2f45; font-size: 13.5px; line-height: 1.2; font-family: var(--hand); font-weight: 600; }
-.ticket::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, #0000 48%, #00000012 49.5%, #ffffff50 50.5%, #0000 53%), linear-gradient(178deg, #0000 60%, #5a4a2a30), var(--fibre), #fbf8ee; box-shadow: 1px 3px 5px #000a; border-radius: 1px 1px 7px 1px / 1px 1px 3px 1px; }
+.ticket::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, #0000 48%, #00000012 49.5%, #ffffff50 50.5%, #0000 53%), linear-gradient(178deg, #0000 60%, #5a4a2a30), var(--fibre), #fbf8ee; box-shadow: 1px 3px 5px #000a, inset 0 0 0 99px rgb(30 38 50 / calc(.24 * var(--wet) * (1 - var(--eve, 0)))); border-radius: 1px 1px 7px 1px / 1px 1px 3px 1px; }
 .ticket::after { content: ""; position: absolute; left: calc(50% - 4.5px); top: 1px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff9 0 12%, #0000 34%), radial-gradient(circle at 42% 40%, var(--pin, #c4302b) 38%, #0006 100%), var(--pin, #c4302b); box-shadow: 1.5px 2.5px 2px #0008; }
 .gameSlot:nth-child(4n+2) .ticket { --pin: #2558a8; } .gameSlot:nth-child(4n+3) .ticket { --pin: #2f7d46; } .gameSlot:nth-child(4n) .ticket { --pin: #d9a420; }
 .gameSlot:nth-child(3n+1) .ticket { --lean: -.8deg; } .gameSlot:nth-child(3n+2) .ticket { --lean: .7deg; } .gameSlot:nth-child(5n) .ticket { --lean: 1.2deg; }
@@ -406,12 +410,12 @@ legend { padding: 0; margin-bottom: 6px; }
 #close { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .place { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: opacity .3s; }
 .place { width: 300px; height: 300px; background: none; }
-.room:has(#playOut:hover) #playKlondike { box-shadow: 0 0 22px 4px #ffcf7a55; } #playDarts { border-radius: 50%; } #playKlondike { border-radius: 14px; } #playPack, #playPad, #playHanoi, #playBox { border-radius: 6px; }
-.place:not(#playPack, #playPad, #playHanoi, #playBox, #lookOut):hover, .place:focus-visible { box-shadow: 0 0 22px 4px #ffcf7a55; outline: none; } /* the things on the windowsill lift up instead, and so does the box that's leaning on the wall: see shed.js */
+.room:has(#playOut:hover) #playKlondike { box-shadow: 0 0 22px 4px #ffcf7a55; } #playDarts { border-radius: 50%; } #playKlondike { border-radius: 14px; } #playPack, #playPad, #playHanoi { border-radius: 6px; }
+.place:not(#playPack, #playPad, #playHanoi, #lookOut):hover, .place:focus-visible { box-shadow: 0 0 22px 4px #ffcf7a55; outline: none; } /* the things on the windowsill lift up instead: see shed.js */
 .place:focus-visible { box-shadow: 0 0 0 5px #4aa3ff, 0 0 26px 8px #4aa3ff99; }
 .room:not(.turned) > .place, .place[hidden] { display: none; }
 .near > .place { opacity: 0; }
-#squares .oche { cursor: grab; } .dragging #squares .oche { cursor: none !important; }
+#squares .oche, .throwing, .throwing #near, .throwing #near * { cursor: none; } .throwing :is(#bar, #controls, #chat, dialog, #near button) { cursor: var(--point, pointer); } .dragging #squares .oche { cursor: none !important; } /* there's a dart in your hand */
 
 /* ---- statistics ---- */
 #statsDialog { width: min(720px, calc(100vw - 24px)); }
@@ -435,7 +439,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .plot .spot circle { fill: #2b55b8; stroke: var(--paper); stroke-width: 2; }
 .plot .spot:hover line { visibility: visible; }
 #statsDialog details { margin-top: 8px; }
-#statsDialog summary { color: var(--ink-soft); cursor: pointer; }
+#statsDialog summary { color: var(--ink-soft); }
 #statsDialog .note { margin: 10px 0 0; }
 .bars tbody th { color: var(--ink); font-size: 15px; border-bottom: 1px solid var(--rule); white-space: nowrap; width: 1%; }
 .bars .bar { width: 99%; padding-left: 12px; }
@@ -451,8 +455,8 @@ legend { padding: 0; margin-bottom: 6px; }
 #styleDialog { width: min(520px, calc(100vw - 24px)); margin: auto 20px auto auto; }
 #styleDialog::backdrop { background: transparent; }
 .looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.looks label { position: relative; display: block; cursor: pointer; text-align: center; font-size: 13.5px; }
-.looks input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.looks label { position: relative; display: block; text-align: center; font-size: 13.5px; }
+.looks input { position: absolute; inset: 0; opacity: 0; margin: 0; }
 .looks canvas { display: block; width: 100%; aspect-ratio: 112 / 66; border-radius: 6px; background: #5a4636; }
 .looks input:checked + canvas { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
 .looks input:focus-visible + canvas { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px #4aa3ff; }
@@ -465,7 +469,7 @@ legend { padding: 0; margin-bottom: 6px; }
 #letterDialog { width: min(420px, calc(100vw - 24px)); } #letterPick { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; } #letterPick button { aspect-ratio: 1; border-radius: 5px; background: linear-gradient(#eedcb4, #dcc293); color: #1d1713; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #0007; font: 600 24px/1 "Gill Sans MT", "Trebuchet MS", sans-serif; } #letterPick button:hover { background: #ffe08a; }
 .worths { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 3px 14px; margin: 0 0 12px; } .worths span { display: flex; align-items: center; gap: 7px; } .worths svg { width: 25px; flex: none; }
 #rulesDialog, dialog[id$="Rules"] { width: min(680px, calc(100vw - 24px)); }
-.bits, #styleParts, #settingsDialog > section { column-gap: 34px; } :is(.bits, #styleParts, #settingsDialog > section)[data-columns]:not([data-columns="1"]) { column-rule: 1px solid var(--rule); }
+.bits, #styleParts, #settingsDialog > section { column-gap: 34px; } :is(.bits, #styleParts, #settingsDialog > section)[data-columns]:not([data-columns="1"]) { column-rule: 1px solid var(--rule); } /* Who's playing is all in one column when there's room for it, and in two when there isn't: the people on the left, and the computers on the right. In a wide window, whatever else there is to choose has a third */ #playersParts { display: flex; flex-direction: column; } #playersParts > div { display: contents; } #foes { order: 1; } #firstGo { order: 2; } #sides { order: 3; } #diceColour { order: 4; } #playersParts[data-columns="2"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } #playersParts[data-columns="2"] > div { display: block; padding-right: 17px; } #playersParts[data-columns="2"] > div + div { padding: 0 0 0 17px; border-left: 1px solid var(--rule); } #playersParts[data-columns="2"] #opponentsTitle, #playersParts[data-columns="3"] #opponentsTitle { margin-top: 0; } #playersParts[data-columns="3"] { display: grid; grid-template-columns: minmax(0, 390fr) minmax(0, 590fr) minmax(0, 500fr); } #playersParts[data-columns="3"] > div:first-child { display: block; padding-right: 17px; } #playersParts[data-columns="3"] > div + div > * { margin-top: 0; padding: 0 17px; border-left: 1px solid var(--rule); } #playersParts[data-columns="3"] #sides { padding-right: 0; } /* a little closer together, if that's all it takes */ .snug { padding: 14px 26px; } .snug h2 { margin-bottom: 6px; } .snug > .note { margin-bottom: 6px; } .snug footer { margin-top: 10px; } .snug fieldset { margin-top: 8px; } .snug legend { margin-bottom: 3px; } .snug :is(#roster, #friends, #opponents) .pick { padding-block: 3px; } .snug #playersParts h3 { margin: 10px 0 2px; } .snug #playersParts :is(#addPlayer, #openOnline) { margin-top: 8px; padding-block: 6px; } .snug .group { margin-bottom: 14px; } .snug .group .setting { padding: 5px 0; } .snug .recording { padding-bottom: 6px; } .snug .recording p { margin-bottom: 4px; } .measuring details > :not(summary) { display: none; }
 .whole .jump { display: none; } .bits[data-columns]:not([data-columns="1"]) .beside.big { display: block; } .bits > section > :first-child { margin-top: 0; } .bits > section { margin-bottom: 20px; } .bits :is(h3, .rules thead) { break-after: avoid; } .bits :is(p, li, figure, tr, .rules.games, .beside:not(.big)), #settingsDialog :is(.setting, .recording, details) { break-inside: avoid; } #settingsDialog h3 { break-after: avoid; } #settingsDialog > section > h3:first-child { margin-top: 0; } .bits .pics { break-inside: avoid; } /* or its heading could be left behind at the foot of a column */
 dialog:is(#rulesDialog, [id$="Rules"]) :is(ul, ol) { margin: 0 0 12px; padding-left: 22px; }
 dialog:is(#rulesDialog, [id$="Rules"]) li { margin-bottom: 5px; }
@@ -547,7 +551,7 @@ figcaption b { color: var(--ink); }
 }
 @media (prefers-reduced-motion: reduce) { .appear { animation: none; } #roll, #write { transition: none; } }
 
-.tableLooks { margin: 6px 0; } .tableLooks summary { cursor: pointer; padding: 8px 0; } .tableLooks small { color: var(--ink-soft); font-size: inherit; margin-left: 6px; } .tableLooks .looks { padding: 6px 5px 12px; }
+.tableLooks { margin: 6px 0; } .tableLooks summary { padding: 8px 0; } .tableLooks small { color: var(--ink-soft); font-size: inherit; margin-left: 6px; } .tableLooks .looks { padding: 6px 5px 12px; }
 
 /* ---- playing online ---- */
 #onlineDialog { width: min(600px, calc(100vw - 24px)); }

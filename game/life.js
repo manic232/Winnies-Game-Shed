@@ -1,9 +1,9 @@
 // What moves in the village outside the shed window: smoke from the chimneys in the colder half of the year, leaves blowing
-// about in autumn, a flag when there's one flying, and, once in a long while, a cat. weather.js draws it on the glass, with the rain
+// about in autumn, a flag when there's one flying, now and then a bird or two while it's light, and, once in a long while, a cat. weather.js draws it on the glass, with the rain
 // and the snow in front. Places are in village.js's picture, and the wind's always from the right.
 const Life = (() => {
   const any = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], part = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, MINUTE = 60000;
-  let wake = () => {}, dark = 0, slide = null; // slide: how far something's moved, from where it stands, when you're looking out of the window
+  let wake = () => {}, indoors = () => false, dark = 0, slide = null; // slide: how far something's moved, from where it stands, when you're looking out of the window
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), NIGHT = [15, 20, 36], tone = (h, k = 0.80) => `rgb(${rgb(h).map((v, i) => Math.round(v + (NIGHT[i] - v) * k * dark)).join()})`; // a colour, as it looks at this time of day
   const cold = () => ['autumn', 'winter'].includes(Village.season()), flying = () => Daylight.special() === 'george';
 
@@ -47,6 +47,34 @@ const Life = (() => {
     } x.globalAlpha = 1;
   }
 
+  // ---- birds ---- One or two at a time, crossing the sky with quick, steady beats of the wings and now and then a glide. They wander a bit on the way, and sometimes change their minds and turn round.
+  // Each is a little solid bird, so it looks right from any side: x is along it, y is up and z is out along a wing. It's ten long, from its tail to its beak.
+  let birds = [], nextBird = null; const LOW = 214, HIGH = 262, BODY = [[-3.0, 0.45], [-1.2, 1.0], [0.6, 1.15], [2.2, 0.95], [3.4, 0.75], [3.9, 0.55]]; // LOW to HIGH: how far down the picture they fly, which is over the hills, where you can see them both from the shed and up at the window; BODY: how far along it, and how thick it is there
+  function flock() {
+    clearTimeout(nextBird); nextBird = setTimeout(flock, any(0.7, 3.2) * MINUTE); if (birds.length || indoors()) return; // not after dark, or in the rain
+    const way = Math.random() < 0.5 ? 1 : -1, y = any(LOW, HIGH), size = any(1.1, 1.75), many = Math.random() < 0.55 ? 1 : 2, a = (way > 0 ? 0 : Math.PI) + any(-0.12, 0.12), pace = any(46, 58);
+    birds = Array.from({ length: many }, (_, i) => ({ x: way > 0 ? -30 - i * any(26, 44) : 1230 + i * any(26, 44), y: y + i * any(-14, 14), size: size * (i ? any(0.92, 1.04) : 1), a, to: a, turn: 0, pace, beat: any(0, 6), quick: any(17.5, 20), glide: 0, ease: 0, change: any(4, 11), age: 0 })); wake();
+  }
+  function bird(x, b) {
+    const c = Math.cos(b.a), s = Math.sin(b.a), lean = b.turn * 0.75, [cl, sl] = [Math.cos(lean), Math.sin(lean)], at = (X, Y, Z) => { const u = Y * cl - Z * sl, v = Y * sl + Z * cl; return [X * c - v * s, 0.22 * (X * s + v * c) - u]; }; // where a place on it comes in the picture: it leans into a turn, and we're looking up at it a little
+    const e = b.ease, mix = (p, q) => p + (q - p) * e, up = mix(0.10 + 0.95 * Math.sin(b.beat), 0.17), tip = mix(0.08 + 1.05 * Math.sin(b.beat - 0.7), 0.05), fold = Math.max(0, Math.cos(b.beat)) * (1 - e), ink = tone('#2b2f37'), far = tone('#454a54'); // the ends of the wings follow on behind, and they're drawn in a little on the way up
+    const wing = (side, col) => { const y1 = 2.5 * Math.sin(up), z1 = 2.5 * Math.cos(up), l = 4.3 - 0.6 * fold, y2 = y1 + l * Math.sin(tip), z2 = z1 + l * Math.cos(tip), pt = (X, Y, Z) => at(X, Y + 0.25, side * (Z + 0.45)); x.fillStyle = col; x.beginPath(); x.moveTo(...pt(2.4, 0, 0)); x.quadraticCurveTo(...pt(2.5 - 0.4 * fold, y1, z1), ...pt(mix(-2.5 - 0.9 * fold, -1.3), y2, z2)); x.quadraticCurveTo(...pt(-1.7, y1, z1), ...pt(-2.0, 0, 0)); x.fill(); };
+    const near = c > 0 ? -1 : 1; x.save(); x.translate(b.x, b.y); x.scale(b.size, b.size); x.globalAlpha = 0.92; wing(-near, far);
+    x.strokeStyle = x.fillStyle = ink; for (let i = 1; i < BODY.length; i++) { const [p, r] = BODY[i - 1], [q, k] = BODY[i]; x.lineWidth = r + k; x.beginPath(); x.moveTo(...at(p, 0, 0)); x.lineTo(...at(q, i > 3 ? 0.25 : 0, 0)); x.stroke(); }
+    x.beginPath(); x.moveTo(...at(3.9, 0.65, 0)); x.lineTo(...at(5.0, 0.15, 0)); x.lineTo(...at(3.9, -0.2, 0)); x.fill(); x.lineWidth = 0.5; x.beginPath(); x.moveTo(...at(-2.4, 0.1, 0.4)); x.lineTo(...at(-5.0, 0, 1.1)); x.lineTo(...at(-5.0, 0, -1.1)); x.lineTo(...at(-2.4, 0.1, -0.4)); x.closePath(); x.fill(); x.stroke(); // its beak, and its tail
+    wing(near, ink); x.restore();
+  }
+  function flying_(x, t, dt) {
+    const lead = birds[0]; lead.change -= dt; lead.age += dt; if (lead.change < 0) { lead.change = any(3.5, 10); const n = Math.round(lead.a / Math.PI), back = lead.age < 45 && lead.x > 120 && lead.x < 1080 && Math.random() < 0.3, down = lead.y < (LOW + HIGH) / 2; lead.to = (n + (back ? n % 2 === 0 === down ? 1 : -1 : 0)) * Math.PI + any(-0.30, 0.30); } // after a while it's time to be off. They turn towards the middle of the sky
+    if (Math.abs(lead.to - lead.a) < 0.7 && (lead.y < LOW && Math.sin(lead.to) < 0 || lead.y > HIGH && Math.sin(lead.to) > 0)) lead.to = 2 * Math.PI * Math.round(lead.to / Math.PI) - lead.to;
+    x.save(); x.translate(...slide(430)); x.lineCap = x.lineJoin = 'round';
+    birds.forEach((b, i) => {
+      if (i) b.to = lead.a; const off = b.to - b.a; b.turn += (Math.max(-0.8, Math.min(0.8, off * 1.1)) - b.turn) * Math.min(1, dt * 2.5); b.a += b.turn * dt; if (dark > 0.4) b.pace += 20 * dt; // it's getting dark, so they hurry home
+      b.x += Math.cos(b.a) * b.pace * b.size * dt; b.y += Math.sin(b.a) * b.pace * 0.25 * b.size * dt; // it goes where it's pointing, and nowhere else: not from side to side, or up and down with every beat
+      if (b.glide > 0) b.glide -= dt; else if (Math.random() < dt * 0.13) b.glide = any(0.8, 2.0); b.ease += ((b.glide > 0 ? 1 : 0) - b.ease) * Math.min(1, dt * 5); b.beat += dt * b.quick * (1 - 0.97 * b.ease); bird(x, b);
+    }); x.restore(); x.globalAlpha = 1; birds = birds.filter(b => b.x > -90 && b.x < 1290);
+  }
+
   // ---- the cat ---- It strolls across the green, or along the top of the garden wall, and sits down now and then to look at something.
   const COATS = [['#c2722c', '#8f4a18', '#f1e4d2'], ['#746b60', '#433d37', '#d9d3c8'], ['#2a282c', '#1a191c', '#2a282c'], ['#e9e3d8', '#c9b9a0', '#ffffff']], GREEN = [[-30, 622], [240, 606], [460, 602], [640, 586], [830, 584], [985, 618], [1230, 636]]; // coat, stripes, and chest
   let cat = null, due = null;
@@ -76,9 +104,9 @@ const Life = (() => {
   // ---- all of it ---- `o` is where the picture is behind the glass: a place in it comes at o.x + x * o.k, and o.slide is for when that also depends on how near things are.
   function draw(x, o, evening, t, dt, wet, still) { // still: for people who'd rather things didn't move
     dark = evening; slide = o.slide || (() => [0, 0]); x.save(); x.translate(o.x, o.y); x.scale(o.k, o.k); if (cold()) smoke(x, still ? 40 : t); if (flying()) flag(x, still ? 40 : t);
-    if (!still) { if (Village.falling()) blowing(x, t, dt); else leaves = []; if (cat) stroll(x, t, dt, wet); } x.restore();
+    if (!still) { if (Village.falling()) blowing(x, t, dt); else leaves = []; if (birds.length) flying_(x, t, dt); if (cat) stroll(x, t, dt, wet); } x.restore();
   }
-  const moving = () => cold() || flying() || !!cat;
-  function init(fn) { wake = fn; due = setTimeout(send, any(3, 14) * MINUTE); }
-  return { init, draw, send, get moving() { return moving(); } };
+  const moving = () => cold() || flying() || !!cat || !!birds.length;
+  function init(fn, not) { wake = fn; indoors = not; due = setTimeout(send, any(3, 14) * MINUTE); nextBird = setTimeout(flock, any(0.2, 1.2) * MINUTE); }
+  return { init, draw, send, flock, get moving() { return moving(); } };
 })();

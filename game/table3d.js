@@ -6,10 +6,10 @@ const Table3D = (() => {
     day: { key: [3.10, 2.88, 2.54], amb: [0.36, 0.34, 0.36], lamp: [0.36, 1.08, 0.0065], eve: 0, from: [-0.52, 1, -0.42] },
     lamplit: { key: [3.15, 2.36, 1.50], amb: [0.185, 0.140, 0.125], lamp: [0.15, 1.10, 0.0090], eve: 1, from: [-0.52, 1, -0.42] },
   };
-  let evening = 0, sun = [0, 1, 0]; // `sun` points at the main light
+  let evening = 0, less = 1, sun = [0, 1, 0]; // `sun` points at the main light
   const lightOf = () => { // `evening` runs from 0, full day, to 1
     const a = LIGHTS.day, b = LIGHTS.lamplit, mix = (x, y) => x + (y - x) * evening;
-    return Object.fromEntries(Object.keys(a).map(k => [k, Array.isArray(a[k]) ? a[k].map((x, i) => mix(x, b[k][i])) : mix(a[k], b[k])]));
+    return Object.fromEntries(Object.keys(a).map(k => [k, Array.isArray(a[k]) ? a[k].map((x, i) => mix(x, b[k][i]) * (k === 'key' || k === 'amb' ? less : 1)) : mix(a[k], b[k])]));
   };
 
   let gl, canvas, region = { x: 0, y: 0, w: 1, h: 1 }, size = { w: 1, h: 1, dpr: 1 };
@@ -967,7 +967,7 @@ void main() {}`;
   const around = p => [-0.8, 0.8].flatMap(x => [-0.8, 0.8].map(z => [p[0] + x, p[1] + (z < 0 ? 0.5 : -0.5), p[2] + z]));
   // From further back, all of the cloth is in the picture, with the mug and the cradle.
   let wide = false; const setWide = on => { wide = on; }; // Call frame() afterwards
-  const whole = () => [-1, 1].flatMap(s => [[s * 9.7, TABLE_Y, -8.5], [s * 9.2, TABLE_Y, 8.6], [s * 9.2, 2.5, -7.4]].map(([x, y, z]) => { const k = Math.max(1, Shed.cloth.grown); return [x * k, y, z * k]; })), usual = () => wide ? [...trayCorners(), ...whole()] : trayCorners();
+  const whole = () => [-1, 1].flatMap(s => [[s * 9.7, TABLE_Y, -8.5], [s * 9.2, TABLE_Y, 8.6], [s * 9.2, 2.5, -7.4]].map(([x, y, z]) => { const [a, b] = Shed.cloth.grown.map(k => Math.max(1, k)); return [x * a, y, z * b]; })), usual = () => wide ? [...trayCorners(), ...whole()] : trayCorners();
   const backTo = () => wide ? fit(trayCorners()).d * 1.32 : 6; // some games are so tall that they fill the picture from there as well, so it's always a good way further back
   const wanted = () => extra.length ? fit([...usual(), ...extra.flatMap(around)], backTo()) : base;
   let strayed = false, follow = () => {}; const onView = fn => { follow = fn; }; // strayed: it's being seen from somewhere else than last time, so the shed behind it has to be painted again as well
@@ -1256,7 +1256,7 @@ void main() {}`;
   // One of the games in SCENES, for the front of its box.
   function scenePortrait(c, name) {
     sizePicture(c, 960, 747); const s = SCENES[name].front(), vp = mul(perspective(s.fov, c.width / c.height, 1, 60), lookAt(s.eye, s.at, [0, 1, 0])), had = gam, thrown = (s.dice || []).map(d => ({ ...d, tint: tint(...d.tints), glow: 0 }));
-    gam = { dice: thrown, lit: [], cube: null }; staged(name, s.list, () => { drawShadows(thrown, []); picture(c, vp, s.eye, look, thrown); }); gam = had; if (viewProj) draw();
+    gam = { dice: thrown, lit: [], cube: null }; less = s.light || 1; staged(name, s.list, () => { drawShadows(thrown, []); picture(c, vp, s.eye, look, thrown); }); less = 1; gam = had; if (viewProj) draw();
   }
   // A game of Dominoes, for the front of that box.
   function dominoPortrait(c) {
