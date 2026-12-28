@@ -4,9 +4,9 @@
 const Backdrop = (() => {
   const FOLDER = '../sounds/', RAIN = 'rain', SEASONS = { spring: 'spring-summer', summer: 'spring-summer', autumn: 'autumn-winter', winter: 'autumn-winter' };
   const TYPES = ['mp3', 'ogg', 'wav', 'm4a', 'flac', 'opus'];
-  // It's a sleepy village, so it goes quiet at night: the sound sinks as it gets dark outside, and comes back as it gets light. The rain doesn't: it's always at the volume that's been set for it.
-  let dark = 0, asked = 0; const day = () => { const t = Date.now(); if (t - asked > 2000 || !asked) { asked = t; dark = Daylight.evening(); } return 1 - dark; }, awake = track => track === rain ? 1 : day();
-  const want = { held: false, on: true, raining: false, volumes: {}, master: 0.8 }; // volumes: how loud each recording should be, by its name
+  // It's a sleepy village, so it goes quiet at night: the sound sinks as it gets dark outside, and comes back as it gets light. The rain doesn't: it builds up to the volume that's been set for it as the rain comes on outside, and dies away with it.
+  let dark = 0, asked = 0; const day = () => { const t = Date.now(); if (t - asked > 2000 || !asked) { asked = t; dark = Daylight.evening(); } return 1 - dark; }, awake = track => track === rain ? want.raining() ** 1.5 : day(); // a little behind what you see, as the first few drops hardly make a sound
+  const want = { held: false, on: true, raining: () => 0, volumes: {}, master: 0.8 }; // raining: how hard, from 0 to 1. volumes: how loud each recording should be, by its name
   let trying = '', ends = 0; // the one that's being heard while its volume's set, and until when
   const made = () => ({ name: '', decks: [], live: 0, look: 0 }), season = made(), rain = made(), all = [season, rain], known = {}; // known: which file there is for each of them, and for the other half of the year too, which is never heard until its time comes
   let old = [], timer = null;
@@ -33,7 +33,7 @@ const Backdrop = (() => {
   // Each has two players that take turns. One fades in over the end of the other, so there's no gap or bump.
   const usual = name => name === rain.name ? 0.4 : 0.3, volumeOf = name => want.volumes[name] ?? usual(name), volume = track => volumeOf(track.name);
   const tried = track => trying && performance.now() < ends && track.base === trying;
-  const wanted = track => !!track.name && want.master > 0 && !document.hidden && (tried(track) || !want.held && want.on && volume(track) > 0 && awake(track) > 0.004 && (track !== rain || want.raining));
+  const wanted = track => !!track.name && want.master > 0 && !document.hidden && (tried(track) || !want.held && want.on && volume(track) > 0 && (track === rain ? want.raining() > 0 : awake(track) > 0.004));
   const overlap = el => Math.min(4, el.duration / 3) || 4; // seconds
   function play(d) { // the browser refuses until the first click
     d.to = 1; if (!d.fade) d.el.volume = 0; /* or you'd hear a clink before it's been turned down */ d.el.play().catch(e => { if (e.name !== 'AbortError') d.to = d.fade = 0; });
@@ -55,7 +55,8 @@ const Backdrop = (() => {
       if (now && now.to && now.el.duration - now.el.currentTime < overlap(now.el)) { // nearly over: start the other one
         now.to = 0; track.live = 1 - track.live; decks[track.live].el.currentTime = 0; play(decks[track.live]);
       }
-      for (const d of decks) { d.loud = Math.min(1, volume(track) ** 2 * want.master / 0.8) * (tried(track) ? 1 : awake(track)); turn(d, trying && !(on && want.on && want.raining) ? 0.3 : on || track === rain && !want.held && want.on ? overlap(d.el) : 0.8); } // a shower comes on and clears up gently
+      if (track === rain && !on) for (const d of decks) d.to = 0; // the last of it has fallen
+      for (const d of decks) { const to = Math.min(1, volume(track) ** 2 * want.master / 0.8) * (tried(track) ? 1 : awake(track)); d.loud += Math.max(-0.12, Math.min(0.12, to - d.loud)); /* never with a jump */ turn(d, trying && !(on && want.on && want.raining()) ? 0.3 : on ? overlap(d.el) : 0.8); }
     }
     for (const d of old) turn(d, 0.8);
     old = old.filter(d => { if (d.fade > 0) return true; d.el.removeAttribute('src'); d.el.load(); return false; }); // lets go of the file

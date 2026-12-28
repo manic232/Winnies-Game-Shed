@@ -1,6 +1,6 @@
 # Winnie's Game Shed
 
-**v1.4**
+**v1.4.1**
 
 A collection of tabletop games. There are twelve:
 
@@ -27,7 +27,7 @@ The AI did get things wrong, and I didn't just shrug and leave them. I played it
 
 - **The Newton's cradle.** The first few tries didn't swing like a real one. So I measured the one I have at home, filmed it with one, two and then three balls raised, and had the AI match the movement to my videos.
 - **The spider.** Its legs didn't move like a spider's. I found a video of a realistic 3D rendering of one walking, partly in slow motion, and its whole walk was reworked from that. The birds outside the window had the same treatment, right down to their wingbeats.
-- **The weather.** It doesn't just switch the rain on. The light goes dull first, over the village, in the shed and on the table you're playing at, and the shadows soften. Then the first drops fall. Afterwards it brightens up again little by little. The lamp comes on by itself as it gets dark. Daylight comes from working out where the sun really is, for the date and roughly where you are.
+- **The weather.** It doesn't just switch the rain on. The light goes dull first, over the village, in the shed and on the table you're playing at, and the shadows soften. Then the first drops fall, and it takes half a minute to get going, with the sound of it building up as it does. It eases off just as slowly, and afterwards it brightens up again little by little. The lamp comes on by itself as it gets dark. Daylight comes from working out where the sun really is, for the date and roughly where you are.
 
 I've thoroughly tested everything myself, and before each release every game is also played right through, by day and by lamplight, to catch anything I've missed.
 
@@ -48,7 +48,7 @@ If you'd like some help, perhaps while you're learning a game, it's all there fo
 The Game Shed isn't just a menu. It's a place, and it gets on with its own life whether or not you're playing.
 
 - **The seasons turn.** There's a sleepy English village outside the window, and it changes month by month: bare branches and the first buds, blossom, full summer green, leaves turning and blowing about, then snow. It follows the real date, and south of the equator the seasons are the other way round, as they should be.
-- **The weather comes and goes.** Mostly it's dry, but now and then the sky clouds over, a shower comes across and the glass is covered in raindrops. It goes dull first, in the shed as well as outside, and stays dull while it lasts, and the light slowly comes back once it clears up. In winter it snows instead, and from December to February it's a grey sort of light even when it's dry. In the colder months there's smoke from the chimneys too.
+- **The weather comes and goes.** Mostly it's dry, but now and then the sky clouds over, a shower comes across and the glass is covered in raindrops. It goes dull first, in the shed as well as outside, and stays dull while it lasts, and the light slowly comes back once it clears up. In winter it snows instead, and from December to February it's a grey sort of light even when it's dry. While the snow's at its thickest, some of it settles along the bottom of the window. In the colder months there's smoke from the chimneys too.
 - **The day passes.** Daylight fades around the time the sun really sets where you are, earlier in winter and later in summer. The windows in the village light up and the lamp comes on over the table. In the morning it all goes back again. The colour of the daylight changes through the year too: cool in March, golden in summer, warmest of all in October, and grey in winter. At night the moon outside is the same shape as the real one. The clock on the wall tells the right time.
 - **It's lived in.** Things are never put back in quite the same place, so the shed's a little different each time you open it. There's a mug of something hot steaming on the table, dead leaves have blown in, and the spider goes for a wander when it feels like it.
 - **Some days are special.** Come back at different times of the year and keep your eyes open. We won't say when, or what to look for.
@@ -445,9 +445,9 @@ The recordings are in the `sounds` folder. To use your own instead, put them the
 - `autumn-winter.mp3` plays in autumn and winter.
 - `rain.mp3` plays on top of either while it's raining outside the shed.
 
-You don't need all three, and you can turn them off with **Background sound**. The seasons follow the date and where you are in the world. The sound carries on from the shed into every game and back again, without starting over. The recordings for the seasons fade away as night falls and come back in the morning, because the village is asleep. The rain doesn't: day or night, it plays at the volume you've set for it. MP3, OGG, WAV, M4A, FLAC and Opus files work.
+You don't need all three, and you can turn them off with **Background sound**. The seasons follow the date and where you are in the world. The sound carries on from the shed into every game and back again, without starting over. The recordings for the seasons fade away as night falls and come back in the morning, because the village is asleep. The rain doesn't: day or night, it builds up to the volume you've set for it as a shower gets going, and fades as it eases off. MP3, OGG, WAV, M4A, FLAC and Opus files work.
 
-The end of a recording fades into its start, so it doesn't need to be made to loop. Each one has its own volume, under **Settings** and then **Sound**: one for spring and summer, one for autumn and winter, and one for the rain. You hear the season's own recording, or the rain, for a moment while you set it, even after dark or when it's dry, so you can get the mix right. The slider for the other half of the year does nothing until its time comes, and says so. A file you add while playing is noticed when you open **Settings**.
+The end of a recording fades into its start, so it doesn't need to be made to loop. Each one has its own volume, under **Settings** and then **Sound**: one for spring and summer, one for autumn and winter, and one for the rain. Any of them can be turned right down to **Off**. You hear the season's own recording, or the rain, for a moment while you set it, even after dark or when it's dry, so you can get the mix right. The slider for the other half of the year does nothing until its time comes, and says so. A file you add while playing is noticed when you open **Settings**.
 
 [Freesound](https://freesound.org/) has free recordings, and there's a shortcut to it in the folder. Each has its own licence, so check it before sharing a copy of the game with your own recordings in it. The ones that come with the game belong to the people who made them, and the game's own licence doesn't cover them. `Read me.txt` in the folder says who they are and what their licences are.
 

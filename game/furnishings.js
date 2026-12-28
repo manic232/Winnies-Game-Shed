@@ -163,6 +163,8 @@ void paint(float m, vec3 w, vec3 n) {
 uniform vec3 uDeck, uDeckSize, uBack; uniform vec3 uPad, uPadSize, uPencil, uPaint, uLead; uniform vec3 uTower, uTurned[3], uGrain[3]; uniform mat3 uTowerWay; uniform mat3 uDeckWay, uPadWay; uniform sampler2D uLid; // where the foot of the pack is, half its size, and which way it faces
 uniform vec2 uGap; // half the size of the hole in the wall. When that's changed, the timber round it stays as thick as ever
 #define GAP uGap
+uniform float uDrift; // 1 when there's snow lying along the bottom of the glass outside, which is in the months when it's thick
+float lying(float x) { return 0.052 + 0.011 * sin(x * 5.3 + 1.0) + 0.006 * sin(x * 12.7 + 2.0) + 0.003 * sin(x * 29.0); } // how deep it is along there. shed.js has the same sum, as what's falling goes behind it
 vec2 map(vec3 p) {
   hole = GAP; loc = p; vec2 q = abs(p.xy) - GAP; float in_ = max(q.x, q.y);
   vec2 r = vec2(min(block(vec3(q.x - 0.070, p.y, p.z - 0.026), vec3(0.072, GAP.y, 0.028), 0.008), block(vec3(p.x, p.y - GAP.y - 0.078, p.z - 0.032), vec3(GAP.x + 0.165, 0.078, 0.034), 0.008)), 1.0); // one each side, and one across the top
@@ -211,6 +213,11 @@ void paint(float m, vec3 w, vec3 n) {
     float cloudy = max(uWet, uSnow) * (1.0 - 0.75 * uNight * smoothstep(0.12, 0.35, view.r - view.b) * smoothstep(0.75, 0.85, uv.y * 2.0 + 0.25)); vec3 dull = vec3(dot(view, vec3(0.30, 0.55, 0.15))) * mix(vec3(0.74, 0.79, 0.84), vec3(0.97, 1.0, 1.04), uSnow) + mix(0.02, 0.04, uSnow); // overcast, and misty further off
     view = mix(view, mix(dull, mix(vec3(0.66, 0.70, 0.74), vec3(0.060, 0.068, 0.100), uNight), 0.62 * smoothstep(0.75, 0.20, uv.y * 2.0)), 0.72 * cloudy);
     view *= mix(vec3(1.0), vec3(1.030, 1.0, 0.925), max(uWarm, 0.0) * (1.0 - uNight) * (1.0 - abs(uWet))) * (1.0 - 0.20 * uWet * (1.0 - 0.5 * uSnow) * (1.0 - uNight)); // golden in summer and autumn, as painted in the cooler months, and dull in the rain and in winter
+    if (uDrift > 0.5) { // pressed against the glass, with the light coming through the top of it. After dark it's the lamp in here that shows it up
+      float in_ = lying(w.x) + 0.0035 * (noise(w.xy * vec2(95.0, 60.0)) - 0.5) - w.y - GAP.y + 0.068, px = max(fwidth(w.y), 0.0004), rim = exp(-max(in_, 0.0) * 60.0), grit = noise(w.xy * 210.0) * 0.6 + noise(w.xy * 70.0) * 0.4;
+      vec3 light = mix(vec3(0.755, 0.785, 0.825), vec3(0.930, 0.945, 0.965), rim) + 0.045 * (grit - 0.5), dark = mix(vec3(0.120, 0.140, 0.190), vec3(0.200, 0.220, 0.280), rim) + 0.012 * (grit - 0.5) + uEve * mix(vec3(0.385, 0.335, 0.250), vec3(0.440, 0.385, 0.290), rim) * (0.94 + 0.12 * grit);
+      view = mix(view, mix(light, dark, uNight), 0.97 * smoothstep(-px, px + 0.004, in_));
+    }
     view = mix(view, grey, clamp(haze, 0.0, 0.6)); view = view * 0.965 + 0.018;
     vec2 q = (w.xy - vec2(-0.50, 0.26)) * vec2(1.0, 1.3); view += uEve * vec3(0.30, 0.19, 0.085) * exp(-dot(q, q) * 55.0) * 0.8; // the lamp, reflected
     glow = undo(pow(view, vec3(2.2))); base = vec3(0.004); shine = 0.25; tight = 90.0; return;

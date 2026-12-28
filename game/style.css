@@ -308,8 +308,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .room { position: relative; display: grid; place-items: center; min-height: 100%; background: repeating-linear-gradient(#0006 0 3px, #0000 3px 112px), linear-gradient(#6b4a2f, #4a3220); }
 #shed { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; }
 .painted #shed { opacity: 1; }
-.was { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 6s ease-in-out; }
-.was.gone { opacity: 0; }
+.was { position: absolute; inset: 0; width: 100%; height: 100%; } /* one light fading into the next */
 #weather { position: absolute; pointer-events: none; }
 .room #flame { position: absolute; pointer-events: none; opacity: 0; animation: flicker 5.3s linear infinite; }
 @keyframes flicker { 0% { opacity: .10; } 4% { opacity: .34; } 7% { opacity: .16; } 13% { opacity: .06; } 19% { opacity: .42; } 22% { opacity: .20; } 30% { opacity: .12; } 38% { opacity: .30; } 41% { opacity: .62; } 44% { opacity: .24; } 52% { opacity: .08; } 60% { opacity: .22; } 66% { opacity: .05; } 71% { opacity: .38; } 75% { opacity: .18; } 83% { opacity: .28; } 88% { opacity: .55; } 92% { opacity: .20; } 100% { opacity: .10; } }

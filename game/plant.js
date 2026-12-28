@@ -82,16 +82,19 @@ float past(vec3 w, float soft, float skip) { // soft: how blurred it is
 in vec3 vW, vN, vAt; in vec4 vWhat; in vec2 vAge;
 void main() {
   float m = vWhat.x; if (m < 1.5 && gone(vWhat.yzw, vAge.y)) discard;
-  vec3 rd = normalize(vW - uCam), n = normalize(vN), L = normalize(mix(SUN, lampWay(vW), uEve)), base; bool leaf = m < 1.5, under = false; float shine = 0.2, tight = 24.0, ao = 1.0, thin = 0.0;
+  vec3 rd = normalize(vW - uCam), n = normalize(vN), L = normalize(mix(SUN, lampWay(vW), uEve)), base; bool leaf = m < 1.5, under = false; float shine = 0.2, tight = 24.0, ao = 1.0, thin = 0.0, gloss = 0.0;
   if (leaf) {
-    float t = vWhat.z, b = abs(vWhat.y), k = t * VEINS, f = fract(k), s = vWhat.w; if (dot(n, rd) > 0.0) { n = -n; under = true; }
+    float t = vWhat.z, b = abs(vWhat.y), k = t * VEINS, f = fract(k), s = vWhat.w; if (dot(n, rd) > 0.0) n = -n; else under = true;
     float warm = own(s, 2.0), vein = smoothstep(0.075, 0.015, abs(f - 0.06 - 0.02 * b)) * smoothstep(1.0, 0.5, b), rib = smoothstep(0.045, 0.018, b * (0.5 + 0.6 * sin(3.14159 * min(t + 0.15, 1.0))));
-    base = mix(vec3(0.020, 0.098, 0.014), vec3(0.050, 0.165, 0.016), warm) * vAge.x; base *= 0.80 + 0.35 * smoothstep(0.05, 0.45, abs(f - 0.06)) + 0.25 * (noise(vec2(b * 9.0, t * 30.0) + s) - 0.5); base = mix(base, vec3(0.115, 0.215, 0.060) * vAge.x, 0.50 * vein + 0.75 * rib);
-    if (under) base = mix(base, vec3(0.080, 0.160, 0.050), 0.45);
+    base = mix(vec3(0.010, 0.050, 0.017), vec3(0.024, 0.084, 0.016), warm) * vAge.x; base *= 0.80 + 0.35 * smoothstep(0.05, 0.45, abs(f - 0.06)) + 0.25 * (noise(vec2(b * 9.0, t * 30.0) + s) - 0.5); base = mix(base, vec3(0.068, 0.150, 0.044) * vAge.x, 0.42 * vein + 0.75 * rib);
+    if (!under) base = mix(base, vec3(0.044, 0.092, 0.036), 0.45);
     base = mix(base, vec3(0.330, 0.270, 0.030) * (0.7 + 0.5 * noise(vec2(vWhat.y * 7.0, t * 9.0) + s)), vAge.y * uWear); // the oldest one's going yellow
     float dry = smoothstep(0.93, 1.06, max(b, t) + 0.30 * (noise(vec2(vWhat.y * 5.0, t * 11.0) + s * 3.0) - 0.5) + 0.20 * vAge.y); base = mix(base, vec3(0.200, 0.120, 0.045), dry * 0.75 * uWear * step(0.62, own(s, 5.0) + vAge.y)); // and some have dry edges
-    n = normalize(n + 0.10 * vec3(noise(vAt.xy * 90.0) - 0.5, noise(vAt.yz * 90.0) - 0.5, 0.0)); shine = under ? 0.25 : 1.1 - 0.7 * dry * uWear; ao = 0.42 + 0.58 * smoothstep(0.03, 0.27, length(vAt.xz) + 0.22 * max(0.0, vAt.y - 1.0)); thin = 0.55;
-  } else if (m < 2.5) { base = mix(vec3(0.070, 0.135, 0.028), vec3(0.120, 0.170, 0.045), noise(vec2(vWhat.y * 5.0, vWhat.z * 14.0) + vWhat.w)) * vAge.x; ao = 0.60; shine = 0.5; if (vWhat.w == 3.0) base = mix(base, vec3(0.120, 0.090, 0.045), 0.55 + 0.35 * step(0.86, fract(vWhat.z * 11.0))); }
+    // The tops have a low gloss, all but the yellow one's. They're quilted between the veins, so it's the ridges that catch the light. And along is the way the leaf points.
+    vec3 ux = dFdx(vW), uy = dFdy(vW); vec2 g = vec2(dFdx(t), dFdy(t)); float a_ = dot(ux, ux), b_ = dot(ux, uy), c_ = dot(uy, uy), d_ = a_ * c_ - b_ * b_; vec3 along = d_ > 1e-14 ? ux * (g.x * c_ - g.y * b_) / d_ + uy * (g.y * a_ - g.x * b_) / d_ : vec3(0.0); along = along / max(length(along), 1e-5);
+    gloss = under ? 0.0 : 1.5 * (1.0 - vAge.y) * (1.0 - 0.8 * dry * uWear) * (0.72 + 0.56 * noise(vec2(vWhat.y * 3.0, t * 5.0) + s)); n = normalize(n - along * (under ? 0.0 : 0.42 * (1.0 - vAge.y)) * sin(6.2832 * (f - 0.06)) * smoothstep(0.03, 0.15, b) * smoothstep(1.0, 0.75, b));
+    n = normalize(n + (0.10 - 0.05 * min(gloss, 1.0)) * vec3(noise(vAt.xy * 90.0) - 0.5, noise(vAt.yz * 90.0) - 0.5, 0.0)); shine = 0.25; ao = 0.42 + 0.58 * smoothstep(0.03, 0.27, length(vAt.xz) + 0.22 * max(0.0, vAt.y - 1.0)); thin = 0.55;
+  } else if (m < 2.5) { base = mix(vec3(0.034, 0.080, 0.022), vec3(0.066, 0.112, 0.032), noise(vec2(vWhat.y * 5.0, vWhat.z * 14.0) + vWhat.w)) * vAge.x; ao = 0.60; shine = 0.5; if (vWhat.w == 3.0) base = mix(base, vec3(0.120, 0.090, 0.045), 0.55 + 0.35 * step(0.86, fract(vWhat.z * 11.0))); }
   else if (m < 3.5) { base = vWhat.w > 0.5 ? vec3(0.20, 0.155, 0.075) : vec3(0.260, 0.190, 0.085) * (0.75 + 0.4 * noise(vec2(vWhat.y * 9.0, vAt.y * 60.0))) * (1.0 - 0.5 * smoothstep(0.02, 0.0, abs(fract(vAt.y * 6.0) - 0.5))); ao = 0.55; }
   else if (m < 4.5) { // terracotta, with lime and a bit of moss on it
     float round_ = atan(vAt.z, vAt.x), a = noise(vec2(round_ * 5.0, vAt.y * 22.0)), c = noise(vec2(round_ * 21.0, vAt.y * 90.0)); base = vec3(0.440, 0.165, 0.075) * (0.82 + 0.26 * a + 0.14 * c);
@@ -102,6 +105,7 @@ void main() {
   vec3 c = base * (keyLight() * ndl * sh * l * 0.78 + ambient() * ao * (0.55 + 0.45 * l)); c += base * vec3(1.5, 1.35, 0.5) * keyLight() * thin * max(-turned, 0.0) * past(vW - n * 0.004 * uFoot_, 0.006, 0.0022) * l * 0.6; // light coming through a leaf from behind
   float edge = pow(1.0 - max(dot(n, -rd), 0.0), 4.0); vec3 around = mix(vec3(0.10, 0.09, 0.08), mix(vec3(0.95, 1.00, 1.08), vec3(0.95, 0.62, 0.32), uEve), smoothstep(-0.1, 0.95, dot(R, L))) * uMoonlit; c += around * shine * ao * (0.035 + 0.22 * edge) * (0.35 + 0.65 * l);
   c += keyLight() * l * sh * pow(max(dot(n, H), 0.0), tight) * 0.085 * shine;
+  if (gloss > 0.0) { /* a soft shine all over, with a brighter one in the middle of it: the window's, or the lamp's */ float nh = max(dot(n, H), 0.0), fres = 0.045 + 0.60 * pow(1.0 - max(dot(-rd, H), 0.0), 5.0); vec3 pale = mix(keyLight(), vec3(dot(keyLight(), vec3(0.33))) * vec3(0.94, 1.0, 1.08), 0.55 * (1.0 - uEve)); c += pale * l * mix(0.25, 1.0, sh) * gloss * (0.022 * pow(nh, 8.0) + 0.105 * pow(nh, 44.0)) * (0.8 + 4.0 * fres); c += around * gloss * ao * (0.012 + 0.16 * edge) * l; }
   vec3 p = (vW - uCam) * uWay; vec2 v = ((uMid + uLens * p.xy / p.z) / uSize - 0.5) * 2.0; o = vec4(finish(c * (1.0 - 0.30 * smoothstep(0.45, 1.35, length(v * vec2(0.85, 0.9))))), 1.0);
 }`;
   // Its shadow on the wall and the floor, which is softer the further that is from it.

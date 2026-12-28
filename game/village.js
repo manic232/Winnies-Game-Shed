@@ -5,7 +5,7 @@ const Village = (() => {
   const W = 1200, H = 760;
   // The month here, from 0. South of the equator the year's the other way round, so theirs is half a year on from the calendar.
   const month = (now = Daylight.now()) => (now.getMonth() + (Daylight.place(now)[0] < 0 ? 6 : 0)) % 12;
-  const season = now => MONTHS[month(now)].season, lawn = () => MONTHS[month()].lawn, snowy = () => !!MONTHS[month()].snow, warmth = () => WARMTH[month()], falling = () => MONTHS[month()].falling || 0, wintry = () => [11, 0, 1].includes(month()); // wintry: December to February, when it's grey even while it's dry
+  const season = now => MONTHS[month(now)].season, lawn = () => MONTHS[month()].lawn, snowy = () => !!MONTHS[month()].snow, thick = () => MONTHS[month()].snow === 1, warmth = () => WARMTH[month()], falling = () => MONTHS[month()].falling || 0, wintry = () => [11, 0, 1].includes(month()); // wintry: December to February, when it's grey even while it's dry
   const LOOK = {
     spring: { sky: ['#6fa6d8', '#a9cdea', '#e6f0f2'], cloud: 0.9, far: ['#8fae9c', '#86aa8c'], fields: ['#86b04f', '#9abf58', '#74a348', '#b3c765', '#a5b957'], hedge: '#4d7436', grass: ['#5f9a35', '#7fb447', '#94c455'], leaf: ['#4f8a2e', '#79ae3f', '#b2d265'], lane: '#cdbb98', cover: 1 },
     summer: { sky: ['#3f86cf', '#82b6e4', '#dcebf0'], cloud: 0.6, far: ['#86a69e', '#7c9f84'], fields: ['#7d9d45', '#d3b65c', '#8fa94c', '#dcc473', '#6c9040'], hedge: '#38592a', grass: ['#4d8030', '#6b9a3c', '#8bb04c'], leaf: ['#2c5a22', '#4c7d2d', '#86a844'], lane: '#d8c6a0', cover: 1 },
@@ -434,5 +434,5 @@ const Village = (() => {
     }
     return all.map(({ foot, l, t, x, moon: up }) => { const { width, height } = x.canvas, c = document.createElement('canvas'), y = c.getContext('2d'); c.width = width; c.height = height; y.filter = dusk ? blur(0.3) : `${blur(0.3)} saturate(.80) contrast(1.04)`; y.drawImage(x.canvas, 0, 0); if (up) { const [a, b, big] = MOON; y.filter = 'none'; y.imageSmoothingQuality = 'high'; y.drawImage(tonight(), (a - big - l) * fine, (b - big - t) * fine, big * 2 * fine, big * 2 * fine); } /* it's too small to blur with the rest */ return { foot, l, t, w: width / fine, h: height / fine, c }; });
   }
-  return { paint, layers, by, MOON, phase, WALL, OAK, front, month, season, lawn, snowy, warmth, wintry, falling, wall, get stacks() { return stacks; }, get pole() { return pole; }, get dial() { return dial; }, W, H };
+  return { paint, layers, by, MOON, phase, WALL, OAK, front, month, season, lawn, snowy, thick, warmth, wintry, falling, wall, get stacks() { return stacks; }, get pole() { return pole; }, get dial() { return dial; }, W, H };
 })();

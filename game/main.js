@@ -17,7 +17,7 @@
     ivory: { name: 'Ivory', hex: '#f1e8d2', pip: '#17171b', clear: 0.12 },
     black: { name: 'Black', hex: '#191a20', pip: '#ffffff', clear: 0.3 },
   };
-  const MAX_PLAYERS = 6, VERSION = 'v1.4';
+  const MAX_PLAYERS = 6, VERSION = 'v1.4.1';
 
   // ---- saved data ----
   const KEY = 'fivedive.v1';
@@ -744,8 +744,8 @@
   $('setCradleVolume').oninput = e => { store.settings.cradleVolume = +e.target.value; save(); };
   $('setCradleVolume').onchange = () => cradleSound(0.8);
   const cradleSound = v => Sound.clack(v * store.settings.cradleVolume);
-  // Each slider says how far along it is.
-  const howFar = () => { for (const s of document.querySelectorAll('.setting.slider input')) { s.parentElement.querySelector('output').textContent = Math.round(s.value * 100) + '%'; } };
+  // Each slider says how far along it is, or that it's off.
+  const howFar = () => { for (const s of document.querySelectorAll('.setting.slider input')) { s.parentElement.querySelector('output').textContent = +s.value ? Math.round(s.value * 100) + '%' : 'Off'; } };
   $('settingsDialog').addEventListener('input', howFar);
 
   // The games' own settings, as their page files give them.
@@ -758,7 +758,7 @@
   $('setExit').onchange = e => { store.settings.confirmExit = e.target.checked; save(); };
 
   // Background sound. Recordings vary a lot in loudness, so each has its own volume.
-  const useBack = () => Backdrop.set({ on: store.settings.back, volumes: store.settings.backVolumes, master: store.settings.volume, raining: Weather.kind === 'rain' });
+  const useBack = () => Backdrop.set({ on: store.settings.back, volumes: store.settings.backVolumes, master: store.settings.volume, raining: () => Weather.rain });
   const MIX = [['warm', 'spring-summer', 'Spring and summer'], ['cold', 'autumn-winter', 'Autumn and winter'], ['rain', Backdrop.RAIN, 'Rain']], volumeSlider = id => $(`set${id[0].toUpperCase() + id.slice(1)}Volume`);
   async function findBack() { // looked for again whenever Settings opens, so a new file is noticed. What's playing carries on if it's still the right one
     const now = Village.season(); await Backdrop.look(now); useBack(); if (now !== Village.season()) return;

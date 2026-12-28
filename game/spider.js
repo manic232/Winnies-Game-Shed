@@ -143,9 +143,9 @@ const Spider = (() => {
     };
     const body = dark => { x.beginPath(); x.ellipse(...from(back(-6.4, 0), 4.6, dark), 6.2, 4.5, s.tail, 0, 7); x.fill(); x.beginPath(); x.ellipse(...from(put(1.6, 0), 3.6, dark), 3.9, 3.1, a, 0, 7); x.fill(); };
     x.save(); x.strokeStyle = x.fillStyle = '#000'; x.globalAlpha = 0.26; legs(true); body(true); x.restore(); // its shadow
-    const dim = (1 - 0.35 * evening) * (1 - 0.75 * gloom), tone = (r, g, b) => `rgb(${r * dim}, ${g * dim * (1 - 0.1 * evening)}, ${b * dim * (1 - 0.25 * evening)})`;
+    const light = (1 - 0.35 * evening) * (1 - 0.75 * gloom), dark = light * (1 - 0.30 * (1 - evening) * (1 - gloom)), tone = (r, g, b, dim = dark) => `rgb(${r * dim}, ${g * dim * (1 - 0.1 * evening)}, ${b * dim * (1 - 0.25 * evening)})`; // dark: by day it would look too pale on the wall, all but its markings
     x.strokeStyle = tone(58, 41, 29); legs(); x.fillStyle = tone(44, 31, 23); body();
-    x.fillStyle = tone(98, 74, 52); x.globalAlpha = 0.75; for (const [f, w] of [[-3.6, 1.5], [-6.0, 1.9], [-8.4, 1.3]]) { x.beginPath(); x.ellipse(...back(f, 0), 0.8, w, s.tail, 0, 7); x.fill(); } // markings on its back
+    x.fillStyle = tone(98, 74, 52, light); x.globalAlpha = 0.75; for (const [f, w] of [[-3.6, 1.5], [-6.0, 1.9], [-8.4, 1.3]]) { x.beginPath(); x.ellipse(...back(f, 0), 0.8, w, s.tail, 0, 7); x.fill(); } // markings on its back
     x.globalAlpha = 0.30; x.fillStyle = '#fff'; x.beginPath(); x.ellipse(back(-6.4, 0)[0] - 1.5, back(-6.4, 0)[1] - 1.8, 1.7, 1.1, -0.6, 0, 7); x.fill(); x.globalAlpha = 1;
   }
 

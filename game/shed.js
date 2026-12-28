@@ -372,22 +372,57 @@ void main() {
     if (!gl) return;
     c.addEventListener('webglcontextlost', e => { e.preventDefault(); room.classList.remove('painted'); });
     c.addEventListener('webglcontextrestored', () => { build(); redraw(); });
-    // The light changes a little at a time: over twenty seconds before the rain or the snow comes on, and about forty as it clears up. Each time, the old picture fades away over the new one.
-    let clouds = null; const mood = () => room.style.setProperty('--wet', dull()); addEventListener('daychange', mood); mood(); const change = v => { const old = document.createElement('canvas');
-      if (gl && room.offsetWidth && canvas.width && look?.wide && !waiting && !near && moving === null && !glide) { old.width = canvas.width; old.height = canvas.height; old.className = 'was'; fading.set(old, { wet, till: performance.now() + 6300 }); old.style.cssText = canvas.style.cssText; old.getContext('2d').drawImage(canvas, 0, 0); canvas.after(old); setTimeout(() => { old.remove(); fading.delete(old); }, 8000); }
-      wet = v; mood(); redraw(); requestAnimationFrame(() => requestAnimationFrame(() => old.classList.add('gone'))); };
-    const cloud = (to, dull) => { /* dull: what to do once it's got there */ Weather.cancel(clouds); if (wet * to < 0) wet = 0; /* from a snowy sky to a rainy one, or back */ const by = 1 / 6, left = to - wet; if (!left) return dull?.(); change(Math.abs(left) <= by + 0.01 ? to : wet + Math.sign(left) * by); if (wet !== to || dull) clouds = Weather.after(() => cloud(to, dull), !to ? 6500 : wet === to ? 6000 : 2900); /* the last of it takes six seconds to fade in */ }; Weather.init(room.querySelector('#weather'), cloud);
+    // The light changes a little at a time: over twenty seconds before the rain or the snow comes on, and about forty as it clears up. Each time, the old picture fades away over the new one. Up at the window it moves as you look round, so there it's done in smaller steps, with nothing to fade.
+    let clouds = null; const mood = () => room.style.setProperty('--wet', dull()); addEventListener('daychange', mood); mood(); const change = v => {
+      if (gl && room.offsetWidth && canvas.width && look?.wide && !waiting && !near && moving === null && !glide) melting.add(wet);
+      wet = v; mood(); redraw(); };
+    const cloud = (to, dull) => { /* dull: what to do once it's got there */ Weather.cancel(clouds); if (wet * to < 0) wet = 0; /* from a snowy sky to a rainy one, or back */ const parts = near?.name === 'window' ? 8 : 1, by = 1 / 6 / parts, left = to - wet; if (!left) return dull?.(); change(Math.abs(left) <= by * 1.06 ? to : wet + Math.sign(left) * by); if (wet !== to || dull) clouds = Weather.after(() => cloud(to, dull), wet === to && to ? 6000 : (to ? 2900 : 6500) / parts); /* the last of it takes six seconds to fade in */ }; Weather.init(room.querySelector('#weather'), cloud);
     for (const s of slots) BoxWear.dress(s.querySelector('.gameCard'), s.dataset.box); reach(); outside();
     room.classList.add('turned'); build(); tick(); seer = new ResizeObserver(() => { fit(); stale = true; if (canvas.width && room.offsetWidth && moving === null) { if (!settling) pace = paceFor(); clearTimeout(settling); settling = setTimeout(() => { settling = 0; stale = true; redraw(); }, 160); } if (room.offsetWidth && moving === null) { survey(); turnPage(sight()); } redraw(); }); seer.observe(room.parentElement);
   }
-  const fading = new Map(); // the old pictures that are fading away, and the light each of them was drawn in
+  // The pictures that are fading away, and the light each of them was drawn in. They're all blended with the new one in one go, and only then rounded to colours that the screen can show, a little differently for each dot.
+  // When they were left lying on top of each other for the browser to blend, it rounded after each one, and at night whole patches of the sky jumped up and down a shade.
+  const melting = (() => {
+    const MOST = 4, LASTS = 6000, pics = []; let c, g, u, fresh, to, from, stale_, last = 0, going = false; // pics: the newest first. fresh: the new picture
+    const drop = i => { for (const o of pics.splice(i)) g.deleteTexture(o.t); };
+    const texture = () => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, c.width, c.height); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, g.NEAREST); return t; };
+    const copy = t => { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, canvas); };
+    function ready() {
+      if (c) return !!g && !g.isContextLost(); c = document.createElement('canvas'); c.className = 'was'; c.hidden = true; g = Graphics.on(c, { alpha: false, antialias: false, depth: false }); if (!g) return false; const p = g.createProgram();
+      for (const [kind, text] of [[g.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }'], [g.FRAGMENT_SHADER, `precision highp float; precision highp int; uniform sampler2D uNew, uOld[${MOST}]; uniform float uLeft[${MOST}]; uniform int uHigh; out vec4 o;
+        float any_(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        void main() { ivec2 at = ivec2(gl_FragCoord.xy); at.y = uHigh - 1 - at.y; vec3 c = texelFetch(uNew, at, 0).rgb;
+          ${Array.from({ length: MOST }, (_, i) => `if (uLeft[${i}] > 0.0) c = mix(c, texelFetch(uOld[${i}], at, 0).rgb, uLeft[${i}]);`).join(' ')}
+          o = vec4(c + (any_(gl_FragCoord.xy + 17.0) - 0.5) * 0.98 / 255.0, 1.0); }`]]) { const s = g.createShader(kind); g.shaderSource(s, '#version 300 es\n' + text); g.compileShader(s); g.attachShader(p, s); }
+      g.linkProgram(p); g.useProgram(p); const at = n => g.getUniformLocation(p, n); g.uniform1i(at('uNew'), 0); g.uniform1iv(at('uOld'), Array.from({ length: MOST }, (_, i) => i + 1)); u = { left: at('uLeft'), high: at('uHigh') }; [from, to] = [g.createFramebuffer(), g.createFramebuffer()]; return true;
+    }
+    function clear() { if (!c || c.hidden) return; c.hidden = true; drop(0); g.deleteTexture(fresh); fresh = null; }
+    function step(now) {
+      if (pics.length && (g.isContextLost() || c.width !== canvas.width || c.height !== canvas.height)) clear(); if (!pics.length) { going = false; return; } requestAnimationFrame(step);
+      if (!stale_ && now - last < (Graphics.by === 'processor' ? 150 : 30)) return; last = now; const done = pics.findIndex(o => performance.now() - o.since >= LASTS); if (done >= 0) drop(done); if (!pics.length) return clear();
+      if (stale_) { copy(fresh); stale_ = false; c.style.cssText = canvas.style.cssText; } pics.forEach((o, i) => { g.activeTexture(g.TEXTURE1 + i); g.bindTexture(g.TEXTURE_2D, o.t); }); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, fresh);
+      g.uniform1fv(u.left, Array.from({ length: MOST }, (_, i) => { if (!pics[i]) return 0; const t = Math.max(0, performance.now() - pics[i].since) / LASTS; return 1 - t * t * (3 - 2 * t); })); g.uniform1i(u.high, c.height); g.viewport(0, 0, c.width, c.height); g.drawArrays(g.TRIANGLES, 0, 3);
+      c.style.visibility = '';
+    }
+    return {
+      add(wet) { // the picture as it is now, before the light changes
+        if (!ready()) return; if (c.hidden || c.width !== canvas.width || c.height !== canvas.height) { clear(); c.width = canvas.width; c.height = canvas.height; fresh = texture(); c.style.cssText = canvas.style.cssText; c.style.visibility = 'hidden'; /* until there's something on it */ canvas.after(c); c.hidden = false; }
+        const t = texture(); copy(t); pics.unshift({ t, wet, since: performance.now() }); drop(MOST); stale_ = true; if (!going) { going = true; requestAnimationFrame(step); }
+      },
+      again(o, x, y, w, h) { // that part of it's been drawn again
+        if (!pics.includes(o)) return; copy(fresh); for (const [where, f, t] of [[g.READ_FRAMEBUFFER, from, fresh], [g.DRAW_FRAMEBUFFER, to, o.t]]) { g.bindFramebuffer(where, f); g.framebufferTexture2D(where, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); }
+        g.blitFramebuffer(x, y, x + w, y + h, x, y, x + w, y + h, g.COLOR_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.FRAMEBUFFER, null);
+      },
+      changed() { stale_ = true; }, clear, get pics() { return [...pics]; },
+    };
+  })();
   // Draws one part of the picture again, in the ones that are fading away too, each in its own light. Otherwise whatever's moved would still be seen where it was.
   function touchUp(bounds) {
     const now = wet, k = canvas.width / (sight().W * UNIT), x = Math.floor(bounds[0] * UNIT * k), y = Math.floor(bounds[1] * UNIT * k), w = Math.ceil(bounds[2] * UNIT * k) - x, h = Math.ceil(bounds[3] * UNIT * k) - y;
-    try { for (const [old, was] of fading) if (old.isConnected && old.width === canvas.width && old.height === canvas.height && performance.now() < was.till && w > 0 && h > 0) { wet = was.wet; draw(bounds); old.getContext('2d').drawImage(canvas, x, y, w, h, x, y, w, h); } } finally { wet = now; }
+    try { if (w > 0 && h > 0) for (const old of melting.pics) { wet = old.wet; draw(bounds); melting.again(old, x, y, w, h); } } finally { wet = now; }
     draw(bounds);
   }
-  const still = () => { for (const c of room.querySelectorAll('.was')) c.remove(); }; // no more fading from one light to the next
+  const still = () => melting.clear(); // no more fading from one light to the next
   function build() {
     wall = program(WALL); cut = program(CUT, STANDING); trimmings = dropped = plant = fir = crisp = labels_ = null; greeting = null; toy = room.querySelector('#toys'); if (!flame) Steam.init(room.querySelector('#close')); if (!flame) { flame = document.createElement('canvas'); flame.id = 'flame'; flame.hidden = true; flame.setAttribute('aria-hidden', 'true'); canvas.after(flame); front = flame.cloneNode(); front.id = 'front'; front.style.cssText = 'position: absolute; pointer-events: none'; room.querySelector('.lid').after(front); } outKey = lightKey = ''; paint = gl.createTexture(); pictures = scrap = close_ = chalk = flags = pack = mat = papers = dial = laid = view = sill = litter = littered = null; grain();
     things = Object.fromEntries(['darts', 'window', 'table', 'shelf', 'heater', 'bin', 'crate', 'cartons', 'clock', 'lamp'].map(k => [k, program(COMMON + Furnishings[k])]));
@@ -762,6 +797,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
   let steeple = null; // where the church clock is in the picture, if you can see it
   const hands = () => { const t = Daylight.now(), m = t.getMinutes() * Math.PI / 30; return [(t.getHours() % 12) * Math.PI / 6 + m / 12, m]; };
   function draw(clock = false) { // true once everything is there
+    melting.changed();
     waiting = false; const patch = Array.isArray(clock) && clock; clock = clock === true || !!patch; // or only the part of it that's changed
     if (!gl || gl.isContextLost() || !room.offsetWidth) return;
     if (moving === null && !glide && !sliding || !spot || stale) survey(); /* nothing's anywhere else while it's only us that's moving */ if (!check(wall)) return redraw(); const cam = sight(), bounds = patch || clock && clockAt(cam); if (clock && !bounds) return;
@@ -822,7 +858,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
     let outlook; const ledge = look.wide && all('.later')[0].matches('.alone') && !card() && !spot.gone?.has('cube'), LK = 0.19 * left_.big.cube, back_ = 0.115;
     const window_ = () => {
       if (!sill || sill.of !== shown.back + Cards.pattern) { const c = document.createElement('canvas'); c.width = 512; c.height = 358; Furnishings.onSill(c, LOOKS.klonback[shown.back].hex); load(sill ??= gl.createTexture(), c); sill.of = shown.back + Cards.pattern; }
-      const [gx, gy] = gap(), [px, py] = glass(), down_ = lower(); place('window', true, ...win, size, [-gx - 0.22, -gy - 0.20, gx + 0.22, gy + 0.72, 0.22], (set, u) => { set('uGap', gx, gy);
+      const [gx, gy] = gap(), [px, py] = glass(), down_ = lower(); place('window', true, ...win, size, [-gx - 0.22, -gy - 0.20, gx + 0.22, gy + 0.72, 0.22], (set, u) => { set('uGap', gx, gy); set('uDrift', Village.thick() ? 1 : 0);
         const { at, across, up, out, hw, hh, hd } = lifted('sill'); set('uDeck', at[0], at[1] - down_, at[2]); set('uDeckSize', hw, hh, hd); gl.uniformMatrix3fv(u.uDeckWay, false, [...across, ...up, ...out]); const pad = lifted('pad'); set('uPad', pad.at[0], pad.at[1] - down_, pad.at[2]); set('uPadSize', pad.hw, pad.hh, pad.hd); const tower = lifted('tower'), woods = (shown.tower || ['maple', 'mahogany', 'walnut']).map(k => Furnishings.TURNED[k]); set('uTower', ...(shown.out === 'hanoi' ? [0, 40, 0] : [tower.at[0], tower.at[1] - down_, tower.at[2]])); gl.uniformMatrix3fv(u.uTowerWay, false, [...tower.across, ...tower.up, ...tower.out]); gl.uniform3fv(u.uTurned, woods.flatMap(w => w[0])); gl.uniform3fv(u.uGrain, woods.flatMap(w => w[1])); set('uPencil', ...pad.pencil); { const c = shown.pencil; set('uPaint', ...(c ? hex(c).map(v => v * 0.88 + 0.03) : [0.80, 0.42, 0.006])); set('uLead', ...(c ? hex(c) : [0.03, 0.03, 0.035])); } gl.uniformMatrix3fv(u.uPadWay, false, [...pad.across, ...pad.up, ...pad.out]); set('uBack', ...hex(LOOKS.klonback[shown.back].hex)); gl.uniform1i(u.uLid, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, sill); gl.activeTexture(gl.TEXTURE0);
         const g = [[-px, -py], [px, -py], [-px, py], [px, py]].map(([a, v]) => seen(corner + 0.15 * size, win[1] + v * size, win[0] + a * size, look)), x = g.map(p => p[0]), y = g.map(p => p[1]), l = Math.min(...x), r = Math.max(...x), t = Math.min(...y), e = Math.max(...y);
         const k = Math.min(740 / (e - t), 1180 / (r - l)), start = Math.min(105, 1190 - k * (r - l));
@@ -914,7 +950,8 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
       const on = (x, z, hw, hh, turn) => { const c = Math.cos(turn), s = Math.sin(turn); return { at: [left_.ledge + (x + 0.215) * LK - s * hw * long('cube')[0], -0.464, z * LK - back_ - c * hw], hw: hw * long('cube')[0], hh, hd: hw * long('cube')[1], across: [c, 0, -s], up: [0, 1, 0], out: [s, 0, c] }; }; // with the shelf full, the cube and the draughts pieces live on the sill
       const page = p => { const q = seen(...p, cam); return [q[0] * UNIT + aside, q[1] * UNIT, q[2]]; }, mug = near && moving === null && !spot.gone?.has('mug') ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => page(onTable([left_.mug[0] + 0.14 * left_.big.mug * Math.max(...long('mug')) * a, b < 0 ? 0.30 * left_.big.mug : 0, left_.mug[1]]))) : null; // the same goes for when we're at the table, or on the way there
       const panes_ = [[gap()[0] - 0.068, gap()[1] - 0.068, -0.149], [gap()[0] - 0.002, gap()[1] - 0.002, 0.058]].map(([a, v, out_]) => [[-a, -v], [a, -v], [a, v], [-a, v]].map(([a, v]) => page([corner - out_ * size, win[1] + v * size, win[0] + a * size])));
-      if (!outlook || panes_.flat().some(p => p[2] < 0.3)) Weather.place(null); else Weather.place(panes_, [...(mug ? [mug] : []), ...[lifted('sill'), lifted('pad'), ...(shown.out === 'hanoi' ? [] : towerParts()), ...(card() ? [CARD] : []), ...(ledge ? [on(left_.cube[0], left_.cube[1], 0.25 * LK, 0.25 * LK, -left_.cube[2]), on(-0.17, 0.40, 0.126 * LK, 0.160 * LK, 0)] : [])].flatMap(p => [0, 2 * p.hd].map(z => [[-1, 0], [1, 0], [1, 2], [-1, 2]].map(([x, y]) => page(onSill(p, x * p.hw, y * p.hh, z))))), ...(spot.covers || []).map(c => outlineOf(c.map(page).filter(q => q[2] > 0.3))).filter(c => c.length > 2)], outlook, [aside, 0, aside + cam.W * UNIT, cam.H * UNIT]); // none of it falls on what's leaning there
+      const drift = () => { const [hx, hy] = gap().map(v => v - 0.068), at = (x, y) => page([corner + 0.15 * size, win[1] + y * size, win[0] - x * size]); return [at(-hx, hy + 0.02), ...Array.from({ length: 41 }, (_, i) => { const x = hx * (i / 20 - 1); return at(x, hy - 0.052 - 0.011 * Math.sin(x * 5.3 + 1) - 0.006 * Math.sin(x * 12.7 + 2) - 0.003 * Math.sin(x * 29)); }), at(hx, hy + 0.02)]; }; // the snow that's lying along the bottom of the glass, as lying() in furnishings.js
+      if (!outlook || panes_.flat().some(p => p[2] < 0.3)) Weather.place(null); else Weather.place(panes_, [...(mug ? [mug] : []), ...(Village.thick() ? [drift()] : []), ...[lifted('sill'), lifted('pad'), ...(shown.out === 'hanoi' ? [] : towerParts()), ...(card() ? [CARD] : []), ...(ledge ? [on(left_.cube[0], left_.cube[1], 0.25 * LK, 0.25 * LK, -left_.cube[2]), on(-0.17, 0.40, 0.126 * LK, 0.160 * LK, 0)] : [])].flatMap(p => [0, 2 * p.hd].map(z => [[-1, 0], [1, 0], [1, 2], [-1, 2]].map(([x, y]) => page(onSill(p, x * p.hw, y * p.hh, z))))), ...(spot.covers || []).map(c => outlineOf(c.map(page).filter(q => q[2] > 0.3))).filter(c => c.length > 2)], outlook, [aside, 0, aside + cam.W * UNIT, cam.H * UNIT]); // none of it falls on what's leaning there
       Steam.place(atBoard || atWindow || spot.gone?.has('mug') ? null : [0, 1, 2, 3, 4, 5, 6].map(i => { const k = left_.big.mug, p = onTable([left_.mug[0], 0.25 + 0.216 * (k - 1) + i * 0.13 * k, left_.mug[1]]), q = page(p); return [q[0], q[1], q[2] < 0.3 ? 0 : cam.f / q[2] * s * UNIT * k]; }), evening, [aside, 0, aside + cam.W * UNIT, cam.H * UNIT], gloom); // from the coffee up, straight above the mug
       if (!patch) lightTable(); if (patch) ; else if (!near || over && moving !== null || atTable || atWindow) { if (atWindow) toy.hidden = true; setOut(cam, scale, cards ? 'cards' : shown.out ? '' : 'nothing'); } else toy.hidden = true;
       if (!spot.plan) { board(); shade(); }
@@ -945,7 +982,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
     if (held?.el === el) return; const r = el?.getBoundingClientRect(); if (held) pulls.get(held.el).to = 0; held = el && { el, r }; if (el) pulls.set(el, { at: pulls.get(el)?.at || 0, to: 1 });
     if (!reaching && pulls.size) { reaching = true; let last = performance.now(); requestAnimationFrame(function step(now) {
       const on = Math.max(0, now - last) / 190, moved = [...late]; late.clear(); last = now; for (const [el, p] of pulls) { const was = p.at; p.at = calm.matches ? p.to : p.to > was ? Math.min(p.to, was + on) : Math.max(p.to, was - on); if (p.at !== was && !moved.includes(el)) moved.push(el); if (!p.at && !p.to) pulls.delete(el); }
-      if (!near && moving === null && look && spot && gl) for (const el of moved) { const i = look.cards.indexOf(el); if (i >= 0) el.parentElement.style.setProperty('--front', (look.out[i][0] + pulled(el) * PULL) * UNIT + 'px'); if (!waiting && !stale) touchUp(around(el, i)); else if (fading.size) late.add(el); }
+      if (!near && moving === null && look && spot && gl) for (const el of moved) { const i = look.cards.indexOf(el); if (i >= 0) el.parentElement.style.setProperty('--front', (look.out[i][0] + pulled(el) * PULL) * UNIT + 'px'); if (!waiting && !stale) touchUp(around(el, i)); else if (melting.pics.length) late.add(el); }
       if ([...pulls.values()].some(p => p.at !== p.to) || late.size) requestAnimationFrame(step); else reaching = false;
     }); }
   }
@@ -1000,7 +1037,7 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
   const outdoors = () => [Village.month(), Daylight.special(), Daylight.moon()].join(); // what the picture of the village goes by
   const upClose = () => near?.name === 'window' && moving === null;
   async function lookOut() {
-    if (near || moving !== null || !look?.wide || !gl || !spot) return; hold(null); const walk = !calm.matches; near = { name: 'window', lean: [1, 0] }; aim = [1, 0]; inert(true); /* you start off looking right, the way you were facing as you came from the shelves */ for (const o of room.querySelectorAll('.was')) o.remove();
+    if (near || moving !== null || !look?.wide || !gl || !spot) return; hold(null); const walk = !calm.matches; near = { name: 'window', lean: [1, 0] }; aim = [1, 0]; inert(true); /* you start off looking right, the way you were facing as you came from the shelves */ still();
     if (walk) { stale = false; moving = 0; pace = paceFor(); draw(); await new Promise(requestAnimationFrame); await travel(0, 1, 1200); } moving = null; draw();
   }
   async function lookBack() {
@@ -1012,7 +1049,7 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
       if (upClose() && ++n % each()) return requestAnimationFrame(step); if (now - last > 45 && !Quality.full) { if (++slow > 5) { pace = Math.max(paceFor(), pace * 0.8); slow = 0; } } else slow = 0; // too much for this computer
       const there = near?.lean, by = 1 - Math.exp(-Math.min(0.05, (now - last) / 1000) * 4.5); last = now; if (!upClose()) { looking = sliding = false; return; }
       near.lean = there.map((a, i) => a + (aim[i] - a) * by); if (Math.hypot(near.lean[0] - aim[0], near.lean[1] - aim[1]) < 0.002) looking = sliding = false; else requestAnimationFrame(step);
-      for (const o of room.querySelectorAll('.was')) o.remove(); waiting = false; draw();
+      still(); waiting = false; draw();
     }; requestAnimationFrame(step);
   }
   function outside() { // what the mouse and the keys do there
@@ -1036,7 +1073,7 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
   // In to the dartboard or the table. `tilt` is as in Table3D.setView, and `to` is the part of the window it goes in or, for the games in table3d.js, how those are being seen; `host` is where the room ends up.
   async function go(name, to, tilt, wide, host) {
     const was = room.parentElement, walk = !calm.matches && look?.wide && gl && was.offsetWidth; near = { name, region: to, view: to, tilt, wide: wide ? 1 : 0 }; inert(true); hold(null);
-    for (const o of room.querySelectorAll('.was')) o.remove(); // the sky's still changing, but that picture of it is from where we were
+    still(); // the sky's still changing, but that picture of it is from where we were
     if (walk) { stale = false; moving = 0; draw(); await travel(0, 1, 1000); }
     moving = null; settle(host); stale = true; draw();
   }
@@ -1120,7 +1157,7 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
     },
     sight() { if (stale || !spot || !look) survey(); return sight(); },
     peep(on) { // straight to the window or back, without the walk, to see how it'll look
-      if (moving !== null || near && !near.still || !look?.wide || !gl) return; if (on === !!near) return on && redraw(); near = on ? { name: 'window', lean: [1, 0], still: true } : null; inert(on); if (on) for (const o of room.querySelectorAll('.was')) o.remove(); redraw();
+      if (moving !== null || near && !near.still || !look?.wide || !gl) return; if (on === !!near) return on && redraw(); near = on ? { name: 'window', lean: [1, 0], still: true } : null; inert(on); if (on) still(); redraw();
     },
     // For anything that changes where things are, or how big. It's called before we work out where everything goes, with what's been left lying about, and again afterwards with the rest too. Call again() when it would say something different.
     rearrange(fn) { changer = fn; this.again(); }, again() { stale = true; outKey = ''; redraw(); }, get inside() { return { spot, look, seen, onTable, onSill, crateAt, onCrate, leaning, seat, outlineOf, POST: Number(POST), UNIT }; },
