@@ -1,7 +1,7 @@
 // A game of chess: the pieces on the board, whose turn it is, and the results.
 // The rules are in chess-rules.js, and the shapes of the pieces in chessmen.js. `app` holds what main.js shares with every game.
 const Chess = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally, tokenOf } = app;
   const { LIGHT, DARK } = ChessRules, data = store.chess, set = store.settings; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4), clamp = (x, m) => Math.max(-m, Math.min(m, x));
   const PART = { [LIGHT]: 'lightmen', [DARK]: 'darkmen' }, KINDS = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
@@ -258,9 +258,7 @@ const Chess = app => {
   // ---- the slip of paper, messages and buttons ----
   const counter = side => disc(LOOKS[PART[side]][look[PART[side]]].hex);
   function disc(c) { // a small picture of a pawn
-    const t = document.createElement('template');
-    t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.2a4 4 0 0 1 2.5 7.1h1.3v1.6h-1.9c.2 2.6 1 4.2 2.9 5.3v1.5h1v2.1H4.200v-2.100h1v-1.500c1.900-1.100 2.700-2.700 2.900-5.300H6.200V8.300h1.300A4 4 0 0 1 10 1.200z" fill="${c}" stroke="#0009" stroke-width=".8" stroke-linejoin="round"/><path d="M7.700 4.600a2.400 2.400 0 0 1 2-1.800" fill="none" stroke="#fff8" stroke-width=".9" stroke-linecap="round"/></svg>`;
-    return t.content.firstChild;
+    return tokenOf(`<path d="M10 1.2a4 4 0 0 1 2.5 7.1h1.3v1.6h-1.9c.2 2.6 1 4.2 2.9 5.3v1.5h1v2.1H4.200v-2.100h1v-1.500c1.900-1.100 2.700-2.700 2.900-5.300H6.200V8.300h1.300A4 4 0 0 1 10 1.200z" fill="${c}" stroke="#0009" stroke-width=".8" stroke-linejoin="round"/><path d="M7.700 4.600a2.400 2.400 0 0 1 2-1.800" fill="none" stroke="#fff8" stroke-width=".9" stroke-linecap="round"/>`);
   }
   function refresh() {
     if (!active) return; Table3D.setLetters(g && set.chessLetters ? g.near : 0);

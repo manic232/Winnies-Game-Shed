@@ -1,10 +1,10 @@
 // A game of Tower of Hanoi: picking discs up, moving them, and the results. It's for one player.
 // The rules are in hanoi-rules.js and the shapes in hanoiset.js. `app` holds what main.js shares with every game.
 const Hanoi = app => {
-  const { $, el, wait, store, save, everyone, player, ask, look, confetti, calm, shapeTo, erase, noGames } = app;
+  const { $, el, wait, store, save, everyone, player, ask, look, confetti, calm, shapeTo, erase, noGames, tokenOf } = app;
   const data = store.hanoi, set = store.settings, R = HanoiRules, B = HanoiSet, { DISCS, FEWEST } = R, smooth = Solid.smooth; // data: { games, lineup, current }
 
-  // ids: [who's playing]; posts: what's on each, as in hanoi-rules.js; n: how many moves so far; sheet: picks the marks on the paper.
+  // ids: [who's playing]; posts: what's on each, as in hanoi-rules.js; n: how many moves so far; past: what they were, as [from, to], for taking them back; sheet: picks the marks on the paper.
   if (data.current && !R.sound(data.current.posts)) data.current = null;
   let g = data.current, over = false, busy = false, active = false, run = 0, note = '';
   let views = [], sel = -1, drag = null, hover = -1; // views: the discs as they're drawn, smallest first; sel: the post that the disc in your hand came from
@@ -40,8 +40,13 @@ const Hanoi = app => {
     if (!R.can(g.posts, sel, p)) { note = 'A disc can’t go on top of a smaller one.'; return refresh(); } move(p);
   }
   async function move(p) { // it's all settled and saved first, so closing the game can't undo a move
-    const from = sel, n = R.top(g.posts, from), here = ++run, dropped = !!drag?.live; busy = true; sel = -1; note = ''; g.posts[from].pop(); g.posts[p].push(n); g.n++; const won = R.solved(g.posts); if (won) record(); save(); refresh();
+    const from = sel, n = R.top(g.posts, from), here = ++run, dropped = !!drag?.live; busy = true; sel = -1; note = ''; g.posts[from].pop(); g.posts[p].push(n); g.n++; (g.past ??= []).push([from, p]); const won = R.solved(g.posts); if (won) record(); save(); refresh();
     if (!await carry(n, spot(n), dropped ? 260 : 440) || here !== run) return; click(n, p, 0.42); busy = false; if (won) return finish(); refresh();
+  }
+
+  async function undo() { // the last move, in front of you
+    if (!canPlay() || !set.undoHanoi || !g.past?.length || drag?.live) return; if (sel >= 0) putBack(); const [from, to] = g.past.pop(), n = g.posts[to].pop(), here = ++run; g.posts[from].push(n); g.n--; busy = true; note = ''; save(); refresh();
+    if (!await carry(n, spot(n), 380) || here !== run) return; click(n, from, 0.36); busy = false; refresh();
   }
 
   // ---- how it ends ----
@@ -86,20 +91,21 @@ const Hanoi = app => {
   }
 
   // ---- the slip of paper, messages and buttons ----
-  function disc(c) { const t = document.createElement('template'); t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><rect x="9" y="2" width="2" height="15" rx="1" fill="#5c4030"/>${[[1.5, 13], [3.5, 9.4], [5.5, 5.8]].map(([x, y]) => `<rect x="${x}" y="${y}" width="${20 - x * 2}" height="3.500" rx="1.300" fill="${c}" stroke="#0008" stroke-width=".7"/>`).join('')}</svg>`; return t.content.firstChild; }
+  function disc(c) { return tokenOf(`<rect x="9" y="2" width="2" height="15" rx="1" fill="#5c4030"/>${[[1.5, 13], [3.5, 9.4], [5.5, 5.8]].map(([x, y]) => `<rect x="${x}" y="${y}" width="${20 - x * 2}" height="3.500" rx="1.300" fill="${c}" stroke="#0008" stroke-width=".7"/>`).join('')}`); }
   const counter = () => disc(LOOKS.hanoidiscs[look.hanoidiscs].hex);
   function refresh() {
     if (!active) return; if (!g) $('sheet').replaceChildren(); else {
       const n = over ? data.games.at(-1).moves : g.n, best = bestOf(g.ids[0], over ? data.games.slice(0, -1) : data.games), row = (name, v, k, now) => el('tr', { className: now ? 'now' : '' }, el('th', { scope: 'row' }, el('span', {}, ...(now !== undefined ? [counter()] : []), el('span', { className: 'name', textContent: name }))), el('td', {}, Hand.number(v, k)));
       $('sheet').replaceChildren(el('table', { className: 'slip' }, el('thead', {}, el('tr', {}, el('th', { textContent: 'Tower of Hanoi', scope: 'col' }), el('th', { textContent: 'Moves', scope: 'col' }))), el('tbody', {}, row(player(g.ids[0]).name, n, 'hn' + n, !over), ...(best ? [row('Best so far', best, 'hb' + best)] : []))));
     }
-    app.usePaper(); const done = !!g && over && !busy; $('hanoiAgain').hidden = !!g && !done; $('hanoiAgain').textContent = g ? 'Play again' : 'Choose a player'; app.whereNext('hanoi', done); $('hanoiGiveUp').hidden = !g || over || !g.n; $('hanoiGiveUp').disabled = !canPlay();
+    app.usePaper(); const done = !!g && over && !busy; $('hanoiAgain').hidden = !!g && !done; $('hanoiAgain').textContent = g ? 'Play again' : 'Choose a player'; app.whereNext('hanoi', done); $('hanoiUndo').hidden = !g || over || !set.undoHanoi; $('hanoiUndo').disabled = !canPlay() || !g.past?.length; $('hanoiGiveUp').hidden = !g || over || !g.n; $('hanoiGiveUp').disabled = !canPlay();
     clue.show(); $('status').textContent = message(); light(); if (!app.fits()) placeButtons();
   }
   function message() {
     if (!g) return 'Choose who’s playing to start.'; if (over) return busy ? '' : 'Game over.'; if (note) return note; if (busy) return ''; if (clue.word()) return clue.word();
     return drag?.live ? 'Let go over the post it should go on.' : sel >= 0 ? 'Now click the post it should go on.' : g.n ? `${moves(g.n)} so far.` : `${player(g.ids[0]).name}, move the whole tower to one of the other posts.`;
   }
+  $('hanoiUndo').onclick = undo;
   $('hanoiGiveUp').onclick = async () => { if (!canPlay() || !await ask('Give up this game?', 'It won’t count in the results.', 'Give up') || !canPlay()) return; run++; g = data.current = null; save(); lay(); refresh(); app.layout(); app.openPlayers(); };
   const again = () => { if (!g) app.openPlayers(); else if (over && !busy) start(g.ids); }; $('hanoiAgain').onclick = again;
   const choices = made => [el('legend', { textContent: 'The set' }), ...[['hanoidiscs', 'Disc set one'], ['hanoiothers', 'Disc set two'], ['hanoibase', 'Base and posts']].map(([part, name]) => el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: name })), ...made(part, name)))];

@@ -7,7 +7,7 @@ const Spider = (() => {
   const S = 116, HOME = [46, 58]; // S: how big its picture is, which goes about with it. Places are measured from the corner that the web's in, to the left and down
   // Each leg on one side, front to back: which way it points from straight ahead, how far away its foot belongs, and how far ahead of the middle it's joined on.
   const LEGS = [[0.46, 24, 3.4], [0.95, 20, 2.1], [1.84, 19, 0.7], [2.62, 26, -0.5]], STRIDE = 22, DOWN = 0.62, SWEEP = STRIDE * DOWN; // STRIDE: how far it goes in one whole stride. DOWN: how much of that each foot's on the wall
-  let canvas, x, evening = 0, timer = null, out = false, big = 1, slim = 1, most = 1; // big: how long it is beside its usual size, slim: how wide it is beside that, and most: whichever's more. It walks about in units of its own, so a big one takes longer strides
+  let canvas, x, evening = 0, gloom = 0, timer = null, out = false, big = 1, slim = 1, most = 1; // big: how long it is beside its usual size, slim: how wide it is beside that, and most: whichever's more. It walks about in units of its own, so a big one takes longer strides
   const rand = (a, b) => a + Math.random() * (b - a), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const free = () => !calm.matches && !document.hidden && canvas.offsetWidth > 0;
 
@@ -47,7 +47,7 @@ const Spider = (() => {
   // What's in its larder: a few flies that have got themselves caught in the web. They're somewhere else each time, and stay there for the whole visit.
   let webBig = [1, 1]; const caught = []; for (let i = 0, want = 3 + Math.floor(Math.random() * 2); i < 200 && caught.length < want; i++) { const a = rand(0.16, 1.40), r = rand(42, 150), p = [Math.cos(a) * r, Math.sin(a) * r]; if ([HOME, ...caught.map(f => f.p)].every((q, k) => Math.hypot(p[0] - q[0], p[1] - q[1]) > (k ? 34 : 40))) caught.push({ p, a: rand(0, 6.28), size: rand(1.1, 1.4), silk: Math.random(), along: a }); }
   function larder() {
-    const c = document.getElementById('flies'); if (!c) return; c.hidden = !web || Math.min(...webBig) < 0.1; if (c.hidden) return; const [W, H] = webBig.map(v => Math.round(175 * v)), own = (webBig[0] + webBig[1]) / 2, k = devicePixelRatio * 2, y = c.getContext('2d'), dim = 1 - 0.35 * evening, tone = (r, g, b, a = 1) => `rgba(${r * dim}, ${g * dim}, ${b * dim * (1 - 0.15 * evening)}, ${a})`;
+    const c = document.getElementById('flies'); if (!c) return; c.hidden = !web || Math.min(...webBig) < 0.1; if (c.hidden) return; const [W, H] = webBig.map(v => Math.round(175 * v)), own = (webBig[0] + webBig[1]) / 2, k = devicePixelRatio * 2, y = c.getContext('2d'), dim = (1 - 0.35 * evening) * (1 - 0.75 * gloom), tone = (r, g, b, a = 1) => `rgba(${r * dim}, ${g * dim}, ${b * dim * (1 - 0.15 * evening)}, ${a})`;
     c.width = Math.round(W * k); c.height = Math.round(H * k); c.style.width = W + 'px'; c.style.height = H + 'px'; c.style.transform = `translate3d(${corner[0] - W}px, ${corner[1]}px, 2px)`; y.lineCap = 'round'; const oval = (a, b, w, h, t = 0) => { y.beginPath(); y.ellipse(a, b, w, h, t, 0, 7); y.fill(); };
     for (const f of caught) {
       const put = () => { y.setTransform(k * own, 0, 0, k * own, c.width - f.p[0] * k * webBig[0], f.p[1] * k * webBig[1]); }, turn = () => { y.rotate(f.a); y.scale(f.size, f.size); }; put(); y.strokeStyle = tone(225, 222, 212, 0.34); y.lineWidth = 0.5; for (const t of [0.3, 1.5, 2.6, 3.7, 5.1]) { y.beginPath(); y.moveTo(0, 0); y.lineTo(Math.cos(t + f.a) * 9, Math.sin(t + f.a) * 9); y.stroke(); } // the threads that hold it
@@ -143,7 +143,7 @@ const Spider = (() => {
     };
     const body = dark => { x.beginPath(); x.ellipse(...from(back(-6.4, 0), 4.6, dark), 6.2, 4.5, s.tail, 0, 7); x.fill(); x.beginPath(); x.ellipse(...from(put(1.6, 0), 3.6, dark), 3.9, 3.1, a, 0, 7); x.fill(); };
     x.save(); x.strokeStyle = x.fillStyle = '#000'; x.globalAlpha = 0.26; legs(true); body(true); x.restore(); // its shadow
-    const dim = 1 - 0.35 * evening, tone = (r, g, b) => `rgb(${r * dim}, ${g * dim * (1 - 0.1 * evening)}, ${b * dim * (1 - 0.25 * evening)})`;
+    const dim = (1 - 0.35 * evening) * (1 - 0.75 * gloom), tone = (r, g, b) => `rgb(${r * dim}, ${g * dim * (1 - 0.1 * evening)}, ${b * dim * (1 - 0.25 * evening)})`;
     x.strokeStyle = tone(58, 41, 29); legs(); x.fillStyle = tone(44, 31, 23); body();
     x.fillStyle = tone(98, 74, 52); x.globalAlpha = 0.75; for (const [f, w] of [[-3.6, 1.5], [-6.0, 1.9], [-8.4, 1.3]]) { x.beginPath(); x.ellipse(...back(f, 0), 0.8, w, s.tail, 0, 7); x.fill(); } // markings on its back
     x.globalAlpha = 0.30; x.fillStyle = '#fff'; x.beginPath(); x.ellipse(back(-6.4, 0)[0] - 1.5, back(-6.4, 0)[1] - 1.8, 1.7, 1.1, -0.6, 0, 7); x.fill(); x.globalAlpha = 1;
@@ -155,5 +155,5 @@ const Spider = (() => {
   function setWeb(on, size = webBig) { web = on; if (size.join() !== webBig.join() || document.getElementById('flies')?.hidden === on) { webBig = size; larder(); } } // the flies go when the web does, but the spider stays
 
   function setSize(long, wide = long) { if (long === big && wide / long === slim) return; big = long; slim = wide / long; most = Math.max(1, slim); self = fresh(0.8); if (canvas && !out) sit(); }
-  return { init, go, show, setWeb, putAway, setSize, place, recall, sharpen, home, get size() { return big * most; }, setEvening(v) { evening = v; if (canvas && !out) sit(); if (canvas) larder(); }, get out() { return out; } };
+  return { init, go, show, setWeb, putAway, setSize, place, recall, sharpen, home, get size() { return big * most; }, setEvening(v, dark = 0) { evening = v; gloom = dark; if (canvas && !out) sit(); if (canvas) larder(); }, get out() { return out; } };
 })();

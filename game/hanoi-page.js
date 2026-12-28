@@ -7,16 +7,13 @@ Games.add('hanoi', {
   parts: ['hanoidiscs', 'hanoiothers', 'hanoibase', 'table', 'tablewood'], styles: { hanoidiscs: 'Disc set one', hanoiothers: 'Disc set two', hanoibase: 'Base and posts' },
   looks: ({ solid }) => ({ hanoibase: solid, hanoidiscs: solid, hanoiothers: solid }), first: { hanoibase: 'walnut', hanoidiscs: 'maple', hanoiothers: 'mahogany' },
   hint: 'hanoiClue',
+  undo: ['undoHanoi', 'Lets you take moves back, one at a time, right to the start.'],
   defaults: { hanoiShow: false },
-  options: [
-    { id: 'setHanoiShow', key: 'hanoiShow', then: 'refresh' },
-  ],
+  setup: [{ key: 'hanoiShow', called: 'Show where a disc can go', says: 'Lights up the posts that the disc you’ve picked up is allowed on.', live: true }],
   toolbar: `
     <button type="button" id="hanoiAgain" class="go" hidden>Play again</button>
+    <button type="button" id="hanoiUndo" class="dim" hidden>Undo last move</button>
     <button type="button" id="hanoiGiveUp" class="dim" hidden>Give up</button>
-  `,
-  settings: `
-  <label class="setting"><input type="checkbox" id="setHanoiShow"><span><b>Show where a disc can go</b>Lights up the posts that the disc you’ve picked up is allowed on.</span></label>
   `,
   rules: `
 <dialog id="hanoiRules" aria-labelledby="hanoiRulesTitle">

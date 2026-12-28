@@ -1,6 +1,6 @@
-// Every sound is made here from noise and tones, so there are no audio files.
+// Every sound is made here from noise and tones, so there are no audio files. The one exception is the chalk, which is cut from a recording of the real thing: see chalk.js.
 const Sound = (() => {
-  let held = false, ctx = null, all = null, out = null, noise = null, volume = 0.8, games = 1, scratch = null, grain = null;
+  let held = false, ctx = null, all = null, out = null, noise = null, volume = 0.8, games = 0.5, scratch = null, grain = null, slate = null, rubbing = null;
   const surface = { wood: 'wood', table: 'wood' }; // what the tray rim and the table are made of
 
   function start() {
@@ -15,6 +15,7 @@ const Sound = (() => {
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    ctx.decodeAudioData(Uint8Array.from(atob(CHALK), c => c.charCodeAt(0)).buffer).then(b => { slate = cutChalk(b); }).catch(e => console.warn('No chalk', e));
     return true;
   }
   addEventListener('pointerdown', start, { capture: true });
@@ -137,7 +138,24 @@ const Sound = (() => {
   function dart(wall, x = 0) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = 0.92 + Math.random() * 0.16; pan.pan.value = x; pan.connect(out); burst(t, pan, { type: 'lowpass', freq: (wall ? 1500 : 820) * j, gain: 0.85, decay: 0.06 }); tone(t, pan, (wall ? 205 : 128) * j, 0.55, 0.10); burst(t, pan, { freq: 2600 * j, q: 1.2, gain: wall ? 0.30 : 0.16, decay: 0.018 }); }
   function wire(x = 0) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = 0.95 + Math.random() * 0.1; pan.pan.value = x; pan.connect(out); tone(t, pan, 3350 * j, 0.20, 0.09); tone(t, pan, 5480 * j, 0.12, 0.06); tone(t, pan, 1720 * j, 0.09, 0.05); burst(t, pan, { freq: 4300, q: 1.4, gain: 0.30, decay: 0.012 }); burst(t, pan, { type: 'lowpass', freq: 700, gain: 0.20, decay: 0.030 }); }
   function pull(x = 0) { if (!start()) return; const pan = ctx.createStereoPanner(); pan.pan.value = x; pan.connect(out); for (let i = 0; i < 3; i++) burst(ctx.currentTime + 0.03 + i * 0.085, pan, { type: 'lowpass', freq: 620, gain: 0.10, decay: 0.045 }); }
-  function chalk(fast) { if (!start()) return; const t = ctx.currentTime, j = 0.9 + Math.random() * 0.2; burst(t, out, { freq: 2300 * j, q: 1.1, gain: 0.035 + 0.05 * fast, decay: 0.05 }); if (Math.random() < 0.3) burst(t, out, { freq: 900, q: 2, gain: 0.09, decay: 0.012 }); } // one short scrape on the slate
+
+  // Chalk on the slate: a tap as it touches, and then one scrape that carries on for as long as it stays there, whether that's a full stop or a long line.
+  // The recording's strokes are all over in a moment, so the scrape's put together from overlapping bits of its steadiest part, evened out so that you can't hear the joins.
+  const TAP = [1.352, 1.445], RUB = [1.455, 1.830];
+  function cutChalk(buf) {
+    const rate = buf.sampleRate, all_ = buf.getChannelData(0), part = ([a, b]) => all_.slice(Math.floor(a * rate), Math.floor(b * rate)), loud = d => Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length) || 1, keep = d => { const b = ctx.createBuffer(1, d.length, rate); b.getChannelData(0).set(d); return b; };
+    const tap = part(TAP), rub = part(RUB), long = Math.floor(rate * 0.10), step = long / 4, n = step * 88, d = new Float32Array(n), top = Math.max(...tap.map(Math.abs)); for (let i = 0; i < tap.length; i++) tap[i] *= Math.min(1, i / (rate * 0.002)) * Math.min(1, (tap.length - i) / (rate * 0.05)) / top;
+    for (let at = 0; at < n; at += step) { const from = Math.floor(Math.random() * (rub.length - long)), bit = rub.slice(from, from + long), k = 0.5 / loud(bit); for (let i = 0; i < long; i++) d[Math.floor(at + i) % n] += bit[i] * k * Math.sin(Math.PI * i / long); }
+    const l = loud(d); for (let i = 0; i < n; i++) d[i] *= 0.1 / l; return { tap: keep(tap), rub: keep(d) };
+  }
+  function chalkDown() {
+    if (!start()) return; chalkUp(); if (!slate?.rub) return; const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain(), hit = ctx.createBufferSource(), h = ctx.createGain();
+    hit.buffer = slate.tap; hit.playbackRate.value = 0.92 + Math.random() * 0.16; h.gain.value = 0.05 + Math.random() * 0.025; hit.connect(h); h.connect(out); hit.start(t);
+    s.buffer = slate.rub; s.loop = true; s.playbackRate.value = 0.94 + Math.random() * 0.10; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.10, t + 0.012); s.connect(g); g.connect(out); s.start(t, Math.random() * slate.rub.duration); rubbing = { s, g };
+  }
+  function chalkMove(speed) { if (rubbing) rubbing.g.gain.setTargetAtTime(0.09 + 0.11 * Math.sqrt(speed), ctx.currentTime, 0.05); } // faster is louder, from 0 to 1
+  function chalkUp() { if (!rubbing) return; const { s, g } = rubbing, t = ctx.currentTime; rubbing = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.016); s.stop(t + 0.14); }
+  function flick(on) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = on ? 1 : 0.88; pan.pan.value = 0.6; pan.connect(out); burst(t, pan, { freq: 2600 * j, q: 1.6, gain: 0.42, decay: 0.010 }); tone(t, pan, 640 * j, 0.10, 0.030); burst(t + 0.012, pan, { type: 'lowpass', freq: 1500 * j, gain: 0.34, decay: 0.028 }); } // the light switch by the window
   function card(power = 0.5, x = 0) { if (!start()) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(), j = 0.85 + Math.random() * 0.35; pan.pan.value = Math.max(-0.7, Math.min(0.7, x)); pan.connect(out); burst(t, pan, { freq: 2100 * j, q: 0.6, gain: 0.050 * power, decay: 0.055 }); burst(t + 0.014, pan, { type: 'lowpass', freq: 620 * j, gain: 0.130 * power, decay: 0.045 }); } // no more than a whisper: it's paper on cloth
 
   // A cardboard box: 0 it's put down, 1 the lid comes off, 2 the bottom's slid away.
@@ -149,5 +167,5 @@ const Sound = (() => {
 
   function setSurfaces(rim, table) { surface.wood = rim; surface.table = table; }
 
-  return { dart, wire, pull, card, box, chalk, hold, setVolume, setGames, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win, message };
+  return { dart, wire, pull, flick, card, box, chalkDown, chalkMove, chalkUp, hold, setVolume, setGames, setSurfaces, roll, place, piece, clatter, clack, pencilDown, pencilMove, pencilUp, fivedive, win, message };
 })();

@@ -1,7 +1,7 @@
 // A game of Dominoes: everyone's dominoes standing round the table, the line in the middle, the spare ones beside it, and the results.
 // The rules of the six games are in domino-rules.js, and the shapes and where the line goes in bones.js. `app` holds what main.js shares with every game.
 const Dominoes = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app, D = DominoRules, { GAMES, TILES, DOUBLE } = D;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally, svgOf } = app, D = DominoRules, { GAMES, TILES, DOUBLE } = D;
   const data = store.dominoes, set = store.settings; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   const FLAT = TABLE_Y + BONE.h / 2, TALL = TABLE_Y + BONE.l / 2, GAP = 0.70, HELD = 1.15; // the middle of one lying down and of one standing up; between two in a row; how high one's carried
@@ -19,7 +19,7 @@ const Dominoes = app => {
   const called = t => { const [a, b] = TILES[t], W = ['blank', 'one', 'two', 'three', 'four', 'five', 'six']; return a === b ? `double ${W[a]}` : `${W[b]}-${W[a]}`; }, many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 
   // Placing them yourself: any of yours can be picked up, every end is offered whether it fits or not, and nothing on the table says what can go or that nothing can.
-  const byHand = () => { if (inPlay()) { if (set.dominoOwn) g.own = 1; else delete g.own; putBack(); save(); } refresh(); }, alone = () => !!g?.own, spareLeft = () => !!rules().draw && !!s().arms && s().yard.length > rules().leave;
+  const alone = () => !!g?.own, spareLeft = () => !!rules().draw && !!s().arms && s().yard.length > rules().leave;
 
   // ---- where things go ----
   const seats = () => ({ 2: [0, 2], 3: [0, 1, 3], 4: [0, 1, 2, 3] })[g.ids.length], seatOf = p => seats()[(p - g.near + g.ids.length) % g.ids.length]; // 0 nearest us, 1 on the left, 2 across the table and 3 on the right, so it goes round to the left
@@ -222,15 +222,14 @@ const Dominoes = app => {
   // ---- the slip of paper, messages and buttons ----
   const hinted = (td, x) => { td.append(Hints.tag(x, player)); return td; };
   const counter = () => disc(LOOKS.bones[look.bones].hex);
-  function svg(text) { const t = document.createElement('template'); t.innerHTML = text; return t.content.firstChild; }
   const pip = (x, y, n, r, c) => [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 1, 2, 6, 7, 8]][n].map(i => `<circle cx="${(x + (Math.floor(i / 3) - 1) * 0.27).toFixed(2)}" cy="${(y + (i % 3 - 1) * 0.27).toFixed(2)}" r="${r}" fill="${c}"/>`).join('');
-  function disc(c) { const ink = c === LOOKS.bones[look.bones].hex ? LOOKS.spots[look.spots].hex : '#0007'; return svg(`<svg class="counter" viewBox="-.75 -1.25 1.5 2.5" aria-hidden="true"><rect x="-.5" y="-1" width="1" height="2" rx=".16" fill="${c}" stroke="#0008" stroke-width=".07"/><path d="M-.36 0h.72" stroke="${ink}" stroke-width=".07"/>${c === LOOKS.bones[look.bones].hex ? pip(0, -0.5, 2, 0.11, ink) + pip(0, 0.5, 3, 0.11, ink) : ''}</svg>`); }
+  function disc(c) { const ink = c === LOOKS.bones[look.bones].hex ? LOOKS.spots[look.spots].hex : '#0007'; return svgOf(`<svg class="counter" viewBox="-.75 -1.25 1.5 2.5" aria-hidden="true"><rect x="-.5" y="-1" width="1" height="2" rx=".16" fill="${c}" stroke="#0008" stroke-width=".07"/><path d="M-.36 0h.72" stroke="${ink}" stroke-width=".07"/>${c === LOOKS.bones[look.bones].hex ? pip(0, -0.5, 2, 0.11, ink) + pip(0, 0.5, 3, 0.11, ink) : ''}</svg>`); }
   const DRAWN = { // a little picture of each game: the dominoes as [x, y, across?, first, second], and how much room they need
     draw: [[[-1, 0, 1, 2, 6], [0.5, 0, 0, 6, 6], [2, 0, 1, 6, 1], [-2.9, 0, 0, -1, -1], [-3.15, 0.15, 0, -1, -1]], 3.8], block: [[[-2, 0, 1, 3, 5], [0, 0, 1, 5, 4], [2, 0, 1, 4, 1]], 3.5], threes: [[[-1.55, 0, 0, 5, 5], [0, 0, 1, 5, 2], [1.55, 0, 0, 2, 2]], 2.7],
     fives: [[[0, 0, 0, 5, 5], [1.55, 0, 1, 5, 1], [-1.55, 0, 1, 4, 5], [0, 2.05, 0, 5, 0], [0, -2.05, 0, 5, 3]], 4.7], cross: [[[0, 0, 0, 6, 6], [1.55, 0, 1, 6, 2], [-1.55, 0, 1, 3, 6], [0, 2.05, 0, 6, 1], [0, -2.05, 0, 4, 6]], 4.7], matador: [[[-2, 0, 1, 6, 4], [0, 0, 1, 3, 1], [2, 0, 1, 6, 5]], 3.5],
   };
   function picture(k) {
-    const [list, w] = DRAWN[k]; return svg(`<svg viewBox="${-w} ${-w / 1.45} ${w * 2} ${w * 2 / 1.45}" aria-hidden="true">${list.map(([x, y, across, a, b]) => `<rect x="${x - (across ? 1 : 0.5) + 0.03}" y="${y - (across ? 0.5 : 1) + 0.03}" width="${(across ? 2 : 1) - 0.06}" height="${(across ? 1 : 2) - 0.06}" rx=".16" class="${a < 0 ? 'back' : 'bone'}"/>${a < 0 ? '' : pip(x - (across ? 0.5 : 0), y - (across ? 0 : 0.5), a, 0.10, '#1d1a18') + pip(x + (across ? 0.5 : 0), y + (across ? 0 : 0.5), b, 0.10, '#1d1a18')}`).join('')}</svg>`);
+    const [list, w] = DRAWN[k]; return svgOf(`<svg viewBox="${-w} ${-w / 1.45} ${w * 2} ${w * 2 / 1.45}" aria-hidden="true">${list.map(([x, y, across, a, b]) => `<rect x="${x - (across ? 1 : 0.5) + 0.03}" y="${y - (across ? 0.5 : 1) + 0.03}" width="${(across ? 2 : 1) - 0.06}" height="${(across ? 1 : 2) - 0.06}" rx=".16" class="${a < 0 ? 'back' : 'bone'}"/>${a < 0 ? '' : pip(x - (across ? 0.5 : 0), y - (across ? 0 : 0.5), a, 0.10, '#1d1a18') + pip(x + (across ? 0.5 : 0), y + (across ? 0 : 0.5), b, 0.10, '#1d1a18')}`).join('')}</svg>`);
   }
   const ABOUT = {
     draw: 'The usual game. Match the number at either end of the line. If you can’t, pick up until you can. Get rid of yours first and you score what the others have left.',
@@ -241,14 +240,11 @@ const Dominoes = app => {
     matador: 'Ends that touch have to add up to seven instead of matching. Four special dominoes, the matadors, go anywhere.',
   };
   const kind = () => GAMES[set.dominoGame] ? set.dominoGame : 'draw', paired = list => list.length === 4 && !!set.dominoPairs;
-  // What the New game window offers besides the players: which game, how long it lasts, and what the dominoes are made of.
+  // What the New game window offers besides the players: which game, and what the dominoes are made of.
   function choices(made, then, list) {
     const tile = k => { const input = el('input', { type: 'radio', name: 'shape', value: k, checked: k === kind(), onchange: () => { set.dominoGame = k; save(); then(); } }); return el('label', { title: GAMES[k].name }, input, picture(k), el('span', { textContent: GAMES[k].name })); };
-    const to = D.targetOf(kind(), Math.max(2, list.length), paired(list)), one = el('input', { type: 'checkbox', name: 'shape-one', value: 'on', checked: !!set.dominoOne, onchange: () => { set.dominoOne = one.checked; save(); then(); } }), mine_ = el('input', { type: 'checkbox', name: 'shape-own', value: 'on', checked: !!set.dominoOwn, onchange: () => { set.dominoOwn = mine_.checked; save(); then(); } }), two = el('input', { type: 'checkbox', name: 'shape-pairs', value: 'on', checked: !!set.dominoPairs, onchange: () => { set.dominoPairs = two.checked; save(); then(); } }), called_ = i => player(list[i]).name;
-    return [el('legend', { textContent: 'Game' }), el('div', { className: 'looks shapes bones' }, ...Object.keys(GAMES).map(tile)), el('p', { className: 'note', textContent: ABOUT[kind()] }),
-      el('label', { className: 'setting' }, one, el('span', {}, el('b', { textContent: 'Just one round' }), `A quick game. When off, you play round after round until someone reaches ${to}.`)),
-      el('label', { className: 'setting' }, mine_, el('span', {}, el('b', { textContent: 'Place them yourself' }), 'More of a challenge. You choose where each one goes, and spot when you can’t. When off, you get some help.')),
-      ...(list.length === 4 ? [el('label', { className: 'setting' }, two, el('span', {}, el('b', { textContent: 'Play in pairs' }), `Partners sit across the table from each other: ${called_(0)} and ${called_(2)} against ${called_(1)} and ${called_(3)}.`))] : []),
+    const to = D.targetOf(kind(), Math.max(2, list.length), paired(list)), called_ = i => player(list[i]).name;
+    return [el('legend', { textContent: 'Game' }), el('div', { className: 'looks shapes bones' }, ...Object.keys(GAMES).map(tile)), el('p', { className: 'note', textContent: `${ABOUT[kind()]} ${set.dominoOne ? 'It’s just one round.' : `You play until someone reaches ${to}.`}${paired(list) ? ` ${called_(0)} and ${called_(2)} play against ${called_(1)} and ${called_(3)}.` : ''}` }),
       ...[['bones', 'Dominoes'], ['spots', 'Spots']].map(([part, name]) => el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: name })), ...made(part)))];
   }
   const ask_ = n => `Click a name to choose who’s playing, from two to four. ${n > 1 ? 'Turns go in the order shown, round to the left.' : 'Then pick a game.'}`;
@@ -325,5 +321,5 @@ const Dominoes = app => {
 
   return { lie, bits, name: 'Dominoes', get starts() { const w = GAMES[kind()].lead; return w === 'always' || w === 'double' ? 'Whoever has the highest double' : 'Leave it to chance'; }, startsNote: 'This is for the first round. After that it goes by the rules of the game.', proper: true, seats: 4, noun: 'dominoes', parts: ['bones', 'spots'], rim: 'bones', rules: 'dominoRules', get corner() { return !g ? [2.9, FLAT, -4.7] : g.ids.length > 2 && spares() < 10 ? [8.2, 1, -s().hands.reduce((a, h, p) => seatOf(p) === 3 ? Math.min(11, h.length) : a, 0) * GAP / 2 + LOWER] : spares() ? [7.35, FLAT, yardTop() - 0.7] : [5.9, FLAT, -3.6]; }, choices, about: ask_,
     data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
-    get own() { return inPlay() ? alone() : !!set.dominoOwn; }, get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose, byHand };
+    get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
 };

@@ -86,7 +86,7 @@ uniform mat4 uLightVP;
 uniform vec3 uEye, uLight;
 uniform vec4 uDice[5];
 uniform vec3 uKey, uAmb, uLamp;
-uniform float uEve; uniform vec4 uFade; // uFade: how to get from a dot to its place in the whole picture, which gets a little darker towards the corners
+uniform float uEve; uniform vec3 uMoonlit; uniform vec4 uFade; // uFade: how to get from a dot to its place in the whole picture, which gets a little darker towards the corners
 #define KEY uKey
 float shadow(vec3 p, float ndl) {
   vec4 s = uLightVP * vec4(p, 1.0);
@@ -114,6 +114,7 @@ vec3 room(vec3 d) {
 float box(vec2 p, vec4 t) { vec2 q = abs(p - t.xy) - t.zw; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
 float lamp(vec2 p) { p.y -= 0.3; return mix(uLamp.x, uLamp.y, exp(-dot(p, p) * uLamp.z)); } // brighter in the middle
 vec3 finish(vec3 c) {
+  c *= uMoonlit; // with the lamp off
   c *= 1.0 - 0.30 * smoothstep(0.45, 1.35, length((gl_FragCoord.xy * uFade.xy + uFade.zw) * vec2(0.85, 0.9)));
   c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14);
   return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
@@ -913,7 +914,7 @@ void main() {}`;
 
   function init(c) {
     canvas = c;
-    gl = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' });
+    gl = Graphics.on(canvas, { antialias: true, alpha: true });
     if (!gl) return false;
     build();
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
@@ -1110,7 +1111,7 @@ void main() {}`;
       gl.useProgram(p);
       gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniformMatrix4fv(u.uLightVP, false, lightVP);
       gl.uniform3fv(u.uEye, from); gl.uniform3fv(u.uLight, sun);
-      gl.uniform3fv(u.uKey, light.key); gl.uniform3fv(u.uAmb, light.amb); gl.uniform3fv(u.uLamp, light.lamp); gl.uniform1f(u.uEve, light.eve);
+      gl.uniform3fv(u.uKey, light.key); gl.uniform3fv(u.uAmb, light.amb); gl.uniform3fv(u.uLamp, light.lamp); gl.uniform1f(u.uEve, light.eve); gl.uniform3fv(u.uMoonlit, light.dark || [1, 1, 1]);
       gl.uniform1i(u.uNoise, 0); gl.uniform1i(u.uShadow, 1); gl.uniform4fv(u.uFade, fade); carried(u, stagedBy()); if (u.uAway) gl.uniform1f(u.uAway, carrying() ? carry.gone ? 1 : Math.min(1, carry.away || 0) : 0);
       if (u.uFelt) gl.uniform3fv(u.uFelt, LOOKS.felt[style.felt].rgb);
       if (u.uDice) gl.uniform4fv(u.uDice, spots);

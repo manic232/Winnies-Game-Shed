@@ -7,9 +7,12 @@ Games.add('gammon', {
   facts: ['2', '8+', '20'], cover: (c, ivory) => Table3D.gammonPortrait(c, ivory),
   parts: ['gamfield', 'gampoints', 'gamrail', 'gamfirst', 'gamsecond', 'table', 'tablewood'], styles: { gamfield: 'Playing surface', gampoints: 'Points', gamrail: 'Board frame', gamfirst: 'First checkers', gamsecond: 'Second checkers' },
   hint: 'gammonClue',
+  undo: ['undoGam', 'Lets you go back to your last turn after you’ve pressed Done, with the same dice, and takes back whatever the computer did in reply.'],
   defaults: { gamTo: 1, gamCube: false, gamHint: false },
-  options: [
-    { id: 'setGamHint', key: 'gamHint', then: 'refresh' },
+  setup: [
+    { key: 'gamTo', called: 'Length', says: 'In a longer match, each game is worth 1, 2 or 3 points.', pick: [[1, 'One game'], [3, 'First to 3 points'], [5, 'First to 5 points'], [7, 'First to 7 points']] },
+    { key: 'gamCube', called: 'Doubling cube', says: 'For when you know the game. Before rolling, you can offer to play for twice as many points. The other player has to agree or give up the game.', needs: ['gamTo', 1, 'Only used in a longer match.'] },
+    { key: 'gamHint', called: 'Show where you can move', says: 'Lights up the checkers that can move, and where the one you’ve picked up can go. Handy while you’re learning.', live: true },
   ],
   css: `
 [data-box=gammon] { --side: #2c5a2e; }
@@ -24,11 +27,11 @@ Games.add('gammon', {
     <button type="button" id="gamDrop" class="dim" hidden>Give up this game</button>
     <button type="button" id="gamDouble" class="dim" hidden>Double</button>
     <button type="button" id="gamBack" class="dim" hidden>Take it back</button>
+    <button type="button" id="gamUndo" class="dim" hidden>Undo last turn</button>
     <button type="button" id="gamResign" class="dim" hidden>Resign</button>
   `,
   settings: `
-  <label class="setting"><input type="checkbox" id="setGamHint"><span><b>Show where you can move</b>Lights up the checkers that can move, and where the one you’ve picked up can go. Handy while you’re learning.</span></label>
-  <p class="note">You can always take your moves back until you press Done, just as you can on a real board. The length of the match and the doubling cube are under <b>New game</b>.</p>
+  <p class="note">You can always take your moves back until you press Done, just as you can on a real board.</p>
   `,
   rules: `
 <dialog id="gammonRules" aria-labelledby="gammonRulesTitle">
@@ -82,7 +85,7 @@ Games.add('gammon', {
 
   <h3>Longer matches</h3>
   <ul>
-    <li>Choose how many points to play to under <b>New game</b>. A win is worth 1 point.</li>
+    <li>Choose how many points to play to in <b>Settings</b>, before you start. A win is worth 1 point.</li>
     <li>If the loser hasn’t taken any off, it’s a gammon, worth 2. If they also have one on the bar or in the winner’s home, it’s a backgammon, worth 3.</li>
     <li>With the <b>doubling cube</b>, you can offer to double what the game’s worth, before you roll. The other player can take it, or give up the game and lose what it was worth before. Whoever takes it has the cube, and only they can double next. Leave it off until you know the game.</li>
     <li>When someone needs just one more point, there’s no doubling in the next game. After that it’s allowed again.</li>
@@ -93,7 +96,7 @@ Games.add('gammon', {
     <li>A checker on its own can be hit, so move them in pairs when you can.</li>
     <li>Several of your points in a row are hard to get past.</li>
     <li>If you’re ahead in the race, get past the other player and run for home. <b>To go</b> on the slip of paper shows how far each of you has left. If you’re behind, hang back and wait to hit something.</li>
-    <li>While you’re learning, turn on <b>Show where you can move</b> under <b>New game</b>. If you try something that isn’t allowed, the message under the board tells you why.</li>
+    <li>While you’re learning, turn on <b>Show where you can move</b> in <b>Settings</b>, before you start. If you try something that isn’t allowed, the message under the board tells you why.</li>
   </ul>
   <footer><button type="button" class="main" data-close>Done</button></footer>
 </dialog>

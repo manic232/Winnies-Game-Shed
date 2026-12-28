@@ -36,7 +36,7 @@ const Backdrop = (() => {
   const wanted = track => !!track.name && want.master > 0 && !document.hidden && (tried(track) || !want.held && want.on && volume(track) > 0 && awake(track) > 0.004 && (track !== rain || want.raining));
   const overlap = el => Math.min(4, el.duration / 3) || 4; // seconds
   function play(d) { // the browser refuses until the first click
-    d.to = 1; d.el.play().catch(e => { if (e.name !== 'AbortError') d.to = d.fade = 0; });
+    d.to = 1; if (!d.fade) d.el.volume = 0; /* or you'd hear a clink before it's been turned down */ d.el.play().catch(e => { if (e.name !== 'AbortError') d.to = d.fade = 0; });
   }
   function update() {
     for (const track of all) {
@@ -73,5 +73,5 @@ const Backdrop = (() => {
   for (const e of ['click', 'keydown']) addEventListener(e, () => { if (all.some(t => wanted(t) && t.decks[t.live].el.paused)) update(); }, { capture: true });
   document.addEventListener('visibilitychange', update);
 
-  return { look, set, sample, volumeOf, fileOf, SEASONS, RAIN, get playing() { return all.flatMap(t => t.decks.filter(d => !d.el.paused).map(d => [t.name, d.el.currentTime, d.el.volume])); } };
+  return { look, set, sample, volumeOf, usual, fileOf, SEASONS, RAIN, get playing() { return all.flatMap(t => t.decks.filter(d => !d.el.paused).map(d => [t.name, d.el.currentTime, d.el.volume])); } };
 })();

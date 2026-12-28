@@ -1,18 +1,20 @@
 // A game of Battle at Sea: setting out the fleets, whose turn it is, the shots and the results.
 // The rules and the computer players are in sea-rules.js, and the shapes in seaboard.js. `app` holds what main.js shares with every game.
 const Sea = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally, tokenOf } = app;
   const data = store.sea, set = store.settings, R = SeaRules, B = SeaBoard, { FLEET, N } = R; // data: { games, lineup, current }
   const smooth = Solid.smooth, LOW = TABLE_Y + 0.12; // ships wait on the table beside the board before they're put out
 
   // ids: the two players; phase: 'place' or 'play'; placing: who's setting out their fleet; turn; fleets: each player's ships, as { at, down }, or null for one that's still to be put out;
   // shots: everything each has fired, as { c, hit, sunk }; again: whether a hit gets another shot.
   let g = data.current, over = false, busy = false, active = false, run = 0, note = '', said = '';
-  let seen = false, ships = [], theirs = [], pegs = [], inShips = [], held = null, hover = null, ghost = null, near = 0; // near: whose side of the board is towards us; seen: whether the person whose turn it is has asked to see their ships; held: the ship that's been picked up, as { i, down, grip, from, live }
+  let seen = false, ships = [], theirs = [], pegs = [], inShips = [], held = null, hover = null, ghost = null, clued = null, near = 0; // clued: the place that a hint's pointing out
+  // near: whose side of the board is towards us; seen: whether the person whose turn it is has asked to see their ships; held: the ship that's been picked up, as { i, down, grip, from, live }
 
   const nameOf = s => player(g.ids[s]).name, isCpu = s => !!levelOf(player(g.ids[s])), other = s => 1 - s, people = () => [0, 1].filter(s => !isCpu(s)), sound = part => LOOKS[part][look[part]].sound;
   const me = () => { const p = people(); return p.length === 1 ? p[0] : p.length ? g.phase === 'place' ? g.placing : g.turn : 0; }; // whose side of the board we're looking at
   const hides = () => set.seaHide && people().length > 1, open = () => !!g && (over || !people().length || !hides() || seen), placing = () => active && !!g && !over && !busy && g.phase === 'place' && !g.set && !isCpu(g.placing) && open(), canFire = () => active && !!g && !over && !busy && g.phase === 'play' && !isCpu(g.turn);
+  const back = Undo.of(app, { key: 'undoSea', button: 'seaUndo', game: () => over || g?.phase !== 'play' ? null : g, can: () => active && !busy, show: () => show() });
   const inPlay = () => !!(g && !over && (g.phase === 'play' || g.fleets.some((f, s) => !isCpu(s) && f.some(Boolean))));
 
   // ---- where things go ----
@@ -42,10 +44,10 @@ const Sea = app => {
   }
   function taking(s, hit) { spare(s); const n = g.shots[s].filter(x => x.hit === hit).length, side = s === near ? 1 : -1; return B.loose(side, strewn.of[s][hit ? 'hit' : 'miss'][n] || [15, 3, 1], hit, n % 17 + 1); }
   let left_ = []; const leaveOut = () => { left_ = [0, 1].flatMap(spare); };
-  const show_ = () => Table3D.setPieces([...B.board(), ...ships.filter(Boolean), ...theirs, ...left_, ...pegs, ...inShips, ...(ghost ? [ghost] : [])]);
+  const show_ = () => Table3D.setPieces([...B.board(), ...ships.filter(Boolean), ...theirs, ...left_, ...pegs, ...inShips, ...(clued ? [clued] : []), ...(ghost ? [ghost] : [])]);
   function lay() { // puts everything straight where it belongs
     const room = g?.phase === 'place' && !over; if (B.room !== room) { B.room = room; if (active) app.layout(); }
-    held = null; ghost = null; ships = theirs = pegs = []; inShips = []; if (!g) { ships = FLEET.map((_, i) => B.shipAt(harbour(i), i)); leaveOut(); return show_(); } const a = near = me(), b = other(a); leaveOut();
+    held = null; ghost = clued = null; ships = theirs = pegs = []; inShips = []; if (!g) { ships = FLEET.map((_, i) => B.shipAt(harbour(i), i)); leaveOut(); return show_(); } const a = near = me(), b = other(a); leaveOut();
     if (open() && (g.phase === 'play' || !isCpu(g.placing) || !people().length)) ships = poses().map((p, i) => g.phase === 'play' || !isCpu(a) ? B.shipAt(p, i) : null); theirs = g.fleets[b].map((s, i) => s && (taken(b, i) ? B.shipAt(far(i), i) : over || !people().length ? Object.assign(B.shipAt(found(b, i), i), { which: i }) : null)).filter(Boolean);
     pegs = [...g.shots[a].map(x => pegFor(-1, b, x)), ...g.shots[b].map(x => pegFor(1, a, x))];
     FLEET.forEach((_, i) => { if (g.phase !== 'play' || !taken(a, i)) return; const was = poses()[i], to = harbour(i); for (const k of holds(a, i)) if (ships[i]) { k.p = along(k.p, was, to); k.q = round(k.q, was, to); } else k.gone = true; if (ships[i]) Object.assign(ships[i], { p: [...to.p], q: to.q }); });
@@ -86,7 +88,7 @@ const Sea = app => {
   // ---- a shot ----
   function fade(s, i, side) { if (!dulled(s, i, side)) return; const all = holds(s, i, side).filter(k => !k.dull); Table3D.animate(calm.matches ? 1 : 600, t => { for (const k of all) k.dull = t; }); }
   async function shoot(c) {
-    if (busy || over || g.phase !== 'play' || g.shots[g.turn].some(x => x.c === c)) return; const here = ++run, s = g.turn, foe = other(s), side = s === me() ? -1 : 1, shot = R.fire(g.fleets[foe], g.shots[s], c); Online.did(g, g.ids[s], ['fire', c]); busy = true; note = ''; ghost = null; said = `${nameOf(s)} fires at ${R.name(c)}…`; // it's all settled and saved first
+    if (busy || over || g.phase !== 'play' || g.shots[g.turn].some(x => x.c === c)) return; const here = ++run, s = g.turn, foe = other(s), side = s === me() ? -1 : 1, shot = R.fire(g.fleets[foe], g.shots[s], c); Online.did(g, g.ids[s], ['fire', c]); if (!isCpu(s)) back.keep(); busy = true; note = ''; ghost = clued = null; said = `${nameOf(s)} fires at ${R.name(c)}…`; // it's all settled and saved first
     const from = taking(s, !!shot.hit); g.shots[s].push(shot); leaveOut(); const won = !R.afloat(g.shots[s]).length; if (won) record(s); else if (!(g.again && shot.hit)) g.turn = foe; save();
     const turned = g.turn; g.turn = s; const v = Object.assign(pegFor(side, foe, shot), { dull: 0 }), end = v.p; pegs.push(v); g.turn = turned; v.p = from.p; const to = v.q, out_ = side < 0 ? [end[0], end[1], end[2] + 0.8] : [end[0], end[1] + 0.8, end[2]], over_ = side < 0 ? 1.4 : 9.0; show_(); refresh(); // the other player reaches over the top of the board
     await Table3D.animate(calm.matches ? 1 : side < 0 ? 720 : 950, t => { const a = smooth(Math.min(1, t / 0.78)), b = smooth(Math.max(0, (t - 0.74) / 0.26)); v.p = [0, 1, 2].map(k => from.p[k] + (out_[k] - from.p[k]) * a + (end[k] - out_[k]) * b + (k === 1 ? Math.sin(a * Math.PI) * over_ : 0)); v.q = t < 1 ? Q.slerp(from.q, to, smooth(Math.min(1, t / 0.6))) : to; }); // up, across, and straight into its hole
@@ -107,11 +109,11 @@ const Sea = app => {
   function choose(c) { if (!canFire()) return; if (g.shots[g.turn].some(x => x.c === c)) { note = `You’ve already fired at ${R.name(c)}.`; return refresh(); } shoot(c); }
 
   // ---- how it ends ----
-  function record(w, gave) { data.games.push({ date: Date.now(), ids: [...g.ids], winner: w, shots: g.shots.map(x => x.length), hits: g.shots.map(x => x.filter(y => y.hit).length), left: R.afloat(g.shots[other(w)]).length, ...(gave ? { resigned: 1 } : {}) }); data.current = null; over = true; }
+  function record(w, gave) { data.games.push({ date: Date.now(), ids: [...g.ids], winner: w, shots: g.shots.map(x => x.length), hits: g.shots.map(x => x.filter(y => y.hit).length), left: R.afloat(g.shots[other(w)]).length, ...(gave ? { resigned: 1 } : {}), ...Hints.kept(g) }); data.current = null; over = true; }
   const plural = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
   async function finish() {
     const here = run, r = data.games.at(-1), w = r.winner; refresh(); await wait(r.resigned ? 300 : 900); if (here !== run) return; busy = false; told = false; seen = true; lay(); // everything can be seen now
-    $('overTitle').textContent = `${nameOf(w)} wins`; $('overNote').textContent = r.resigned ? `${nameOf(other(w))} resigned.` : `${nameOf(w)} sank the whole fleet in ${plural(r.shots[w], 'shot')}, with ${plural(r.left, 'ship')} still afloat.`;
+    $('overTitle').textContent = `${nameOf(w)} wins`; $('overNote').textContent = r.resigned ? `${nameOf(other(w))} resigned.` : `${nameOf(w)} sank the whole fleet in ${plural(r.shots[w], 'shot')}, with ${plural(r.left, 'ship')} still afloat.`; $('overNote').textContent += Hints.note(r, player);
     $('overList').replaceChildren(...[w, other(w)].map(s => el('li', {}, counter(), el('span', { className: 'name', textContent: nameOf(s) }), el('span', { className: 'flag plainFlag', textContent: r.shots[s] ? `${plural(r.hits[s], 'hit')} from ${plural(r.shots[s], 'shot')}` : 'No shots' }))));
     Sound.win(); if (!isCpu(w) || !people().length) confetti(220); $('overDialog').showModal(); refresh();
   }
@@ -141,10 +143,12 @@ const Sea = app => {
     const on = active && !!g; cards.forEach((c, k) => { c.hidden = !on; if (!on) return; const a = near, dock = g.phase === 'place' && !k, [x, y] = Table3D.toScreen(k ? [0, 0.1, B.near] : dock ? [-B.size.hx - 2.2, TABLE_Y, B.near - 0.6] : [0, B.high, B.MID]); if (dock && mine().every(Boolean)) { c.hidden = true; return; } c.textContent = dock ? 'Waiting to go out' : `${nameOf(k ? a : other(a))}’s ${k ? 'fleet' : 'waters'}`; c.classList.toggle('now', g.phase === 'play' && !over && (k ? (told ? g.shots[a].length < g.shots[other(a)].length : isCpu(g.turn) && people().length > 0) : g.turn === a)); c.style.left = x - c.offsetWidth / 2 + 'px'; c.style.top = (k || dock ? y - 4 : y - c.offsetHeight - 6) + 'px'; });
   }
   const cards = [0, 1].map(() => { const c = el('span', { className: 'placeCard', hidden: true }); $('squares').append(c); return c; }); // whose stretch of sea each one is
-  function light() { const on = canFire() && hover !== null && !g.shots[g.turn].some(x => x.c === hover), was = ghost; ghost = on ? B.markAt(-1, hover) : null; if (was || ghost) show_(); }
+  const clue = Hints.of(app, { key: 'seaClue', game: () => over || g?.phase !== 'play' ? null : g, who: () => g.ids[g.turn], can: canFire, at: () => `${g.turn}|${g.shots[g.turn].length}`, clear: () => { note = said = ''; }, refresh,
+    find: async () => { const c = await R.ponder(g.shots[g.turn], 10); return c >= 0 ? { c, word: `${R.name(c)} looks like a good place to try.` } : null; } }); // it's told no more than you are: where you've fired, and what came of it
+  function light() { const on = canFire() && hover !== null && !g.shots[g.turn].some(x => x.c === hover), c = canFire() ? clue.now() : null, was = ghost || clued; clued = c ? B.markAt(-1, c.c) : null; ghost = on && hover !== c?.c ? B.markAt(-1, hover) : null; if (was || ghost || clued) show_(); }
 
   // ---- the slip of paper, messages and buttons ----
-  function disc(c, part) { const t = document.createElement('template'); t.innerHTML = /pegs$/.test(part) ? `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.4 10h3.2l-.7 8.500H9.100z" fill="${c}" stroke="#0008" stroke-width=".7"/><circle cx="10" cy="6.500" r="4.800" fill="${c}" stroke="#0008" stroke-width=".7"/></svg>` : `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><path d="M1.200 11.600h17.600l-2.200 5H3.600z" fill="${c}" stroke="#0008" stroke-width=".7" stroke-linejoin="round"/><path d="M5 11.300V8.600h3.200V5.400h3v3.200h3.600v2.700z" fill="${c}" stroke="#0008" stroke-width=".7" stroke-linejoin="round"/><path d="M9.700 5.200V2.400" stroke="#0009" stroke-width=".9"/></svg>`; return t.content.firstChild; }
+  function disc(c, part) { return tokenOf(/pegs$/.test(part) ? `<path d="M8.4 10h3.2l-.7 8.500H9.100z" fill="${c}" stroke="#0008" stroke-width=".7"/><circle cx="10" cy="6.500" r="4.800" fill="${c}" stroke="#0008" stroke-width=".7"/>` : `<path d="M1.200 11.600h17.600l-2.200 5H3.600z" fill="${c}" stroke="#0008" stroke-width=".7" stroke-linejoin="round"/><path d="M5 11.300V8.600h3.200V5.400h3v3.200h3.600v2.700z" fill="${c}" stroke="#0008" stroke-width=".7" stroke-linejoin="round"/><path d="M9.700 5.200V2.400" stroke="#0009" stroke-width=".9"/>`); }
   const counter = () => disc(LOOKS.ships[look.ships].hex);
   function refresh() {
     if (!active) return; if (!g) $('sheet').replaceChildren();
@@ -152,12 +156,12 @@ const Sea = app => {
       el('tbody', {}, ...[a, other(a)].map(s => { const left = R.afloat(g.shots[other(s)]), gone = FLEET.filter((_, i) => !left.includes(i)).map(f => f.name); return el('tr', { className: !over && s === (play_ ? g.turn : g.placing) && !told ? 'now' : '' }, el('th', { scope: 'row' }, el('span', {}, counter(), el('span', { className: 'name', textContent: nameOf(s) })), ...(gone.length ? [el('small', { className: 'gone', textContent: `Sunk: ${gone.join(', ').toLowerCase()}` })] : [])), num(left.length, `sa${s}${left.length}`), num(g.shots[s].length, `ss${s}${g.shots[s].length}`)); })))); }
     app.usePaper(); const end = !!g && over && !busy, put = placing(), hidden = active && !!g && !over && !busy && !open() && !isCpu(g.phase === 'place' ? g.placing : g.turn);
     $('seaAgain').hidden = !!g && !end; $('seaAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('sea', end); $('seaShow').hidden = !hidden; if (hidden) $('seaShow').textContent = g.phase === 'place' ? `${nameOf(g.placing)}, set out my fleet` : `${nameOf(g.turn)}, show my fleet`; $('seaShow').classList.toggle('go', g?.phase === 'place'); $('seaShow').classList.toggle('dim', g?.phase !== 'place');
-    $('seaReady').hidden = !put || !ready(); $('seaTurn').hidden = !put || !held; $('seaMix').hidden = !put || !!held; $('seaResign').hidden = !g || over || g.phase !== 'play' || !people().length; $('seaResign').disabled = busy || !!g && isCpu(g.turn); $('status').textContent = message(); light(); if (!app.fits()) placeButtons();
+    $('seaReady').hidden = !put || !ready(); $('seaTurn').hidden = !put || !held; $('seaMix').hidden = !put || !!held; back.draw(); clue.show(); $('seaResign').hidden = !g || over || g.phase !== 'play' || !people().length; $('seaResign').disabled = busy || !!g && isCpu(g.turn); $('status').textContent = message(); light(); if (!app.fits()) placeButtons();
   }
   function message() {
     if (!g) return 'Choose who’s playing to start a game.'; if (over) return busy ? said : 'Game over.'; if (busy) return said; if (note) return note; const s = g.phase === 'place' ? g.placing : g.turn, add = x => [said, x].filter(Boolean).join(' ');
     if (g.phase === 'place') return g.set ? `Waiting for ${nameOf(other(g.placing))} to set out their fleet…` : !open() ? `${nameOf(s)}, it’s your turn to set out your fleet. ${nameOf(other(s))}, no peeking!` : held ? 'Click where it should go. Press R or the middle mouse button to turn it.' : ready() ? 'Press Ready when you’re happy with that, or move any of them again.' : `${nameOf(s)}, put your ships out on your side. Click one to pick it up, or drag it.`;
-    return isCpu(s) ? add(`${nameOf(s)} is thinking…`) : add(`${nameOf(s)}, where will you fire?`);
+    return isCpu(s) ? add(`${nameOf(s)} is thinking…`) : clue.word() || add(`${nameOf(s)}, where will you fire?`);
   }
   $('seaReady').onclick = done; $('seaMix').onclick = shuffle; $('seaTurn').onclick = () => turnRound(); $('seaShow').onclick = () => { if (!active || busy || open()) return; seen = true; note = ''; lay(); refresh(); };
   function resign(s) { Online.did(g, g.ids[s], ['resign']); run++; busy = true; record(other(s), true); save(); finish(); }
@@ -179,8 +183,7 @@ const Sea = app => {
 
   // ---- what to choose before a game ----
   function choices(made) {
-    const box = (k, title, text) => { const i = el('input', { type: 'checkbox', name: 'sea-' + k, checked: !!set[k], onchange: () => { set[k] = i.checked; save(); } }); return el('label', { className: 'setting' }, i, el('span', {}, el('b', { textContent: title }), text)); };
-    return [el('legend', { textContent: 'Ships and pegs' }), ...[['ships', 'Ships'], ['hitpegs', 'Hits'], ['misspegs', 'Misses']].map(([part, name]) => el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: name })), ...made(part, name))), box('seaAnother', 'Another shot after a hit', 'You keep firing until you miss. When off, you take turns, one shot each.')];
+    return [el('legend', { textContent: 'Ships and pegs' }), ...[['ships', 'Ships'], ['hitpegs', 'Hits'], ['misspegs', 'Misses']].map(([part, name]) => el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: name })), ...made(part, name)))];
   }
   const about = n => `Click a name to choose the two players. ${n > 1 ? 'The first one fires first, and after that you take turns to start.' : 'It can be a friend on this computer or one of the computer opponents.'}`;
 
@@ -192,7 +195,7 @@ const Sea = app => {
     const people_ = everyone().map(p => { const l = played(p.id), won = l.filter(x => wonBy(x, p.id)), fair = won.filter(x => !x.resigned), shots = sum(l, p.id, 'shots'); return { p, n: l.length, won: won.length, quick: fair.length ? Math.min(...fair.map(x => x.shots[x.winner])) : '–', aim: shots ? `${Math.round(sum(l, p.id, 'hits') / shots * 100)}%` : '–' }; }).filter(x => x.n).sort((a, b) => b.won / b.n - a.won / a.n || b.n - a.n);
     const who = (x, i) => el('td', { className: 'l name' }, el('span', { className: x.winner === i ? 'won' : '', textContent: player(x.ids[i]).name }));
     return [el('h3', { textContent: 'Player records' }), table([['Player', 1], ['Won'], ['Lost'], ['Won %'], ['Fewest shots'], ['Hits']], people_.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.won, 'vw' + x.p.id), 'pts'), ...[x.n - x.won, Math.round(x.won / x.n * 100), x.quick, x.aim].map(v => cell(String(v)))))),
-      el('h3', { textContent: 'Latest games' }), table([['Players', 1], ['', 1], ['Result', 1], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell(`${player(x.ids[x.winner]).name} won ${x.resigned ? '(resigned)' : `in ${x.shots[x.winner]}`}`, 'l'), cell(day(x.date)))))];
+      el('h3', { textContent: 'Latest games' }), table([['Players', 1], ['', 1], ['Result', 1], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x, 0), who(x, 1), cell(`${player(x.ids[x.winner]).name} won ${x.resigned ? '(resigned)' : `in ${x.shots[x.winner]}`}${Hints.tag(x, player)}`, 'l'), cell(day(x.date)))))];
   }
   const state = () => inPlay() ? `Carry on: ${nameOf(0)} and ${nameOf(1)}, ${g.phase === 'place' ? 'setting out' : `${g.shots[0].length + g.shots[1].length} shots fired`}` : '2 players, people or computers';
 

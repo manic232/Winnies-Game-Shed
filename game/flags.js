@@ -32,5 +32,5 @@ const Flags = (() => {
     if (all) return all; const flags = Object.values(LIST); all = document.createElement('canvas'); all.width = W * flags.length; all.height = H; const x = all.getContext('2d'); flags.forEach((f, i) => { x.save(); x.translate(i * W, 0); x.beginPath(); x.rect(0, 0, W, H); x.clip(); on(f, x, W, H); x.restore(); }); return all;
   }
   const urls = {}, url = f => urls[f.flag] ??= (() => { const c = document.createElement('canvas'); c.width = 96; c.height = 96; on(f, c.getContext('2d'), 96, 96); return c.toDataURL(); })(); // for little pictures
-  return { LIST, COUNT: Object.keys(LIST).length, W, H, on, sheet, url };
+  return { LIST, W, H, on, sheet, url };
 })();

@@ -36,5 +36,12 @@ WHO MADE THEM
                          https://creativecommons.org/licenses/by/4.0/
                          Changed from WAV to MP3.
 
+    Chalk                "Writing in chalk on chalk board.wav" by bigal13
+                         https://freesound.org/s/654500/
+                         Creative Commons Attribution 4.0
+                         https://creativecommons.org/licenses/by/4.0/
+                         Changed from WAV to MP3, and cut into pieces.
+                         It isn't in this folder: it's part of the game itself.
+
 Free recordings: https://freesound.org/ (there's a shortcut in this folder)
 Each one has its own licence. Check it before you share this folder with anyone.

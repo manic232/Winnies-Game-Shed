@@ -1,15 +1,16 @@
 // A game with letter tiles: making words on the board from the letters on your rack, challenging them, the scores and the results.
 // The rules are in letters-rules.js, the words in words.js, and the shapes and pictures in lettersboard.js. `app` holds what main.js shares with every game.
 const Letters = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app, R = LettersRules, B = LettersBoard, NAME = 'Letter Grid';
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally, tokenOf } = app, R = LettersRules, B = LettersBoard, NAME = 'Letter Grid';
   const data = store.letters, set = store.settings, smooth = Solid.smooth, HELD = 1.0; // data: { games, lineup, current }
 
   // ids: the players, in the order they take turns; s: the game, as in letters-rules.js; near: who's sitting nearest us; put: the letters that have been put on the board this turn but not
   // played yet, as { at, id, as }; won: who has won, or -2 for a draw.
   let g = data.current, over = false, busy = false, active = false, run = 0, note = '', said = '', seen = false;
-  let views = [], sel = -1, drag = null, hover = -1, aim = -1, swapping = null, ghost = null, bright = [], drawing = null; // drawing: while you all draw to see who starts, the letters that have come out of the bag, as { letter: square }; views: what's drawn, one for each letter; sel: the one that's picked up; aim: the square it would go on; swapping: the ones that are going back in the bag; bright: the word that's just been played
+  let views = [], sel = -1, drag = null, hover = -1, aim = -1, swapping = null, ghost = null, marks = [], bright = [], drawing = null; // marks: the squares a hint's pointing out; drawing: while you all draw to see who starts, the letters that have come out of the bag, as { letter: square }; views: what's drawn, one for each letter; sel: the one that's picked up; aim: the square it would go on; swapping: the ones that are going back in the bag; bright: the word that's just been played
 
   const s = () => g.s, nameOf = p => player(g.ids[p]).name, isCpu = p => !!levelOf(player(g.ids[p])), people = () => g.ids.map((_, p) => p).filter(p => !isCpu(p)), inPlay = () => !!(g && !over && s().begun), going = () => !!g && !over && !s().end;
+  const back = Undo.of(app, { key: 'undoLet', button: 'letUndo', game: () => over ? null : g, can: () => active && !busy && !drag?.live && going(), show: () => show() });
   const hides = () => set.letHide && people().length > 1, open = () => !!g && (over || !!s().end || !hides() || seen), myTurn = () => active && going() && !busy && !isCpu(s().turn) && s().turn === g.near && !R.ready(s()) && s().out < 0, canPlay = () => myTurn() && open(), doubting = () => active && going() && !busy && !isCpu(s().turn) && !!s().last?.open && !g.put.length && !swapping;
   const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`, list = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`, mine = () => g ? s().racks[g.near] : [], placed = id => g.put.find(c => c.id === id);
   const sound = () => LOOKS.lettiles[look.lettiles].sound, ground = () => LOOKS.letfield[look.letfield].sound, tap = (power, x = 0, rack) => Sound.piece(sound(), rack ? LOOKS.letracks[look.letracks].sound : ground(), power, x);
@@ -23,8 +24,8 @@ const Letters = app => {
     if (sel >= 0 && !placed(sel)) out[sel] = lifted(out[sel]); for (const id of swapping || []) out[id] = lifted(out[id]); return out;
   }
   const lifted = to => ({ ...to, p: [to.p[0], to.p[1] + 0.20, to.p[2] - 0.12] });
-  const show_ = () => Table3D.setPieces([...B.board(seats()), ...views.filter(v => v.out), ...(ghost ? [ghost] : [])]), wear = (id, face) => { views[id].print = B.printOf(face); };
-  function put() { B.lean = app.above() ? B.LAID : B.MINE; sel = -1; swapping = null; ghost = null; bright = []; drawing = null; B.around = seats(); const at = poses(); views = at.map((to, id) => ({ ...B.tileAt(to.p, to.face, id, to.q), out: !to.bag })); show_(); } // everything straight where it belongs
+  const show_ = () => Table3D.setPieces([...B.board(seats()), ...views.filter(v => v.out), ...marks, ...(ghost ? [ghost] : [])]), wear = (id, face) => { views[id].print = B.printOf(face); };
+  function put() { B.lean = app.above() ? B.LAID : B.MINE; sel = -1; swapping = null; ghost = null; marks = []; bright = []; drawing = null; B.around = seats(); const at = poses(); views = at.map((to, id) => ({ ...B.tileAt(to.p, to.face, id, to.q), out: !to.bag })); show_(); } // everything straight where it belongs
   // Moves a letter: up, across and down if there's a `high`, or straight there. In and out of the bag it slides through the opening first. A later job for the same one takes over.
   function carry(id, to, ms, high) {
     const v = views[id], q = v.q, job = v.job = {}, by = B.byBag(), out = high !== undefined && !v.out, back = high !== undefined && to.bag, a = v.p, p = out ? by : a, end = back ? by : to.p; if (high !== undefined) high = Math.max(high, p[1], end[1]); v.home = to; if (!v.out) { v.out = true; show_(); } if (to.face) wear(id, to.face);
@@ -46,17 +47,18 @@ const Letters = app => {
     if (isCpu(p)) { refresh(); return computerTurn(); }
     if (g.near !== p) { const here = ++run; busy = true; seen = false; g.near = p; save(); refresh(); await settle(520); if (here !== run) return; busy = false; tap(0.2, 0, true); } refresh();
   }
+  const keep = () => { const { put } = g; g.put = []; back.keep(); g.put = put; }; // it goes back with your letters on your rack
   async function makeMove(cells, sure) { // sure: a friend's, that's been checked against the word list
-    const p = s().turn, human = !isCpu(p), here = ++run; busy = true; sel = -1; note = ''; bright = []; if (human) sure = set.letCheck; Online.did(g, g.ids[p], ['play', cells, sure ? 1 : 0]); const r = R.play(s(), cells), at_ = cells.map(c => c.at); g.put = []; if (sure || !human && !people().length) R.settle(s()); // Everything is settled and saved first, so closing the game partway through can't undo a move.
+    const p = s().turn, human = !isCpu(p), here = ++run; busy = true; sel = -1; note = ''; bright = []; if (human) { keep(); sure = set.letCheck; } Online.did(g, g.ids[p], ['play', cells, sure ? 1 : 0]); const r = R.play(s(), cells); g.put = []; if (sure || !human && !people().length) R.settle(s()); // Everything is settled and saved first, so closing the game partway through can't undo a move.
     said = `${nameOf(p)} played ${list(r.words.map(w => w.text))} for ${many(r.score, 'point')}${r.all ? `, with ${R.ALL} for using all seven` : ''}.`; save(); refresh();
     if (!human) for (const c of cells) { carry(c.id, { ...onBoard(c.at, c.id), face: B.faceOf(c.id, c.as) }, 420, HELD).then(() => { if (here === run) tap(0.34, views[c.id].p[0]); }); await wait(calm.matches ? 0 : 150); if (here !== run) return; }
     await wait(human ? 60 : 420); if (here !== run) return; const ids = r.words[0].cells.map(at => s().board[at]); bright = ids; if (!calm.matches) Table3D.animate(800, t => { for (const id of ids) if (bright === ids) views[id].glow = 0.55 * Math.sin(t * Math.PI); }).then(() => { if (bright === ids) { bright = []; light(); } });
     await settle(); await wait(human ? 250 : 120); if (here !== run) return; busy = false; onwards();
   }
-  async function noGo() { const p = s().turn, here = ++run; Online.did(g, g.ids[p], ['pass']); R.pass(s()); g.put = []; said = `${nameOf(p)} passed.`; note = ''; busy = true; save(); refresh(); await settle(); await wait(isCpu(p) ? 500 : 200); if (here !== run) return; busy = false; onwards(); }
+  async function noGo() { const p = s().turn, here = ++run; if (!isCpu(p)) keep(); Online.did(g, g.ids[p], ['pass']); R.pass(s()); g.put = []; said = `${nameOf(p)} passed.`; note = ''; busy = true; save(); refresh(); await settle(); await wait(isCpu(p) ? 500 : 200); if (here !== run) return; busy = false; onwards(); }
   const sameBag = b => Array.isArray(b) && b.length === s().bag.length && [...b].sort().join() === [...s().bag].sort().join(); // the same letters, in the order that they came out in on a friend's computer
   async function change(ids, bag) { // some letters are swapped for new ones
-    const p = s().turn, here = ++run; busy = true; g.put = []; R.swap(s(), ids); if (bag && sameBag(bag)) s().bag = [...bag]; Online.did(g, g.ids[p], ['swap', ids, [...s().bag]]); swapping = null; sel = -1; note = ''; said = `${nameOf(p)} swapped ${many(ids.length, 'letter')}.`; save(); refresh(); await settle(); await wait(250); if (here !== run) return; busy = false; onwards();
+    const p = s().turn, here = ++run; busy = true; if (!isCpu(p)) keep(); g.put = []; R.swap(s(), ids); if (bag && sameBag(bag)) s().bag = [...bag]; Online.did(g, g.ids[p], ['swap', ids, [...s().bag]]); swapping = null; sel = -1; note = ''; said = `${nameOf(p)} swapped ${many(ids.length, 'letter')}.`; save(); refresh(); await settle(); await wait(250); if (here !== run) return; busy = false; onwards();
   }
   async function challenge(got) { // by whoever's turn it is
     const by = s().turn, l = s().last, free = got ? got.free : set.letFree, r = R.challenge(s(), free), here = ++run, wrong = r.wrong.map(w => w.text); busy = true; note = ''; sel = -1; bright = []; if (got && sameBag(got.bag)) s().bag = [...got.bag]; Online.did(g, g.ids[by], ['doubt', free ? 1 : 0, [...s().bag]]); save();
@@ -80,9 +82,9 @@ const Letters = app => {
 
   // ---- how it ends ----
   async function finish() {
-    const here = ++run, e = R.finish(s()), out = s().out, left = e.left.reduce((a, b) => a + b, 0); g.won = e.won; data.games.push({ date: Date.now(), ids: [...g.ids], scores: [...s().scores], winner: e.won, best: s().best.map(b => b && { ...b }) }); data.current = null; over = true; busy = true; seen = true; note = ''; g.put = []; save();
+    const here = ++run, e = R.finish(s()), out = s().out, left = e.left.reduce((a, b) => a + b, 0); g.won = e.won; data.games.push({ date: Date.now(), ids: [...g.ids], scores: [...s().scores], winner: e.won, best: s().best.map(b => b && { ...b }), ...Hints.kept(g) }); data.current = null; over = true; busy = true; seen = true; note = ''; g.put = []; save();
     const how = out >= 0 ? `${nameOf(out)} used up every letter${left ? `, and gains the ${many(left, 'point')} left on the other racks` : ''}.` : 'Everyone passed twice running.'; said = how; refresh(); await settle(420); await wait(700); if (here !== run) return; busy = false; refresh();
-    const won = e.won; $('overTitle').textContent = won === -2 ? 'It’s a draw' : `${nameOf(won)} wins`; const top = s().best.map((b, p) => b && { ...b, p }).filter(Boolean).sort((a, b) => b.score - a.score)[0]; $('overNote').textContent = `${how} Everyone else loses what they had left.${top ? ` The best move was ${nameOf(top.p)}’s ${top.word}, for ${top.score}.` : ''}`.replace('running. Everyone else', 'running. Everyone');
+    const won = e.won; $('overTitle').textContent = won === -2 ? 'It’s a draw' : `${nameOf(won)} wins`; const top = s().best.map((b, p) => b && { ...b, p }).filter(Boolean).sort((a, b) => b.score - a.score)[0]; $('overNote').textContent = `${how} Everyone else loses what they had left.${top ? ` The best move was ${nameOf(top.p)}’s ${top.word}, for ${top.score}.` : ''}`.replace('running. Everyone else', 'running. Everyone') + Hints.note(data.games.at(-1), player);
     const order = g.ids.map((_, p) => p).sort((a, b) => (b === won) - (a === won) || s().scores[b] - s().scores[a]); $('overList').replaceChildren(...order.map(p => el('li', {}, counter(), el('span', { className: 'name', textContent: nameOf(p) }), el('span', { className: 'flag', textContent: e.left[p] ? `${e.left[p]} left over` : '' }), Hand.number(s().scores[p], 'lo' + p))));
     Sound.win(); if (won >= 0 && !isCpu(won) || !people().length) confetti(220); $('overDialog').showModal(); refresh();
   }
@@ -136,9 +138,16 @@ const Letters = app => {
   const button = (act, i, held) => { const b = el('button', { type: 'button', hidden: true, onclick: () => { if (performance.now() - dropped > 80) act(i); } }); b.dataset.for = 'letters'; b.addEventListener('pointerdown', e => grab(e, held(i))); $('squares').append(b); return b; };
   const cells = Array.from({ length: R.CELLS }, (_, i) => { const b = button(click, i, i => g?.put.find(c => c.at === i)?.id), on = to => { if (!drag) { aim = to ? i : aim === i ? -1 : aim; light(); } }; b.addEventListener('pointerenter', () => on(true)); b.addEventListener('pointerleave', () => on(false)); b.addEventListener('focus', () => on(true)); b.addEventListener('blur', () => on(false)); return b; });
   const slots = Array.from({ length: R.HAND }, (_, i) => { const b = button(choose, i, i => { const id = mine()[i]; return id === undefined || placed(id) ? undefined : id; }); b.addEventListener('pointerenter', () => { hover = i; light(); }); b.addEventListener('pointerleave', () => { if (hover === i) { hover = -1; light(); } }); return b; }), cards = [0, 1, 2, 3].map(() => { const c = el('span', { className: 'placeCard', hidden: true }); c.setAttribute('aria-hidden', 'true'); $('squares').append(c); return c; });
+  // A hint lights up the letters to use and the squares they go on, but not which goes where: the word's still yours to find. It's one that most people would know, if there is one.
+  const clue = Hints.of(app, { key: 'letClue', game: () => over || g?.s.end ? null : g, who: () => g.ids[s().turn], can: () => canPlay() && !swapping, at: () => [s().turn, s().board.join(), [...mine()].sort((a, b) => a - b).join()].join('|'), none: 'I can’t see a word you could make.', clear: () => { note = said = ''; }, refresh,
+    find: async () => {
+      const rack = [...mine()], now = s(), breathe = () => new Promise(r => setTimeout(r)); let all = await R.find(now, rack, 3, true, breathe); if (!all.length) all = await R.find(now, rack, 4, true, breathe); if (!all.length) return null;
+      const worth = m => { if (!now.bag.length) return m.score; const used = R.cellsOf(rack, m).map(c => c.id); return m.score + 0.6 * R.keeping(rack.filter(id => !used.includes(id)).map(id => R.TILES[id])); }, best = all.map(m => [worth(m), m]).reduce((a, b) => b[0] > a[0] ? b : a)[1], to = R.cellsOf(rack, best), one = to.length < 2; // using up a blank or an S for a few more points isn't worth it
+      return { ids: to.map(c => c.id), cells: to.map(c => c.at), word: `${one ? 'The letter that’s lit up makes a word on the square that’s marked' : `The ${to.length} letters that are lit up make a word on the squares that are marked`}, for ${many(best.score, 'point')}.` };
+    } });
   function light() { // the letters that are picked up or pointed at, and the square one would go on
-    if (!active || !g) return; const on = canPlay(); views.forEach((v, id) => { if (bright.includes(id)) return; const i = on ? mine().indexOf(id) : -1; v.glow = id === sel || swapping?.includes(id) ? 0.55 : i >= 0 && !placed(id) && i === hover && !drag ? 0.35 : on && !drag && sel < 0 && aim >= 0 && placed(id)?.at === aim ? 0.35 : 0; });
-    const next = on && sel >= 0 && aim >= 0 && free(aim) ? aim : -1; if ((ghost?.at ?? -1) !== next) { ghost = next < 0 ? null : { ...B.markAt(next), at: next }; show_(); } else Table3D.redraw();
+    if (!active || !g) return; const on = canPlay(), c = on && !swapping && clue.now(), to = c ? c.cells.filter(free) : []; views.forEach((v, id) => { if (bright.includes(id)) return; const i = on ? mine().indexOf(id) : -1; v.glow = id === sel || swapping?.includes(id) ? 0.55 : i >= 0 && !placed(id) && i === hover && !drag ? 0.35 : on && !drag && sel < 0 && aim >= 0 && placed(id)?.at === aim ? 0.35 : c && c.ids.includes(id) && !placed(id) ? 1 : 0; });
+    const next = on && sel >= 0 && aim >= 0 && free(aim) ? aim : -1, fresh = marks.map(m => m.at).join() !== to.join(); if (fresh) marks = to.map(at => ({ ...B.hintAt(at), at })); if (fresh || (ghost?.at ?? -1) !== next) { ghost = next < 0 ? null : { ...B.markAt(next), at: next }; show_(); } else Table3D.redraw();
   }
   const T = B.TILE / 2, CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   function cover(b, pts3) { const pts = pts3.map(p => Table3D.toScreen(p)); shapeTo(b, pts); }
@@ -150,14 +159,14 @@ const Letters = app => {
   }
 
   // ---- the slip of paper, messages and buttons ----
-  function disc(c) { const t = document.createElement('template'), pale = B.light(c); t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><rect x="1.500" y="1.500" width="17" height="17" rx="2.200" fill="${c}" stroke="#0008" stroke-width=".9"/><text x="9.200" y="14.600" text-anchor="middle" font-family="Gill Sans MT, Segoe UI, sans-serif" font-weight="600" font-size="13" fill="${pale ? '#1d1713' : '#f6ecd4'}">W</text></svg>`; return t.content.firstChild; }
+  function disc(c) { const pale = B.light(c); return tokenOf(`<rect x="1.500" y="1.500" width="17" height="17" rx="2.200" fill="${c}" stroke="#0008" stroke-width=".9"/><text x="9.200" y="14.600" text-anchor="middle" font-family="Gill Sans MT, Segoe UI, sans-serif" font-weight="600" font-size="13" fill="${pale ? '#1d1713' : '#f6ecd4'}">W</text>`); }
   const counter = () => disc(LOOKS.lettiles[look.lettiles].hex);
   function refresh() {
     if (!active) return; if (!g) $('sheet').replaceChildren(); else $('sheet').replaceChildren(el('table', { className: 'slip dominoSlip' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, NAME, el('small', { textContent: s().bag.length ? `${many(s().bag.length, 'letter')} in the bag` : 'The bag’s empty' })), el('th', { textContent: 'Score', scope: 'col' }))), el('tbody', {}, ...g.ids.map((_, p) => el('tr', { className: going() && s().turn === p ? 'now' : '' }, el('th', { scope: 'row' }, el('span', {}, counter(), el('span', { className: 'name', textContent: nameOf(p) }))), el('td', {}, Hand.number(s().scores[p], `ls${p}_${s().scores[p]}`)))))));
     app.usePaper(); const done = !!g && over && !busy, me = canPlay(), cover_ = active && going() && !busy && !isCpu(s().turn) && !open() && s().turn === g.near && s().out < 0, doubt = doubting(), last = doubt && s().out >= 0, free_ = me && !swapping, some = free_ && g.put.length > 0;
     $('letAgain').hidden = !!g && !done; $('letAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('letters', done); $('letShow').hidden = !cover_; if (cover_) $('letShow').textContent = `${nameOf(s().turn)}, show my letters`;
     $('letPlay').hidden = !some; $('letBack').hidden = !some; $('letChallenge').hidden = !doubt; $('letAccept').hidden = !last; $('letShuffle').hidden = !free_ || some; $('letSwap').hidden = !free_ || some || !R.canSwap(s()); $('letPass').hidden = !free_ || some;
-    $('letSwapGo').hidden = $('letSwapNo').hidden = !(me && swapping); $('letSwapGo').disabled = !swapping?.length; $('letSwapGo').textContent = swapping?.length ? `Swap ${many(swapping.length, 'letter')}` : 'Swap them'; $('letEnd').hidden = !g || over; $('letEnd').disabled = busy; $('status').textContent = message(); light(); if (!app.fits()) placeButtons();
+    $('letSwapGo').hidden = $('letSwapNo').hidden = !(me && swapping); $('letSwapGo').disabled = !swapping?.length; $('letSwapGo').textContent = swapping?.length ? `Swap ${many(swapping.length, 'letter')}` : 'Swap them'; back.draw(); clue.show(); $('letEnd').hidden = !g || over; $('letEnd').disabled = busy; $('status').textContent = message(); light(); if (!app.fits()) placeButtons();
   }
   // Whether there's nothing at all you could play, if you've asked to be told. It's looked up once for each turn, a little at a time, and the message is put right when it's known.
   let looked = { key: '', none: false }; function stuck() {
@@ -167,7 +176,7 @@ const Letters = app => {
   function message() {
     if (!g) return 'Choose who’s playing to start a game.'; const p = s().turn, add = x => [said, x].filter(Boolean).join(' '); if (over) return busy ? said : 'Game over.'; if (busy) return said; if (s().out >= 0) return add(isCpu(p) ? '' : `${nameOf(p)}, challenge it or accept it.`); if (isCpu(p)) return add(`${nameOf(p)} is thinking…`); if (!open()) return add(`${nameOf(p)}’s turn.`);
     if (note) return note; if (swapping) return 'Click the letters you want to change. It uses up your turn.'; if (drag?.live) return 'Let go over a square.'; if (sel >= 0) return 'Now click the square it should go on.';
-    if (!g.put.length && stuck()) return add(`${nameOf(p)}, there’s no word you can make. ${R.canSwap(s()) ? 'Swap some letters, or pass.' : 'You’ll have to pass.'}`); if (g.put.length) { if (set.letScore) { const r = R.judge(s(), g.put); if (r.ok) return `That would score ${r.score}. Press Play when you’re ready.`; } return 'Press Play when your word’s finished.'; } return add(`${nameOf(p)}, ${s().moves ? 'your turn.' : R.empty(s()) ? 'make the first word, across the star.' : 'your turn.'}`);
+    if (!g.put.length && clue.word()) return clue.word(); if (!g.put.length && stuck()) return add(`${nameOf(p)}, there’s no word you can make. ${R.canSwap(s()) ? 'Swap some letters, or pass.' : 'You’ll have to pass.'}`); if (g.put.length) { if (set.letScore) { const r = R.judge(s(), g.put); if (r.ok) return `That would score ${r.score}. Press Play when you’re ready.`; } return 'Press Play when your word’s finished.'; } return add(`${nameOf(p)}, ${s().moves ? 'your turn.' : R.empty(s()) ? 'make the first word, across the star.' : 'your turn.'}`);
   }
   function stopSwap() { swapping = null; settle(140); refresh(); }
   $('letPlay').onclick = play; $('letBack').onclick = () => { if (!canPlay()) return; g.put = []; sel = -1; note = ''; save(); settle(260).then(() => active && tap(0.2, 0, true)); refresh(); };
@@ -219,7 +228,7 @@ const Letters = app => {
   function results(table, cell, name, day) {
     if (!data.games.length) return noGames();
     const rows = everyone().map(p => { const l = played(p.id), best = l.map(x => x.best[x.ids.indexOf(p.id)]).filter(Boolean).sort((a, b) => b.score - a.score)[0]; return { p, n: l.length, won: l.filter(x => wonBy(x, p.id)).length, top: Math.max(...l.map(x => of(x, p.id))), mean: Math.round(l.reduce((a, x) => a + of(x, p.id), 0) / l.length), best }; }).filter(x => x.n).sort((a, b) => b.won / b.n - a.won / a.n || b.top - a.top);
-    const who = x => el('td', { className: 'l name several' }, ...x.scores.flatMap((n, k) => [k ? ', ' : '', el('span', { className: x.winner === k ? 'won' : '', textContent: `${player(x.ids[k]).name} ${n}` })]));
+    const who = x => el('td', { className: 'l name several' }, ...x.scores.flatMap((n, k) => [k ? ', ' : '', el('span', { className: x.winner === k ? 'won' : '', textContent: `${player(x.ids[k]).name} ${n}` })]), Hints.tag(x, player));
     return [el('h3', { textContent: 'Player records' }), table([['Player', 1], ['Won'], ['Games'], ['Highest'], ['Average'], ['Best move', 1]], rows.map(x => el('tr', {}, name(x.p), cell(Hand.number(x.won, 'lw' + x.p.id), 'pts'), ...[x.n, x.top, x.mean].map(v => cell(String(v))), cell(x.best ? `${x.best.word} ${x.best.score}` : '–', 'l')))),
       el('h3', { textContent: 'Latest games' }), table([['Players', 1], ['Date']], data.games.slice(-10).reverse().map(x => el('tr', {}, who(x), cell(day(x.date)))))];
   }

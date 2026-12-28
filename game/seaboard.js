@@ -30,7 +30,7 @@ const SeaBoard = (() => {
   const sea = () => once('sea', () => { const m = Solid.shape(); Solid.flat(m, 0, -W / 2, 0, W / 2, W); return m; });
   // The lines, the letters and numbers round the edge, and a hole in the middle of each place.
   function chart(style) {
-    const ink = LOOKS.seagrid[style.seagrid].ink?.[1] || [0, 0, 0], pale = ink[0] + ink[1] + ink[2] > 0.3, css = `rgb(${ink.map(v => Math.round(255 * Math.pow(Math.min(1, v), 1 / 2.2))).join()})`;
+    const ink = LOOKS.seagrid[style.seagrid].ink?.[1] || [0, 0, 0], css = `rgb(${ink.map(v => Math.round(255 * Math.pow(Math.min(1, v), 1 / 2.2))).join()})`;
     return { key: 'sea' + css, w: 2048, h: 2048, box: [-W / 2, 0, W, W], top: -1, draw: x => {
       const k = 2048 / W, a = left; x.scale(k, k); x.translate(W / 2, 0); x.strokeStyle = x.fillStyle = css; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.globalAlpha = 0.75; x.lineWidth = 0.018; for (let i = 0; i <= 10; i++) { x.beginPath(); x.moveTo(a + i * U, LAB); x.lineTo(a + i * U, LAB + U * 10); x.moveTo(a, LAB + i * U); x.lineTo(a + U * 10, LAB + i * U); x.stroke(); }
@@ -70,7 +70,7 @@ const SeaBoard = (() => {
     } else { hull(m, l, 0.135, D, { bow: 0.7, stern: 0.3 }); box(m, mid(0) - 0.07, 0, 0.16, 0.14, D - 0.01, D + 0.10); box(m, mid(0) - 0.08, 0, 0.10, 0.10, D + 0.09, D + 0.16); funnel(m, mid(0) + 0.09, D, 0.14, 0.038); mast(m, mid(0) - 0.08, D + 0.15, 0.13); gun(m, at(0) - 0.16, D, -1, 0.045, 1); }
     for (let k = 0; k < n; k++) hole(m, at(k), i === 3 ? D + 0.012 : D); return m;
   });
-  const deckOf = i => i === 3 ? 0.212 : i === 4 ? 0.12 : DECK, PAINT = [0.62, 0.60, 0.52], DARK = [0.010, 0.011, 0.013];
+  const deckOf = i => i === 3 ? 0.212 : i === 4 ? 0.12 : DECK, DARK = [0.010, 0.011, 0.013];
   const poseOf = (side, i, at, way, y = 0) => { const down = way % 2, k = (FLEET[i].size - 1) / 2, [x, z] = spot(at % 10 + (down ? 0 : k), Math.floor(at / 10) + (down ? k : 0)); return pose(side, x, y, z, Q.axis(0, 1, 0, -way * Math.PI / 2)); }; // way: which way its bow points, in quarter turns from pointing left: up, right, then down
   const waiting = (i, side = 1) => side < 0 ? (({ p, q }) => ({ p: behind(p), q: Q.mul(ROUND, q) }))(waiting(i)) : ({ p: [-size.hx - 0.45 - FLEET[i].size * U / 2 - [0.10, 0.32, 0.06, 0.24, 0.15][i], TABLE_Y, near - 5.6 + i * 1.05], q: Q.axis(0, 1, 0, [0.03, -0.05, 0.04, -0.02, 0.07][i]) }); // on the table beside the board, before it's put out. The other player's are the other way round
   const away = (i, at, way) => { const { p, q } = poseOf(1, i, at, way); return { p: behind(p), q: Q.mul(ROUND, q) }; }; // where the other player's ship really is: on the flat part of their side, behind the upright one

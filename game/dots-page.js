@@ -7,23 +7,21 @@ Games.add('dots', {
   way: '#playPad',
   parts: ['table', 'tablewood'],
   hint: 'dotsClue',
-  defaults: { dotSize: 'medium', dotColours: true, dotPencil: true, dotPencils: {}, dotHint: false, undoDots: false },
+  undo: ['undoDots', 'Lets you take back your last line, and anything the computer drew after it.'],
+  defaults: { dotSize: 'medium', dotColours: true, dotPencil: true, dotPencils: {}, dotHint: false },
   options: [
     { id: 'setDotColours', key: 'dotColours', then: 'refresh' },
     { id: 'setDotPencil', key: 'dotPencil' },
-    { id: 'setDotHint', key: 'dotHint', then: 'refresh' },
-    { id: 'setUndoDots', key: 'undoDots', then: 'undo' },
   ],
   toolbar: `
     <button type="button" id="dotAgain" class="go" hidden>Play again</button>
     <button type="button" id="dotUndo" class="dim" hidden>Undo last line</button>
     <button type="button" id="dotEnd" class="dim" hidden>End game</button>
   `,
+  setup: [{ key: 'dotHint', called: 'Point out boxes you can finish', says: 'Marks the ones that only need one more line.', live: true }],
   settings: `
   <label class="setting"><input type="checkbox" id="setDotColours"><span><b>Coloured pencils</b>Everyone draws in their own colour, which you can pick under New game or Table style. When off, you all share an ordinary pencil and tell the boxes apart by their letters.</span></label>
   <label class="setting"><input type="checkbox" id="setDotPencil"><span><b>Show the pencil</b>You see the pencil draw every line and letter. When off, they just appear.</span></label>
-  <label class="setting"><input type="checkbox" id="setDotHint"><span><b>Point out boxes you can finish</b>Marks the ones that only need one more line.</span></label>
-  <label class="setting"><input type="checkbox" id="setUndoDots"><span><b>Allow undo</b>Lets you take back your last line, and anything the computer drew after it.</span></label>
   `,
   rules: `
 <dialog id="dotRules" aria-labelledby="dotRulesTitle">

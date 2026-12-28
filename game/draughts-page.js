@@ -7,14 +7,15 @@ Games.add('draughts', {
   facts: ['2', '6+', '20'], cover: c => Table3D.boardPortrait(c),
   parts: ['board', 'frame', 'dark', 'light', 'table', 'tablewood'], styles: { board: 'Board', frame: 'Board frame', dark: 'Dark pieces', light: 'Light pieces' },
   hint: 'draughtsClue',
-  defaults: { moves: false, draughtsOwn: true, undoMove: false, swap: true },
-  options: [
-    { id: 'setDraughtsOwn', key: 'draughtsOwn', then: b => b.byHand(), read: b => b.own },
-    { id: 'setMoves', key: 'moves', then: 'refresh' },
-    { id: 'setSwap', key: 'swap' },
-    { id: 'setUndoMove', key: 'undoMove', then: 'undo' },
+  undo: ['undoMove', 'Lets a player take back their last move, and the computer’s reply to it.'],
+  defaults: { moves: false, draughtsOwn: true, swap: true },
+  setup: [
+    { key: 'draughtsOwn', called: 'Spot captures yourself', says: 'You’re not told when there’s a piece to take, and you make every jump one at a time. If you miss one, the move isn’t allowed.' },
+    { key: 'moves', called: 'Show possible moves', says: 'Lights up the pieces you can move, and where the one you’ve picked up can go.', live: true, needs: ['draughtsOwn', true, 'Not used when you spot captures yourself.'] },
   ],
-  aids: [['setDraughtsOwn', 'setMoves', 'hintMoveRow', 'hintMoveNote', 'Not used when you spot captures yourself.']],
+  options: [
+    { id: 'setSwap', key: 'swap' },
+  ],
   css: `
 [data-box=draughts] { --side: #17284f; }
 [data-box=draughts] b { padding: 3cqw 0 3.4cqw; top: 0; background: linear-gradient(#17284f, #17284ff2); font: 700 13.2cqw/1 "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: .035em; color: #f0d489; text-shadow: 0 .5cqw 0 #0b142b; border-bottom: .9cqw solid #d9b45f; }
@@ -26,10 +27,7 @@ Games.add('draughts', {
     <button type="button" id="resign" class="dim" hidden>Resign</button>
   `,
   settings: `
-  <label class="setting"><input type="checkbox" id="setDraughtsOwn"><span><b>Spot captures yourself</b>You’re not told when there’s a piece to take, and you make every jump one at a time. If you miss one, the move isn’t allowed.</span></label>
-  <label class="setting" id="hintMoveRow"><input type="checkbox" id="setMoves"><span><b>Show possible moves</b>Lights up the pieces you can move, and where the one you’ve picked up can go. <em id="hintMoveNote"></em></span></label>
   <label class="setting"><input type="checkbox" id="setSwap"><span><b>Swap sides each game</b>Play again gives each player the other pieces, so you take turns going first.</span></label>
-  <label class="setting"><input type="checkbox" id="setUndoMove"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it.</span></label>
   `,
   rules: `
 <dialog id="draughtsRules" aria-labelledby="draughtsRulesTitle">
@@ -87,7 +85,7 @@ Games.add('draughts', {
   <ul>
     <li>Drag a piece to the square you want, or click the piece and then the square. Click the piece again, or press Esc, to put it back down.</li>
     <li>To take several pieces at once, go straight to the last square.</li>
-    <li>As with a real board, you’re not told when there’s a piece to take, and you make every jump one at a time. If you’d like to be told, turn off <b>Spot captures yourself</b> under <b>New game</b>.</li>
+    <li>As with a real board, you’re not told when there’s a piece to take, and you make every jump one at a time. If you’d like to be told, turn off <b>Spot captures yourself</b> in <b>Settings</b>, before you start.</li>
     <li>The slip of paper shows whose turn it is and how many pieces each side has taken.</li>
     <li>Pieces that are taken get tossed to the side of the board. Each player’s pile is on their own right. Every piece has a crown on its underside, so you’ll see some in the piles.</li>
     <li>Choose who has which pieces under <b>New game</b>. <b>Play again</b> swaps the sides, so you take turns going first. You can turn that off in <b>Settings</b>.</li>

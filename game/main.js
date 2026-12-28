@@ -17,12 +17,13 @@
     ivory: { name: 'Ivory', hex: '#f1e8d2', pip: '#17171b', clear: 0.12 },
     black: { name: 'Black', hex: '#191a20', pip: '#ffffff', clear: 0.3 },
   };
-  const MAX_PLAYERS = 6, VERSION = 'v1.3';
+  const MAX_PLAYERS = 6, VERSION = 'v1.4';
 
   // ---- saved data ----
   const KEY = 'fivedive.v1';
-  const store = { players: [], games: [], lineup: [], current: null, dice: {}, playing: 'fivedive', table: '', names: {}, online: { uid: '', me: '', friends: [], games: {} }, settings: { diceOf: {}, view: 'medium', zoom: 'out', ownViews: false, views: {}, volume: 0.8, gameVolume: 1, cradleVolume: 0.4, confirmExit: true, wear: true, goFirst: {}, quality: 'high', sharpMoves: false, arachnophobia: false, evening: 'auto', weather: '', back: true, backVolumes: {}, fullscreen: false, keepWindow: false, updates: true, look: {} } };
+  const store = { players: [], games: [], lineup: [], current: null, dice: {}, playing: 'fivedive', table: '', names: {}, online: { uid: '', me: '', friends: [], games: {} }, settings: { diceOf: {}, view: 'medium', zoom: 'out', ownViews: false, views: {}, volume: 0.8, gameVolume: 0.5, cradleVolume: 0.4, confirmExit: true, wear: true, goFirst: {}, quality: 'high', sharpMoves: false, arachnophobia: false, evening: 'auto', weather: '', back: true, backVolumes: {}, fullscreen: false, keepWindow: false, updates: true, look: {} } };
   for (const g of Games.all) { if (g.make) store[g.name] = { games: [], lineup: [], current: null }; for (const [k, v] of Object.entries(g.defaults)) { if (k in store.settings) throw new Error(`Two games have a setting called ${k}`); store.settings[k] = v; } }
+  const AT_FIRST = structuredClone(store); // how everything is before anything's been changed or played
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved) Object.assign(store, saved, { settings: { ...store.settings, ...saved.settings } });
@@ -35,7 +36,8 @@
     if (saved && was && !(saved.real > 2)) for (const group of [{ tray: ['mahogany', 'pine'] }, { mat: ['green', 'maple'] }, { gampoints: ['brown', 'pine'] }, { gamfirst: ['black', 'ebony'], gamsecond: ['ivory', 'maple'] }, { snakeboard: ['maple', 'pine'] }, { snakeframe: ['mahogany', 'pine'] }, { serpents: ['green', 'mixed'] }, { ladders: ['pine', 'mixed'] }, { seaframe: ['walnut', 'pine'] }, { mahfield: ['green', 'black'] }]) if (Object.entries(group).every(([part, [old]]) => was[part] === old)) for (const [part, [, now]] of Object.entries(group)) was[part] = now;
     if (saved && was && !(saved.real > 3) && was.letframe === 'walnut') was.letframe = 'pine'; // and after v1.2, one more
     if (saved && !(saved.real > 4)) store.settings.back = true; // the Game Shed didn't come with any recordings until after v1.2, so background sound was off to start with
-    store.real = 5;
+    if (saved && !(saved.real > 5) && store.settings.gameVolume === 1) store.settings.gameVolume = 0.5; // after v1.3 the games are half as loud to start with
+    store.real = 6;
   } catch (e) { console.warn('Saved data could not be read', e); }
   // Saves from v0.1 had computer players you added yourself, at one of five levels. Any that have played are kept.
   store.players = store.players.filter(p => {
@@ -333,9 +335,7 @@
   // ---- score sheet ----
   const PIPS = { 1: [[5, 5]], 2: [[2.6, 2.6], [7.4, 7.4]], 3: [[2.6, 2.6], [5, 5], [7.4, 7.4]], 4: [[2.6, 2.6], [7.4, 2.6], [2.6, 7.4], [7.4, 7.4]], 5: [[2.6, 2.6], [7.4, 2.6], [5, 5], [2.6, 7.4], [7.4, 7.4]], 6: [[2.6, 2.4], [7.4, 2.4], [2.6, 5], [7.4, 5], [2.6, 7.6], [7.4, 7.6]] };
   function face(n, cls, fill, dot, edge) {
-    const t = document.createElement('template');
-    t.innerHTML = `<svg class="${cls}" viewBox="0 0 10 10" aria-hidden="true"><rect x=".4" y=".4" width="9.2" height="9.2" rx="2" fill="${fill}" stroke="${edge}" stroke-width=".7"/>${PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".95" fill="${dot}"/>`).join('')}</svg>`;
-    return t.content.firstChild;
+    return svgOf(`<svg class="${cls}" viewBox="0 0 10 10" aria-hidden="true"><rect x=".4" y=".4" width="9.2" height="9.2" rx="2" fill="${fill}" stroke="${edge}" stroke-width=".7"/>${PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".95" fill="${dot}"/>`).join('')}</svg>`);
   }
   const chip = colour => { const c = COLOURS[colour] || COLOURS.red; return face(5, 'chip', c.hex, c.pip, colour === 'ivory' ? '#b9ad90' : c.hex); };
   const box = (id, row) => document.querySelector(`td[data-id="${id}"][data-row="${row}"]`);
@@ -547,7 +547,7 @@
   function openPlayers() {
     lineup = (rival() ? rival().data.lineup : store.lineup).filter(id => everyone().some(p => p.id === id) && (!Online.isFriend(id) || Online.linked(id)));
     if (rival()?.solo && !lineup.length) lineup = (store.lineup.find(id => store.players.some(p => p.id === id)) || store.players[0]?.id || '').split(' ').filter(Boolean); // whoever usually plays
-    adding = !store.players.length; showing = ''; editPlayer(null); drawRoster(); remember('playersDialog'); $('playersDialog').showModal(); widen($('playersDialog'), $('playersParts')); $('playersDialog').scrollTop = 0;
+    adding = !store.players.length; showing = ''; editPlayer(null); coming = {}; drawRoster(); remember('playersDialog'); $('playersDialog').showModal(); widen($('playersDialog'), $('playersParts')); $('playersDialog').scrollTop = 0;
     if (!store.players.length) $('playerName').focus();
   }
   function drawRoster() {
@@ -578,7 +578,7 @@
     const back = $('opponents').contains(document.activeElement) && [...$('opponents').children].findIndex(x => x.contains(document.activeElement));
     $('roster').replaceChildren(...store.players.map(row)); $('friends').replaceChildren(...pals.map(row)); $('friendsTitle').hidden = solo || !pals.length; $('opponents').replaceChildren(...Computer.OPPONENTS.map(row));
     if (back !== false) $('opponents').children[back].firstChild.focus({ preventScroll: true });
-    drawFirst(two); drawSides(two);
+    drawFirst(two); drawSides(two); drawNext();
     $('swapSides').hidden = !two || solo || more || lineup.length < 2; $('startGame').disabled = two && !solo ? lineup.length < 2 : !lineup.length; const pal = lineup.find(Online.isFriend); if (pal && lineup.length !== 2) $('startGame').disabled = true;
     $('startGame').textContent = pal ? `Ask ${player(pal).name} to play` : two && (!more || lineup.length < 3) ? 'Start game' : lineup.length > 1 ? `Start game with ${lineup.length} players` : lineup.length ? `Start game with just ${player(lineup[0]).name}` : 'Start game';
   }
@@ -605,7 +605,7 @@
       } }, ...(lineup[i] ? [] : [el('option', { value: '', textContent: 'Choose…' })]), ...[['People', store.players], ['Friends online', store.online.friends.filter(p => Online.linked(p.id))], ['Computer opponents', Computer.OPPONENTS]].filter(([, list]) => list.length).map(([label, list]) => el('optgroup', { label }, ...list.map(p => el('option', { value: p.id, textContent: levelOf(p) > 0 ? `${p.name} (level ${levelOf(p)})` : p.name })))));
       who.value = lineup[i] || ''; who.setAttribute('aria-label', `Who has the ${sides[i].toLowerCase()} ${two.noun}`);
       return el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: sides[i] }), i || two.places ? '' : 'Goes first'), who, ...madeOf(two, part, sides[i]));
-    }), ...(two.extras?.() || []));
+    }));
     if (back) document.querySelector(`#sides [name="${back[0]}"]${/^(disc|shape|pencil)/.test(back[0]) ? `[value="${back[1]}"]` : ''}`)?.focus();
   }
   function madeOf(two, part, whose, called) { // what they're made of: a button that opens the same pictures as Table style
@@ -665,7 +665,14 @@
   }
   let fromShed = false; // if you change your mind you go back to where you came from
   $('playersDialog').addEventListener('close', () => { if (fromShed && !$('playersDialog').open) { fromShed = false; openHome(); } });
-  $('startGame').onclick = () => { fromShed = false; delete before.playersDialog; $('playersDialog').close(); const ids = inTurn(lineup); if (rival()) rival().start(ids); else startGame(ids); };
+  // The settings of the game you're about to start, which this window has a button for. The ones that a game goes by all the way through, such as hints and undo, are only saved when you start it, so an unfinished one keeps what it had.
+  let coming = {};
+  function drawNext() {
+    const g = Games.by[playing], far = lineup.some(Online.isFriend), on = key => coming[key] ?? store.settings[key], [undo_, hints_] = [g.undo, g.ownHint || g.hint && [g.hint]].map(k => k ? !far && !!on(k[0]) : null), said_ = [undo_ === null ? '' : `Undo is ${undo_ ? 'on' : 'off'}`, hints_ === null ? '' : `hints are ${hints_ ? 'on' : 'off'}`].filter(Boolean).join(' and ');
+    $('nextNote').textContent = `The rules, the help you get and everything else you can choose. ${far ? 'There’s no undo with a friend online, and there are no hints.' : said_ && said_ + '.'}`;
+  }
+  $('nextSettings').onclick = () => openSettings(playing, true);
+  $('startGame').onclick = () => { fromShed = false; delete before.playersDialog; Object.assign(store.settings, coming); coming = {}; save(); $('playersDialog').close(); const ids = inTurn(lineup); if (rival()) rival().start(ids); else startGame(ids); };
   $('swapSides').onclick = () => { lineup.reverse(); drawRoster(); };
 
   // High scores
@@ -707,7 +714,6 @@
   };
 
   // Settings
-  $('setHints').onchange = e => { store.settings.hints = e.target.checked; save(); if (!busy) refreshSheet(); };
   $('setTotals').onchange = e => { store.settings.totals = e.target.checked; save(); if (!busy) refreshSheet(); };
   // How the game that's out is seen: the same as all the others or, if each game remembers its own, however it was last time. One that hasn't been changed yet goes by the settings.
   const sees = key => store.settings.ownViews && store.settings.views[playing]?.[key] || store.settings[key];
@@ -744,12 +750,11 @@
 
   // The games' own settings, as their page files give them.
   const isOn = n => n.type === 'checkbox' ? n.checked : n.value, turn = (n, to) => { if (n.type === 'checkbox') n.checked = to; else n.value = to; };
+  let forNext = false; // whether the settings are being chosen from Who's playing?, for a game that hasn't started
   for (const g of Games.all) for (const o of g.options) $(o.id).onchange = e => {
-    store.settings[o.key] = isOn(e.target); save(); hintRows(); const b = boards[g.name], out = playing === g.name; if (!b) { if (out) { refreshSheet(); refreshControls(); } return; }
-    if (o.then === 'undo') { if (!e.target.checked && b.game) { delete b.game.undo; delete b.game.past; save(); } if (out) b.refresh(); } // turning undo on works from the next move, and turning it off forgets the last one
-    else if (typeof o.then === 'function') o.then(b, out); else if (o.then === 'refresh' || o.then === 'refreshIfOut' && out) b.refresh(); else if (o.then === 'showIfOut' && out) b.show();
+    const to = o.number ? +isOn(e.target) : isOn(e.target); if (forNext && o.live) { coming[o.key] = to; return; } store.settings[o.key] = to; save(); hintRows(); const b = boards[g.name], out = playing === g.name; if (!b) { if (out) { refreshSheet(); refreshControls(); } return; }
+    if (typeof o.then === 'function') o.then(b, out); else if (o.then === 'refresh' || o.then === 'refreshIfOut' && out) b.refresh(); else if (o.then === 'showIfOut' && out) b.show();
   };
-  $('setUndo').onchange = e => { store.settings.undo = e.target.checked; if (!e.target.checked && game) delete game.undo; save(); if (playing === 'fivedive') refreshControls(); };
   $('setExit').onchange = e => { store.settings.confirmExit = e.target.checked; save(); };
 
   // Background sound. Recordings vary a lot in loudness, so each has its own volume.
@@ -832,7 +837,7 @@
       return el('label', {}, input, pic, el('span', { textContent: LOOKS[part][x.k].name }));
     })]));
   }
-  // The table's the same one whatever's being played, so it can be chosen in General settings too.
+  // The table's the same one whatever's being played, so it can be chosen in the shed's settings too.
   function drawTables() {
     const ids = { table: 'genTop', tablewood: 'genEdge' }, on = document.activeElement?.closest?.('#gen-table, #gen-tablewood') && [document.activeElement.name, document.activeElement.value];
     for (const [part, tiles] of Object.entries(lookTiles(Object.keys(ids), 'gen-', drawTables))) { $('gen-' + part).replaceChildren(...tiles); $(ids[part]).textContent = LOOKS[part][look[part]].name; }
@@ -844,7 +849,7 @@
   const before = {}; // for each window that's open
   const remember = id => { before[id] = JSON.stringify(store.settings); wasFull = full; }; let wasFull = false;
   function putBack(id) {
-    const was = before[id], then = was && was !== JSON.stringify(store.settings) && JSON.parse(was); delete before[id]; if (was && id === 'settingsDialog' && full !== wasFull) setFull(wasFull); if (!then) return;
+    const was = before[id], then = was && was !== JSON.stringify(store.settings) && JSON.parse(was); delete before[id]; if (was && id === 'settingsDialog') { if (full !== wasFull) setFull(wasFull); coming = came; } if (id === 'playersDialog') coming = {}; if (!then) return;
     const { zoom, ownViews } = store.settings;
     Object.assign(look, then.look); Object.assign(store.settings, then, { look }); save(); nameWindow();
     Sound.setVolume(then.volume); Sound.setGames(then.gameVolume); if (then.zoom !== zoom || then.ownViews !== ownViews) useView(); else setAngle(); drawView(); layout(); Table3D.setWear(then.wear); Shed.setWear(then.wear); Spider.show(!then.arachnophobia); Weather.choose(then.weather); useQuality(); useLook(); useBack(); usePaper();
@@ -852,7 +857,7 @@
   }
   for (const id of ['settingsDialog', 'styleDialog', 'playersDialog']) {
     const d = $(id); d.addEventListener('click', e => { if (e.target.closest('[data-keep]')) { delete before[id]; d.close(); } else if (e.target.closest('[data-cancel]')) { putBack(id); d.close(); } });
-    d.addEventListener('close', () => { if (d.open) return; putBack(id); if (id === 'settingsDialog') Backdrop.sample(''); });
+    d.addEventListener('close', () => { if (d.open) return; putBack(id); if (id === 'settingsDialog') { Backdrop.sample(''); if (forNext) { forNext = false; if ($('playersDialog').open) { drawRoster(); $('nextSettings').focus({ preventScroll: true }); } } } });
   }
 
   // Pausing stops everything exactly where it is: pieces in the air, the pencil, the sounds and the computer.
@@ -880,7 +885,26 @@
   // The rules, the settings and Table style are as wide as they need to be, in as many columns, for all of it to be seen without scrolling.
   // If the window's too small for that, they take what there is and scroll.
   let widest = null; const GAP = 34, EDGES = 52;
+  // The shed's own settings are in tabs instead, one for each group. The window's as high as they need, up to a limit, so nothing moves as you go from one to another. Anything longer than that scrolls.
+  let tabs = null, tabNow = 0;
+  function tabTo(i, focus) {
+    tabNow = (i + tabs.length) % tabs.length; tabs.forEach(([b, g], k) => { const on = k === tabNow; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; b.autofocus = on; g.hidden = !on; });
+    const [b, g] = tabs[tabNow]; g.parentElement.scrollTop = 0; if (focus) b.focus();
+  }
+  function makeTabs(box) { // before the window's first opened
+    if (!tabs) {
+      const bar = el('div', { className: 'tabs', role: 'tablist' }), panes = el('div', { className: 'panes' });
+      tabs = [...box.querySelectorAll('.group')].map((g, i) => {
+        const b = el('button', { type: 'button', id: 'tab' + i, role: 'tab', textContent: g.querySelector('h3').textContent, onclick: () => tabTo(i) }); g.id ||= 'groupTab' + i; g.setAttribute('role', 'tabpanel'); g.setAttribute('aria-labelledby', b.id); b.setAttribute('aria-controls', g.id); bar.append(b); panes.append(g); return [b, g];
+      });
+      bar.onkeydown = e => { const to = { ArrowLeft: tabNow - 1, ArrowRight: tabNow + 1, Home: 0, End: -1 }[e.key]; if (to !== undefined) { e.preventDefault(); tabTo(to, true); } }; box.append(bar, panes); tabTo(0);
+    }
+  }
+  function tabbed() {
+    const panes = tabs[0][1].parentElement, d = $('settingsDialog'); d.classList.add('measuring'); panes.style.height = ''; let high = 0; for (const [, g] of tabs) { const was = g.hidden; g.hidden = false; high = Math.max(high, g.offsetHeight); g.hidden = was; } panes.style.height = Math.min(high, 480) + 'px'; d.classList.remove('measuring');
+  }
   function widen(d, box, keep) { // keep: only ever add more
+    d.classList.toggle('tabbed', box.dataset.for === 'shared'); if (box.dataset.for === 'shared') { widest = { d, box }; d.style.width = ''; d.classList.remove('whole', 'snug'); return tabbed(); }
     for (const b of box.querySelectorAll('.beside')) b.classList.toggle('big', (b.querySelector('figure :is(svg, canvas)')?.getBoundingClientRect().width || 0) > 240); // too big a picture to have words beside it in a column
     widest = { d, box }; const COLUMN = { settingsDialog: 390, styleDialog: 306 }[d.id] || 420, WIDE = d.id === 'playersDialog' && [0, 0, 1218, 1540], most = WIDE ? innerWidth - 24 >= WIDE[3] ? 3 : innerWidth - 24 >= WIDE[2] ? 2 : 1 : Math.max(1, Math.floor((innerWidth - 24 - EDGES + GAP) / (COLUMN + GAP))), groups = box.querySelectorAll('.group'), from = keep ? +box.dataset.columns || 1 : 1; d.classList.add('measuring'); d.classList.remove('snug'); for (const g of groups) g.style.breakBefore = ''; // it's measured with everything folded up, so that unfolding something never changes the width: it scrolls instead
     for (let n = Math.min(from, most); n <= most; n++) { box.dataset.columns = n; box.style.columnCount = n > 1 ? n : ''; d.style.width = n > 1 ? `min(${WIDE ? WIDE[n] : n * COLUMN + (n - 1) * GAP + EDGES}px, calc(100vw - 24px))` : ''; d.classList.remove('whole'); if (d.scrollHeight <= d.clientHeight + 1) { d.classList.add('whole'); break; } if (n === most && (WIDE || groups.length)) { d.classList.add('snug'); if (d.scrollHeight > d.clientHeight + 1) d.classList.remove('snug'); else d.classList.add('whole'); } } { let x = null; for (const g of [...groups].map(g => [g, g.offsetLeft])) { if (x !== null && g[1] > x + 9) g[0].style.breakBefore = 'column'; x = g[1]; } } d.classList.remove('measuring'); // each group stays in the column it's in. // with all of it in sight, there's nothing to jump to
@@ -912,8 +936,9 @@
   });
   $('setFull').onchange = e => setFull(e.target.checked);
   // The program that starts the game keeps the window's size and place. It can't see the settings, so a space with no width on the end of the window's name tells it not to.
-  const nameWindow = () => { document.title = `Winnie’s Game Shed – ${VERSION}${store.settings.keepWindow ? '' : '\u200B'}`; };
+  let clearing = false; const nameWindow = () => { document.title = `Winnie’s Game Shed – ${VERSION}${clearing ? '\u200C' : ''}${store.settings.keepWindow ? '' : '\u200B'}`; }; // the .exe reads these two, which can't be seen
   $('setUpdates').onchange = e => { store.settings.updates = e.target.checked; save(); };
+  $('cacheRow').hidden = location.hash !== '#exe'; $('clearCache').onclick = e => { clearing = true; nameWindow(); e.target.disabled = true; e.target.textContent = 'Clears when you close'; }; // only the .exe can do it, once Edge has finished with the files
   $('setKeepWindow').onchange = e => { store.settings.keepWindow = e.target.checked; save(); nameWindow(); };
   // In full screen there's a button in the middle of the very top of the screen for going back to a window, when the mouse is up there. Browsers have one of their own, which the program that starts the game keeps out of the way.
   const TOP_ = location.hash === '#exe'; addEventListener('pointermove', e => {
@@ -962,7 +987,7 @@
   // The ones without a box are on the windowsill, so they come from there.
   function fromSill(name) {
     const from = Shed.sill({ klondike: 'sill', dots: 'pad', hanoi: 'tower' }[name]), { K, cloth, z } = CARDTABLE; if (name === 'klondike') { const p = from?.at(0, from.thing.hh, from.thing.hd); return rival().fetch(p && [p[0] / K, (p[1] - TABLE_Y) / K, (p[2] - z) / K]); }
-    const { foot, half } = rival().sits(), [x, y, o] = from ? from.ways : []; if (name === 'dots') return Unbox.fetch(from && { p: from.at(0, from.thing.hh, from.thing.hd * 2), axes: [x, o, y.map(v => -v)], size: from.thing.hw * from.unit / half }, foot); // the paper's leaning there
+    const { foot, half } = rival().sits(), [x, y, o] = from ? from.ways : []; if (name === 'dots') return Unbox.fetch(from && { p: from.at(0, from.thing.hh, from.thing.hd * 2), axes: [x, o, y.map(v => -v)], size: from.thing.hw * from.unit / half }, foot, true); // the paper's leaning there
     return Unbox.fetch(from && { p: from.at(0, 0, from.thing.hd), axes: [x, y, o], size: from.thing.hw * from.unit / half }, foot);
   }
   // Walks up to it, wherever in the shed it is. The boxes on the shelf go out on the card table first.
@@ -982,10 +1007,36 @@
     if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch {} await still(400); }
     const { availWidth: W, availHeight: H, availLeft: x = 0, availTop: y = 0 } = screen, w = Math.min(1440, W), h = Math.min(900, H); resizeTo(w, h); moveTo(x + Math.round((W - w) / 2), y + Math.round((H - h) / 2)); await still(150);
   }
-  // Back to how it was before anything was played. Loading the page again is the surest way of forgetting everything.
-  $('homeReset').onclick = async () => {
-    if (!await ask('Reset the Game Shed?', 'This ends every game, clears all the scores, results and players, and puts every setting back to how it was at the start. It can’t be undone. If you’ve changed the shed itself with Customise your shed, that stays as it is. Edit the shed has its own Reset to defaults.', 'Reset everything')) return;
-    leaving = wiped = true; try { localStorage.removeItem(KEY); } catch (e) { console.warn('Could not reset', e); } await middle(); location.reload();
+  // The three resets, in the shed's settings, under General. For the settings and for everything, loading the page again is the surest way of forgetting how things were.
+  async function restart(ready) { leaving = wiped = true; Backdrop.set({ held: true }); await Promise.all([ready, still(900)]); location.reload(); } // the birds fade away first, as being cut off sounds like a knock
+  // The ones with nothing to do are greyed out. A choice that's the same as if it had never been made doesn't count, and nor do the views that are only remembered when you've asked for that.
+  const bare = v => v === null || v === '' || typeof v === 'object' && Object.values(v).every(bare), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const altered = k => {
+    const now = store.settings[k];
+    if (k === 'look') return Object.keys(LOOKS).some(part => look[part] !== FIRST_LOOK[part]);
+    if (k === 'views') return store.settings.ownViews && !bare(now);
+    if (k === 'diceOf') return Object.values(now).some(v => v !== 'ivory');
+    if (k === 'backVolumes') return Object.entries(now).some(([file, v]) => v !== Backdrop.usual(file));
+    return !same(now, AT_FIRST.settings[k]);
+  };
+  function resettable() {
+    const stuck = new Set(Games.all.flatMap(g => g.options.filter(o => o.lock && fixed(g, o.live)).map(o => o.key))), changed = Object.keys(AT_FIRST.settings).filter(altered), { me, friends, games } = store.online;
+    $('resetShed').disabled = !Rearrange.changed; $('resetSettings').disabled = changed.every(k => stuck.has(k)); // it leaves those as they are
+    $('resetAll').disabled = !changed.length && bare({ me, friends, games }) && ['players', 'games', 'lineup', 'current', 'dice', 'names', ...Games.all.filter(g => g.make).map(g => g.name)].every(k => bare(store[k]));
+  }
+  for (const kind of ['input', 'change']) $('settingsDialog').addEventListener(kind, resettable); // each setting has been saved by the time it gets here
+  $('resetSettings').onclick = async () => {
+    if (!await ask('Reset all settings?', 'This puts all the general and game settings back to how they were at the start, including how the table and the games look. Scores, results and players are kept, and so is any game in progress, with the Setup Options it was started with. You can’t undo this.', 'Reset settings')) return;
+    const kept = {}; for (const g of Games.all) for (const o of g.options) if (o.lock && fixed(g, o.live)) kept[o.key] = store.settings[o.key]; // or the rules would change halfway through a game
+    try { localStorage.setItem(KEY, JSON.stringify({ ...store, settings: kept })); } catch (e) { console.warn('Could not reset', e); } restart(document.fullscreenElement && document.exitFullscreen().catch(() => {}));
+  };
+  $('resetShed').onclick = async () => {
+    if (!await ask('Reset the shed?', 'This puts everything you’ve moved, resized, turned or put away in Customise your shed back to how it was at the start. You can’t undo this.', 'Reset the shed')) return;
+    Rearrange.reset(); resettable();
+  };
+  $('resetAll').onclick = async () => {
+    if (!await ask('Reset the Game Shed?', 'This ends every game, clears all the scores, results and players, and puts every setting back to how it was at the start. It can’t be undone. If you’ve changed the shed itself with Customise your shed, that stays as it is. It has its own reset.', 'Reset everything')) return;
+    try { localStorage.removeItem(KEY); } catch (e) { console.warn('Could not reset', e); } restart(middle());
   };
 
   // ---- playing online ---- What online.js needs to know about the shed, and the windows that ask things on a friend's behalf. They wait for each other.
@@ -1042,25 +1093,26 @@
   // Settings: each game has its own, and the ones every game shares are on the first screen.
   $('openSettings').onclick = () => openSettings(playing);
   $('homeSettings').onclick = () => openSettings('shared');
-  function hintRows() { // there are no hints when you've asked to think for yourself
-    for (const [own, hint, row, note, why] of Games.all.flatMap(g => g.aids)) {
-      const off = $(own).checked; $(hint).disabled = off; $(row).classList.toggle('locked', off); $(note).textContent = off ? why : '';
-    }
+  function hintRows() { // the ones that are no use with another as it is: nothing's lit up for you when you've asked to think for yourself
+    for (const g of Games.all) for (const { id, lock, live, needs } of g.options) if (needs && !fixed(g, live)) { const off = String(store.settings[needs[0]]) === String(needs[1]); $(id).disabled = off; $(lock[0]).classList.toggle('locked', off); $(lock[1]).textContent = off ? needs[2] : ''; }
   }
-  function openSettings(part) {
-    $('settingsTitle').textContent = `${GAMES[part] || 'General'} settings`; $('settingsNote').hidden = part === 'shared' || $('homeDialog').open;
+  const fixed = (g, live) => { const b = boards[g.name]; return !forNext && (live ? b ? b.inPlay() : inPlay() : b ? !!b.game && !b.over : !!game && !over); }; // whether it's too late to change what's settled before a game starts. live: it's only settled by the first move
+  let came = {}; // what had been chosen for the next game, when the window was opened
+  function openSettings(part, next = false) {
+    forNext = next; came = { ...coming };
+    $('settingsTitle').textContent = GAMES[part] ? `${GAMES[part]} settings` : 'Settings'; $('settingsNote').hidden = part === 'shared' || next || $('homeDialog').open;
     for (const s of $('settingsDialog').querySelectorAll('section')) s.hidden = s.dataset.for !== part;
-    for (const g of Games.all) for (const o of g.options) {
-      const n = $(o.id), b = boards[g.name]; turn(n, o.read ? o.read(b) : store.settings[o.key]); if (!o.lock) continue; const [row, note] = o.lock, locked = b.inPlay();
-      n.disabled = locked; $(row).classList.toggle('locked', locked); $(note).textContent = locked ? o.lockNote || g.lockNote : '';
-    }
+    for (const g of Games.all) { let any = false; for (const o of g.options) {
+      const n = $(o.id), b = boards[g.name]; turn(n, next && o.live ? coming[o.key] ?? store.settings[o.key] : store.settings[o.key]); if (!o.lock) continue; const [row, note] = o.lock, far = next && g.help.includes(o.key) && lineup.some(Online.isFriend), locked = far || fixed(g, o.live);
+      n.disabled = locked; $(row).classList.toggle('locked', locked); $(note).textContent = far ? 'Not with a friend online.' : ''; any ||= locked && !far;
+    } $('settingsDialog').querySelector(`section[data-for="${g.name}"] .fixed`).hidden = !any; } // said once, over all of them
     hintRows();
-    $('setHints').checked = store.settings.hints; $('setTotals').checked = store.settings.totals; $('setVolume').value = store.settings.volume; $('setGameVolume').value = store.settings.gameVolume; $('setCradleVolume').value = store.settings.cradleVolume; howFar();
-    $('setExit').checked = store.settings.confirmExit; $('setUndo').checked = store.settings.undo;
+    $('setTotals').checked = store.settings.totals; $('setVolume').value = store.settings.volume; $('setGameVolume').value = store.settings.gameVolume; $('setCradleVolume').value = store.settings.cradleVolume; howFar();
+    $('setExit').checked = store.settings.confirmExit;
     $('setView').value = store.settings.view; $('setZoom').value = store.settings.zoom; $('setOwnViews').checked = store.settings.ownViews; viewRows(); $('setEvening').value = store.settings.evening; drawEvening();
     $('setBack').checked = store.settings.back; $('setWeather').value = store.settings.weather; findBack();
     $('setWear').checked = store.settings.wear; $('setQuality').value = store.settings.quality in Quality.LEVELS ? store.settings.quality : 'high'; $('setSharp').checked = !!store.settings.sharpMoves; $('setArachnophobia').checked = store.settings.arachnophobia; $('setFull').checked = !!document.fullscreenElement; $('setStartFull').checked = store.settings.fullscreen; $('setKeepWindow').checked = store.settings.keepWindow; $('setUpdates').checked = store.settings.updates;
-    if (part === 'shared') drawTables(); remember('settingsDialog'); $('settingsDialog').showModal(); widen($('settingsDialog'), $('settingsDialog').querySelector(`section[data-for="${part}"]`)); $('settingsDialog').scrollTop = 0;
+    if (part === 'shared') { drawTables(); resettable(); makeTabs($('settingsDialog').querySelector('section[data-for=shared]')); } remember('settingsDialog'); $('settingsDialog').showModal(); widen($('settingsDialog'), $('settingsDialog').querySelector(`section[data-for="${part}"]`)); $('settingsDialog').scrollTop = 0;
   }
   $('overScores').onclick = () => { $('overDialog').close(); openScores(); };
   for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { $('overDialog').close(); whenStill(b.dataset.go === 'shed' ? openHome : openPlayers); };
@@ -1092,10 +1144,22 @@
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), l = Math.min(...xs), t = Math.min(...ys); if (z !== undefined) n.style.zIndex = z;
     Object.assign(n.style, { left: l + 'px', top: t + 'px', width: Math.max(...xs) - l + 'px', height: Math.max(...ys) - t + 'px', clipPath: `polygon(${pts.map(p => `${(p[0] - l).toFixed(1)}px ${(p[1] - t).toFixed(1)}px`).join()})` });
   }
+  function svgOf(text) { const t = document.createElement('template'); t.innerHTML = text; return t.content.firstChild; } // a small picture, ready to put on the page
+  const tokenOf = parts => svgOf(`<svg class="counter" viewBox="0 0 20 20" aria-hidden="true">${parts}</svg>`); // and one of a player's piece or colour, 20 by 20, as every game has
+  // Pencils, counters or flights, which nobody shares: those who've picked one have it, and the rest make do. `key` is the setting that keeps who picked what, and `wish` is the one a player would like.
+  function shareOut({ kinds, key, wish, name, draw, taken, whose, look = 'pencils counters', changed }) {
+    const set = store.settings, held = ids => { const out = [], gone = []; for (const first of [true, false]) ids.forEach((id, t) => { if (!!set[key][id] !== first) return; const k = wish(id); gone.push(out[t] = !gone.includes(k) ? k : Object.keys(kinds).find(x => !gone.includes(x) && !ids.some(i => wish(i) === x))); }); return out; };
+    function swap(ids, t, k) { const now = held(ids), o = now.indexOf(k), to = { ...set[key], [ids[t]]: k }; if (o >= 0 && o !== t) to[ids[o]] = now[t]; set[key] = to; save(); changed(); } // if someone else has it, they get yours
+    const picks = (ids, prefix, then) => { const has = held(ids); return ids.map((id, t) => { // a row to pick from for each player
+      const row = el('div', { className: look, role: 'radiogroup' }, el('span', { className: 'name', textContent: player(id).name }), ...Object.keys(kinds).map(k => {
+        const i = el('input', { type: 'radio', name: prefix + id, value: k, checked: k === has[t], onchange: () => { swap(ids, t, k); then(); } }), o = has.indexOf(k); i.setAttribute('aria-label', name(k));
+        return el('label', { title: name(k) + (o >= 0 && o !== t ? `. ${player(ids[o]).name} has ${taken}, so you’d swap` : '') }, i, draw(k)); })); row.setAttribute('aria-label', `${player(id).name}’s ${whose}`); return row; }); };
+    return { held, picks };
+  }
   function erase(data, id, kept) { if (!kept) data.games = data.games.filter(x => !x.ids.includes(id)); data.lineup = data.lineup.filter(x => x !== id); } // takes a player out of a game's results and line-up, unless the results are kept
   const tally = (n, of, did = 'Won') => of ? `${did} ${n} of ${of}` : 'No games yet'; // for the list of players
   const noGames = (text = 'No finished games yet. Results appear here at the end of each game.') => [el('p', { className: 'note', textContent: text })];
-  const app = { showShed: () => showShed(), throwable, above: () => angle() < 0, hasGL: () => hasGL, $, el, wait, calm, store, save, everyone, player, levelOf, ask, look, confetti, usePaper, layout, fits, openPlayers, starter, whereNext, diceTint, shapeTo, erase, tally, noGames };
+  const app = { showShed: () => showShed(), throwable, above: () => angle() < 0, hasGL: () => hasGL, $, el, wait, calm, store, save, everyone, player, levelOf, ask, look, confetti, usePaper, layout, fits, openPlayers, starter, whereNext, diceTint, shapeTo, erase, tally, noGames, svgOf, tokenOf, shareOut };
   for (const g of [...Games.all]) if (g.make) Games.safely(g, () => { boards[g.name] = g.make(app); }); for (const k of Object.keys(GAMES)) if (!Games.by[k]) delete GAMES[k];
   Table3D.setWear(store.settings.wear); Table3D.onView(Shed.follow);
   Cradle.init($('cradle'), { // where a ball is in the window, and how big. There's no cradle by the dartboard
@@ -1104,6 +1168,7 @@
   });
   Online.init(onlineApp); enter(GAMES[store.playing] ? store.playing : 'fivedive'); findBack();
   Updates.init({ version: VERSION, auto: () => store.settings.updates, home: () => $('homeDialog').open && !Shed.near && !Shed.moving, told: v => { if (v) { store.told = v; save(); } return store.told; } });
+  Graphics.init({ home: () => $('homeDialog').open && !Shed.near && !Shed.moving, quiet: v => { if (v) { store.settings.noCard = true; save(); } return !!store.settings.noCard; }, isLow: () => store.settings.quality === 'low', low: () => { store.settings.quality = 'low'; save(); useQuality(); } });
   new ResizeObserver(layout).observe($('sheet'));
   new ResizeObserver(layout).observe($('bar'));
   addEventListener('resize', layout);

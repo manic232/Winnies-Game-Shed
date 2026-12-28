@@ -147,11 +147,12 @@ const Unbox = (() => {
   }
 
   // The ones that haven't got a box come from the windowsill, in the time it takes to walk to the table. from: where it is there, which way round and how big, or nothing if it can't be seen
-  function fetch(from, middle) { // middle: where its foot is on the table
+  function fetch(from, middle, flat) { // middle: where its foot is on the table. flat: it's a sheet of paper, which goes on ahead of you and stays low, or you'd have looked down at the table by the time it came over the edge, and it'd be out of sight on the way
+    const there = flat ? 0.55 : 0.96, high = flat ? 0.35 : 1.4;
     if (from) { const [a, b, c] = from.axes, w = Math.sqrt(Math.max(0, 1 + a[0] + b[1] + c[2])) / 2; from.q = w > 0.05 ? [(b[2] - c[1]) / (4 * w), (c[0] - a[2]) / (4 * w), (a[1] - b[0]) / (4 * w), w] : STILL; } // axes: which ways its own go there
     let down = false; return Table3D.animate(1000, t => {
-      const e = part(t, 0.04, 0.96), size = from ? mix(from.size, 1, e) : 1, q = Q.slerp(from ? from.q : STILL, STILL, part(t, 0.04, 0.86)), to = from ? mixed(from.p, middle, e) : [middle[0], middle[1] + 6 * (1 - e), middle[2]]; if (from) to[1] += Math.sin(Math.PI * e) * 1.4;
-      if (t > 0.93 && !down) { down = true; Sound.box(3); } const by = { q, size, p: add(to, Q.rot(q, middle.map(v => -v * size))) }; Table3D.setCarry(t < 1 ? { stage: by, men: Table3D.parts().men.map(() => by), away: 1, around: [-7, 7].flatMap(x => [0, 4].flatMap(y => [-5, 5].map(z => add(by.p, Q.rot(q, [(middle[0] + x) * size, (middle[1] + y) * size, (middle[2] + z) * size]))))) } : null);
+      const e = part(t, flat ? 0 : 0.04, there), size = from ? mix(from.size, 1, e) : 1, q = Q.slerp(from ? from.q : STILL, STILL, part(t, 0.04, there - 0.10)), to = from ? mixed(from.p, middle, e) : [middle[0], middle[1] + 6 * (1 - e), middle[2]]; if (from) to[1] += Math.sin(Math.PI * e) * high;
+      if (t > there - 0.03 && !down) { down = true; Sound.box(3); } const by = { q, size, p: add(to, Q.rot(q, middle.map(v => -v * size))) }; Table3D.setCarry(t < 1 ? { stage: by, men: Table3D.parts().men.map(() => by), away: 1, around: [-7, 7].flatMap(x => [0, 4].flatMap(y => [-5, 5].map(z => add(by.p, Q.rot(q, [(middle[0] + x) * size, (middle[1] + y) * size, (middle[2] + z) * size]))))) } : null);
     });
   }
   const stop = () => { now = null; Table3D.setCarry(null); };

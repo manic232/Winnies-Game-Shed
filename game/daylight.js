@@ -17,8 +17,9 @@ Asia/Almaty 45 75|Asia/Tashkent 41 68|Asia/Yekaterinburg 56 60|Asia/Novosibirsk 
 Pacific/Auckland -39 175|Pacific/Fiji -18 178|Pacific/Guam 13 145`;
   const table = Object.fromEntries(PLACES.split(/[|\n]/).map(s => { const [k, lat, lon] = s.trim().split(' '); return [k, [+lat, +lon]]; }));
 
+  let zone = '', asked = -Infinity; // which one this computer's in. It's slow to ask, and it's wanted many times in every picture, so it's only done once a minute
   function place(now) {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (performance.now() - asked > 60000) { asked = performance.now(); zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }
     if (table[zone]) return table[zone];
     // Somewhere not listed: the clock gives the longitude, and summer time tells north from south.
     const jan = -new Date(now.getFullYear(), 0, 1).getTimezoneOffset(), jul = -new Date(now.getFullYear(), 6, 1).getTimezoneOffset();
@@ -50,9 +51,16 @@ Pacific/Auckland -39 175|Pacific/Fiji -18 178|Pacific/Guam 13 145`;
     }
     return from ? { from, to: null } : 'day';
   }
+  // How far round from the sun the moon is, in degrees: 0 at new moon, 90 at the first half moon, 180 when it's full and 270 at the last half. Good to about a degree, and it moves 12 of them in a day.
+  function round(when) {
+    const n = when / 86400000 - 10957.5, d = 297.850 + 12.19074912 * n, m = 134.963 + 13.06499295 * n;
+    return ((d + 6.289 * sin(m) - 2.100 * sin(357.528 + 0.9856003 * n) + 1.274 * sin(2 * d - m) + 0.658 * sin(2 * d) + 0.214 * sin(2 * m)) % 360 + 360) % 360;
+  }
+  // The same for tonight, as it is at nine o'clock, so that it only changes once a day, at noon, when there's no moon to be seen.
+  function moon(now = api.now()) { const t = new Date(+now - 12 * 3600000); return Math.round(round(+new Date(t.getFullYear(), t.getMonth(), t.getDate(), 21))) % 360; }
   // A few days of the year are different in the shed: see shed.js.
   function special(now = api.now()) { const m = now.getMonth() + 1, d = now.getDate(); return m === 12 ? 'christmas' : m === 11 && d === 5 ? 'bonfire' : m === 10 && d === 31 ? 'halloween' : m === 4 && d === 23 ? 'george' : m === 2 && d === 14 ? 'valentine' : ''; }
   // Everything that depends on the date or the time asks now(), and light() says how dark to make it for the Lighting setting.
-  const api = { now: () => new Date(), light: how => how === 'auto' ? evening() : how === 'on' ? 1 : 0, evening, tonight, height, place, special };
+  const api = { now: () => new Date(), light: how => how === 'auto' ? evening() : how === 'on' ? 1 : 0, evening, tonight, height, place, special, moon };
   return api;
 })();

@@ -100,7 +100,7 @@ void main() {
   } else { base = vec3(0.042, 0.026, 0.015) * (0.6 + 0.9 * noise(vAt.xz * 160.0)); ao = 0.35; shine = 0.0; }
   float l = lit(vW), turned = dot(n, L), ndl = max(turned, 0.0), sh = eased(past(vW + n * 0.004 * uFoot_, 0.0045, 0.0022)); vec3 H = normalize(L - rd), R = reflect(rd, n);
   vec3 c = base * (keyLight() * ndl * sh * l * 0.78 + ambient() * ao * (0.55 + 0.45 * l)); c += base * vec3(1.5, 1.35, 0.5) * keyLight() * thin * max(-turned, 0.0) * past(vW - n * 0.004 * uFoot_, 0.006, 0.0022) * l * 0.6; // light coming through a leaf from behind
-  float edge = pow(1.0 - max(dot(n, -rd), 0.0), 4.0); vec3 around = mix(vec3(0.10, 0.09, 0.08), mix(vec3(0.95, 1.00, 1.08), vec3(0.95, 0.62, 0.32), uEve), smoothstep(-0.1, 0.95, dot(R, L))); c += around * shine * ao * (0.035 + 0.22 * edge) * (0.35 + 0.65 * l);
+  float edge = pow(1.0 - max(dot(n, -rd), 0.0), 4.0); vec3 around = mix(vec3(0.10, 0.09, 0.08), mix(vec3(0.95, 1.00, 1.08), vec3(0.95, 0.62, 0.32), uEve), smoothstep(-0.1, 0.95, dot(R, L))) * uMoonlit; c += around * shine * ao * (0.035 + 0.22 * edge) * (0.35 + 0.65 * l);
   c += keyLight() * l * sh * pow(max(dot(n, H), 0.0), tight) * 0.085 * shine;
   vec3 p = (vW - uCam) * uWay; vec2 v = ((uMid + uLens * p.xy / p.z) / uSize - 0.5) * 2.0; o = vec4(finish(c * (1.0 - 0.30 * smoothstep(0.45, 1.35, length(v * vec2(0.85, 0.9))))), 1.0);
 }`;

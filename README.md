@@ -1,6 +1,6 @@
 # Winnie's Game Shed
 
-**v1.3**
+**v1.4**
 
 A collection of tabletop games. There are twelve:
 
@@ -19,15 +19,15 @@ A collection of tabletop games. There are twelve:
 
 > **100% AI-generated.** All of the code, graphics and built-in sounds in this project were made by Claude (an AI by Anthropic), directed and tested by Michael Winn. The only exceptions are the background recordings of the seasons and the rain, which are by real people. They're named in `Read me.txt` in the `sounds` folder.
 
-## Is this AI slop?
+## Oh no! more AI slop?
 
-No! I know that plenty of people see "made by AI" and stop reading, and I understand why, because there's a lot of lazy stuff about. This isn't that. The AI wrote the code, but the ideas and the decisions are mine, and a great deal of care went into getting it right.
+AI yes, slop absolutely Not! I know that plenty of people see "made by AI" and stop reading, and I get it, there's a lot of lazy stuff about. This isn't that. The AI wrote the code, but the ideas and the decisions are mine, and a great deal of care went into getting it right.
 
 The AI did get things wrong, and I didn't just shrug and leave them. I played it, wrote down everything that looked or felt off, and sent it back: more than twenty long lists of notes so far. When words weren't enough, I had it study pictures and videos of how real things look and move. For example:
 
 - **The Newton's cradle.** The first few tries didn't swing like a real one. So I measured the one I have at home, filmed it with one, two and then three balls raised, and had the AI match the movement to my videos.
-- **The spider.** Its legs didn't move like a spider's. I found a video of a real one walking, partly in slow motion, and its whole walk was reworked from that. The birds outside the window had the same treatment, right down to their wingbeats.
-- **The weather.** It doesn't just switch the rain on. The light goes dull first, over the village, in the shed and on the table you're playing at, and the shadows soften. Then the first drops fall. Afterwards it brightens up again little by little. Daylight comes from working out where the sun really is, for the date and roughly where you are.
+- **The spider.** Its legs didn't move like a spider's. I found a video of a realistic 3D rendering of one walking, partly in slow motion, and its whole walk was reworked from that. The birds outside the window had the same treatment, right down to their wingbeats.
+- **The weather.** It doesn't just switch the rain on. The light goes dull first, over the village, in the shed and on the table you're playing at, and the shadows soften. Then the first drops fall. Afterwards it brightens up again little by little. The lamp comes on by itself as it gets dark. Daylight comes from working out where the sun really is, for the date and roughly where you are.
 
 I've thoroughly tested everything myself, and before each release every game is also played right through, by day and by lamplight, to catch anything I've missed.
 
@@ -41,7 +41,7 @@ The whole reason for making this was realism. Most computer versions of these ga
 
 So **every kind of help is off to start with.** Draughts is a good example. If you can take a piece, you have to, but nobody points it out. If you try to move something else, you're only told that there's a piece to take somewhere, and it's up to you to find it. In Dominoes you have to spot for yourself that you can't go, in Letter Grid nobody checks your spelling, and in Mahjong you aren't told when you've run out of pairs.
 
-If you'd like some help, perhaps while you're learning a game, it's all there in that game's **Settings** for you to turn on: showing where you can move, taking moves back, or a few hints. See [Settings](#settings).
+If you'd like some help, perhaps while you're learning a game, it's all there for you to turn on: showing where you can move, taking moves back, or a few hints. You choose all of it before a game starts, and then it's fixed until the game's over. See [Settings](#settings).
 
 ## The shed
 
@@ -49,7 +49,7 @@ The Game Shed isn't just a menu. It's a place, and it gets on with its own life 
 
 - **The seasons turn.** There's a sleepy English village outside the window, and it changes month by month: bare branches and the first buds, blossom, full summer green, leaves turning and blowing about, then snow. It follows the real date, and south of the equator the seasons are the other way round, as they should be.
 - **The weather comes and goes.** Mostly it's dry, but now and then the sky clouds over, a shower comes across and the glass is covered in raindrops. It goes dull first, in the shed as well as outside, and stays dull while it lasts, and the light slowly comes back once it clears up. In winter it snows instead, and from December to February it's a grey sort of light even when it's dry. In the colder months there's smoke from the chimneys too.
-- **The day passes.** Daylight fades around the time the sun really sets where you are, earlier in winter and later in summer. The windows in the village light up and the lamp comes on over the table. In the morning it all goes back again. In the summer months the daylight’s a touch warmer. The clock on the wall tells the right time.
+- **The day passes.** Daylight fades around the time the sun really sets where you are, earlier in winter and later in summer. The windows in the village light up and the lamp comes on over the table. In the morning it all goes back again. The colour of the daylight changes through the year too: cool in March, golden in summer, warmest of all in October, and grey in winter. At night the moon outside is the same shape as the real one. The clock on the wall tells the right time.
 - **It's lived in.** Things are never put back in quite the same place, so the shed's a little different each time you open it. There's a mug of something hot steaming on the table, dead leaves have blown in, and the spider goes for a wander when it feels like it.
 - **Some days are special.** Come back at different times of the year and keep your eyes open. We won't say when, or what to look for.
 
@@ -82,7 +82,7 @@ The Game Shed isn't just a menu. It's a place, and it gets on with its own life 
 
 Download the zip file from [Releases](https://github.com/manic232/Winnies-Game-Shed/releases) and extract all of it to a folder of your own. Windows may check with you before opening the game the first time, because it came from the internet: if it says that it protected your PC, choose **More info** and then **Run anyway**.
 
-Double-click **`Winnie's Game Shed.exe`**. It opens the Game Shed in its own window using Microsoft Edge, which comes with Windows. Nothing needs installing, and everything works offline except playing a friend online and checking for updates.
+Double-click **`Winnie's Game Shed.exe`**. It opens the Game Shed in its own window using Microsoft Edge, which comes with Windows. Nothing needs installing, and everything works offline except playing a friend online and checking for updates. On a laptop with two graphics chips, it asks Edge to use the faster one.
 
 You can also open `game/index.html` in any up-to-date browser, but the scores are then kept by that browser. Use the `.exe` every time to keep them in one place.
 
@@ -92,13 +92,13 @@ Players, scores and settings are kept in the `saves` folder beside the `.exe`, s
 
 The size and place of the window are kept there too, if you turn on **Remember the window's size and position**.
 
-While you play, Edge works in a temporary folder (`%TEMP%\Winnies-Game-Shed-playing`). Closing the window copies the save back and deletes that folder. If the PC goes off mid-game, the next start picks up where you were. Don't play on two PCs at once from the same synced folder: the last one to close replaces the other's save.
+While you play, Edge works in a temporary folder (`%TEMP%\Winnies-Game-Shed-playing`). Closing the window copies the save back and deletes that folder. Only what Edge has worked out for your graphics card is kept, in `%TEMP%\Winnies-Game-Shed-graphics`, so the shed opens much faster after the first time. **Clear cache**, under **Settings** and then **General**, deletes it as you close the game, if anything ever looks wrong. The next start is then a slower one. If the PC goes off mid-game, the next start picks up where you were. Don't play on two PCs at once from the same synced folder: the last one to close replaces the other's save.
 
 The first screen is the inside of the shed, looking towards one corner, with the games in their boxes on a shelf. (It's laid out the same whatever the size of the window, and the whole of it is made bigger or smaller to fit. The window won't stay smaller than about 1280 × 720, so there's always enough room to read it.) Point at a box and it comes forward a little; click it to play. If it isn't on the table already, its box is brought over, opened and unpacked. While a game's on the table its box is off the shelf, leaning against the wall underneath. The card where it stood says how the game's going and has its **Settings**. There's a dartboard on the wall, a card table and two stools under the window, with a steaming mug of coffee on the go, a waste paper basket, a lamp hanging over it, a small electric heater that's on in autumn and winter, and a rug on the floor. The calendar beside the window shows today's date, with a different game for each month. Posters from old tournaments and notes about the games are pinned to the walls, and the clock above the window tells the right time. The last game you played is set out on the table, just as you left it: click the game or the table to walk over and carry on. You play right there, with the rest of the shed still round you. A spider lives in the cobweb in the corner, and goes for a wander every minute or two. (It stays at home if Windows is set to show fewer animations, and **Arachnophobia mode** gets rid of it.) Nothing is put back in quite the same place, so each time you start the games are in a different order and a little crooked on the shelf, there are different posters and notes on the walls, and the darts, the mug, the stools, the basket and the leaves on the floor have moved. The window looks out over a village that changes with the seasons: blossom in spring, flowers in summer, turning leaves in autumn and snow in winter. Every so often it rains, or snows in winter, and clears up again. By day a bird or two might fly over, and after dark the cottages light up (see **Lighting**). The boxes are all the same size, and go onto more shelves as games are added. **Leave table** brings you back.
 
 **Rules**, at the top of every game, is written for someone who's never played it. It covers what everything's called, how a turn goes, how the game ends and how it's scored, with pictures and examples. It opens as wide as it needs to, and when it still doesn't all fit, the buttons at the top jump to each part.
 
-**Reset**, beside **Exit** on the first screen, puts the Game Shed back to how it was when you first got it, after asking you to confirm. It ends every game, clears the players, scores and results, and puts every setting back.
+There are three resets under **Settings** on the first screen, in the **General** tab, and each asks you to confirm. One that has nothing to put back is greyed out. **Reset settings** puts all the general and game settings back to how they were at the start, and keeps your scores, results and players. **Reset the shed** puts back everything you've changed in **Customise your shed**. **Reset everything** ends every game, clears the players, scores and results, and puts every setting back, but leaves the shed as you've arranged it.
 
 ## Playing Five Dice
 
@@ -116,7 +116,7 @@ The first screen is the inside of the shed, looking towards one corner, with the
 - **Drag a piece** to the square you want, or **click the piece** and then **the square**. Click the piece again, or press Esc, to put it down.
 - When you can take several pieces in a row, go straight to the last square to make all the jumps at once. If the way forks, you choose as you go.
 - **If you can take a piece, you have to.** You can choose which one.
-- **Spot captures yourself**, under **New game**, is how you'd play with a real board, and is on to start with. You're not told when there's a piece to take, and you make every jump one at a time. If you miss one, the move isn't allowed and you have to look again. It can't be changed during a game.
+- **Spot captures yourself**, in **Settings**, is how you'd play with a real board, and is on to start with. You're not told when there's a piece to take, and you make every jump one at a time. If you miss one, the move isn't allowed and you have to look again.
 - Pieces that are taken get tossed beside the board. Where they land is simulated, so they flip, lean on each other and knock the pile about. Each player's pile is on their own right.
 - A piece that reaches the far side becomes a king. Another piece of its colour goes on top, crown side up, taken from the other player's pile if there's one there. Every piece has a crown on its underside, so some show in the piles too.
 - The slip of paper in the corner shows whose turn it is and how many pieces each side has taken.
@@ -156,7 +156,7 @@ The first screen is the inside of the shed, looking towards one corner, with the
 - **Click a peg** to pick it up, then click the hole it should jump to. You can also **drag** it there. Click it again, or press Esc, to put it back.
 - A peg jumps over the one next to it, into the empty hole straight after, and the one it jumped over comes off the board. The game ends when nothing can jump. One peg left means you've solved it.
 - Under **New game**, choose one of 14 boards: Classic, Star, Pyramid, Trapezoid, Square, European, Cross, Asymmetric, Rhombus, German, Triangle, Diamond, Snowflake or Hexagonal. Every one of them can be solved.
-- **Finish in the circled hole** makes it harder: the last peg has to end up in the hole with a circle round it.
+- **Finish in the circled hole**, in **Settings**, makes it harder: the last peg has to end up in the hole with a circle round it.
 - The slip of paper in the corner shows how many pegs are left, and your best so far on that board.
 - Pegs you've jumped over are thrown to one side of the board, and knock about any already lying there.
 - **Give up** ends a game early. **Play again** starts the same board again.
@@ -171,9 +171,9 @@ The first screen is the inside of the shed, looking towards one corner, with the
   - **All Fives**: you score when the ends add up to a multiple of five, and the first double can be played on from all four sides.
   - **Cross**: the first five dominoes make a cross, and then there are four ends to play on.
   - **Matador**: numbers that touch have to add up to seven instead of matching.
-- **Just one round** makes a quick game. Otherwise you play round after round until someone has enough points.
-- **Place them yourself** is how you'd play with real dominoes, and is on to start with. Nothing lights up and nothing goes down by itself: you pick up any domino and put it at the end you think it goes, and it won't stay there if it doesn't fit. You also have to spot when you can't go, and take a spare one or knock. It can't be changed during a game.
-- **Play in pairs** is for four players. Partners sit across the table from each other and share a score.
+- **Just one round**, in **Settings**, makes a quick game. Otherwise you play round after round until someone has enough points.
+- **Place them yourself** is how you'd play with real dominoes, and is on to start with. Nothing lights up and nothing goes down by itself: you pick up any domino and put it at the end you think it goes, and it won't stay there if it doesn't fit. You also have to spot when you can't go, and take a spare one or knock. If you'd like some help, turn it off in **Settings** before you start.
+- **Play in pairs**, in **Settings**, is for four players. Partners sit across the table from each other and share a score.
 - When two or more people play on the same PC, everyone's dominoes stay hidden until the next player clicks to show theirs.
 - The slip of paper in the corner shows how many dominoes each player has left, and the score.
 - **Rules** explains all six games. **End game** stops one early, and it won't count.
@@ -185,8 +185,8 @@ The first screen is the inside of the shed, looking towards one corner, with the
 - **Click a checker** and then where it should go, or **drag** it. It can use one of your numbers, or both in one go if there's somewhere to land on the way.
 - A die goes back to the tray on the left when you've used it, so the ones on the board are what you still have to play.
 - **Take it back** undoes your moves one at a time until you press **Done**, as you could on a real board. Once you've pressed it, they stay.
-- **Length**, under **New game**, is one game, or the first to 3, 5 or 7 points. A win is worth 1 point, a gammon 2 and a backgammon 3.
-- **Doubling cube** is for longer matches and is off to start with. Before rolling, you can offer to play for twice as much. The other player has to take it or give up that game.
+- **Length**, in **Settings**, is one game, or the first to 3, 5 or 7 points. A win is worth 1 point, a gammon 2 and a backgammon 3.
+- **Doubling cube**, also in **Settings**, is for longer matches and is off to start with. Before rolling, you can offer to play for twice as much. The other player has to take it or give up that game.
 - The slip of paper in the corner shows how far each player still has to go, and the score of the match.
 - **Resign** gives the game or match to the other player.
 
@@ -196,8 +196,8 @@ The first screen is the inside of the shed, looking towards one corner, with the
 - Now and then, as in Five Dice, the die bounces out of the tray. It still counts.
 - Ladders take you up and snakes take you down, if you stop on the end of one. The counter does that part by itself.
 - Each player's counter can be any of the plain colours and materials. Pick them under **New game** or, at any time, under **Table style**. If you pick someone else's, you swap.
-- **Finishing**, under **New game**, is what happens when you roll more than you need to reach 100: you stay where you are, go back by the extra, or finish anyway.
-- **Another throw for a six** is under **New game** too, and is off to start with.
+- **Finishing**, in **Settings**, is what happens when you roll more than you need to reach 100: you stay where you are, go back by the extra, or finish anyway.
+- **Another throw for a six** is in **Settings** too, and is off to start with.
 - **Play again** gives the first turn to the next player. **End game** stops one early, and it won't count.
 
 ## Playing Battle at Sea
@@ -205,7 +205,7 @@ The first screen is the inside of the shed, looking towards one corner, with the
 - **Put your ships out** on the flat part of the board, in front of you. They wait on the table beside it. **Click** one to pick it up and click again to put it down, or **drag** it. R, the middle or right mouse button, the wheel or **Turn it round** gives it a quarter turn, so it can point any of four ways. **Put them anywhere** sets them all out for you. Press **Ready** when you're happy.
 - **Click a place on the upright part** to fire at it. A peg from the pile at your side of the board goes into the hole, red for a hit and white for a miss, and you're told when you sink something.
 - When two people are playing, ships are hidden between turns. Press **Show my fleet** to check on yours.
-- **Another shot after a hit**, under **New game**, lets you keep firing until you miss. It's off to start with.
+- **Another shot after a hit**, in **Settings**, lets you keep firing until you miss. It's off to start with.
 - The slip of paper in the corner shows how many ships each player has left, which have been sunk, and how many shots have been fired.
 - When a game ends you can see where everything was. **Play again** lets the other player fire first, and **Resign** gives them the game.
 
@@ -292,7 +292,7 @@ Every game for two or more can be played with a friend who's at another computer
 
 ## Table style
 
-Every game has the same six woods to choose from: oak, walnut, mahogany, pine, maple and ebony. They're there for tables, dice trays, boards, frames and pieces, so everything can match. Every game is played on the same table, the one in the shed. Its top can be any of those, or a cloth in one of eight colours, and its edge and legs, and the stools, can be any of them too. Changing it in one game changes it in all of them, and it's in **General settings** too. The rest depends on the game:
+Every game has the same six woods to choose from: oak, walnut, mahogany, pine, maple and ebony. They're there for tables, dice trays, boards, frames and pieces, so everything can match. Every game is played on the same table, the one in the shed. Its top can be any of those, or a cloth in one of eight colours, and its edge and legs, and the stools, can be any of them too. Changing it in one game changes it in all of them, and it's in the shed's own **Settings** too, under **Appearance**. The rest depends on the game:
 
 - **Five Dice**: the felt colour, and what the dice trays are made of.
 - **Draughts**: the board (10 choices: pairs of the woods, or printed in colour), its frame, and the dark and light pieces.
@@ -313,21 +313,23 @@ Changes show on the table straight away. **Done** keeps them, and **Cancel** or 
 
 ## Settings
 
-Everything starts off set to how you'd play in real life, so anything that helps you or does part of the job for you is off until you turn it on. Each game has its own **Settings**, both on the first screen and while you play. The ones that every game shares are in **General settings**, on the first screen (**Leave table** takes you there).
+Everything starts off set to how you'd play in real life, so anything that helps you or does part of the job for you is off until you turn it on. Each game has its own **Settings**, both on the first screen and while you play. The ones that every game shares are under the **Settings** button below the sign on the first screen, in tabs (**Leave table** takes you there).
+
+Everything you can choose about how a game's played is in its **Settings**. The **Who's playing?** window that opens before a game has a **Game settings** button, which takes you to the same place. They're in two parts. The ones under **Setup Options** can't be changed once a game's under way. They're how long the game is, any special rules, and everything that helps you play: undo, hints, showing where you can move, and telling you when you're stuck. If you press **New game**, you can change them there for the next one. The rest, under **Anytime Options**, are about how it looks and how you handle the pieces, and can be changed whenever you like.
 
 Five Dice:
 
 - **Show possible scores** (off): pencils in what each open box would score.
 - **Show running totals** (on): adds up the totals as you go. When off, they're filled in at the end.
 - **Allow undo** (off): a player can take back the box they just filled in, until the next roll.
-- **Allow hints** (off): adds a button that points out something good to do. You still have to do it yourself. Each player gets three in a game and no more, and the results say how many they had. Every game has this but Snakes and Ladders, Battle at Sea and Letter Grid, and there are none when you're playing a friend online.
+- **Allow hints** (off): adds a button that points out something good to do. You still have to do it yourself. Each player gets three in a game and no more, and the results say how many they had. Every game has this but Snakes and Ladders, and there are none when you're playing a friend online.
 
 Draughts:
 
-- **Spot captures yourself** (on): the same choice as under **New game**. When it's on, **Show possible moves** isn't used.
+- **Spot captures yourself** (on): you're not told when there's a piece to take. When it's on, **Show possible moves** isn't used.
 - **Show possible moves** (off): lights up the pieces you can move, and where the one you've picked up can go.
 - **Swap sides each game** (on): **Play again** gives each player the other pieces.
-- **Allow undo** (off): a player can take back their last move, and the computer's reply to it. If you turn it on during a game, it works from your next move.
+- **Allow undo** (off): a player can take back their last move, and the computer's reply to it.
 - **Allow hints** (off): the same as in Five Dice.
 
 Reversi:
@@ -355,13 +357,16 @@ Chess:
 
 Peg Solitaire:
 
+- **Finish in the circled hole** (off): the last peg has to end up in the hole with a circle round it.
 - **Show possible jumps** (off): lights up the pegs that can jump, and where the one you've picked up can go.
 - **Allow undo** (off): takes back your jumps one at a time, right to the start.
 - **Allow hints** (off): the same as in Five Dice, if there's still a way to finish that it can find.
 
 Dominoes:
 
-- **Place them yourself** (on): the same choice as under **New game**. When it's on, **Show what you can play** isn't used.
+- **Just one round** (off): a quick game, instead of playing until someone reaches the score that wins it.
+- **Play in pairs** (off): four players make two pairs.
+- **Place them yourself** (on): you put each one where you think it goes. When it's on, **Show what you can play** isn't used.
 - **Show what you can play** (off): lights up the dominoes that fit somewhere.
 - **Tell me when I can't go** (off): when you're placing them yourself, says so if nothing fits.
 - **Hide dominoes between turns** (on): when two or more people are playing, keeps each player's dominoes turned away until they ask to see them.
@@ -370,17 +375,26 @@ Dominoes:
 
 Backgammon:
 
-- **Show where you can move** (off): lights up the checkers that can move, and where the one you've picked up can go. Handy while you're learning. It's under **New game** as well.
+- **Length** (one game): or the first to 3, 5 or 7 points.
+- **Doubling cube** (off): in a longer match, you can offer to play for twice as much.
+- **Show where you can move** (off): lights up the checkers that can move, and where the one you've picked up can go. Handy while you're learning.
+- **Allow undo** (off): takes back your last turn, and anything the computer did after it. If that means rolling again, the dice may well come up differently.
 - **Allow hints** (off): the same as in Five Dice.
 
 Snakes and Ladders:
 
+- **Finishing** (exact number only): what happens when you roll more than you need to reach 100.
+- **Another throw for a six** (off): anyone who rolls a six goes again.
 - **Move counters for me** (off): after you roll, your counter goes to the right square by itself.
+- **Allow undo** (off): takes back your last throw, and any after it.
 
 Battle at Sea:
 
+- **Another shot after a hit** (off): you keep firing until you miss.
 - **Hide ships between turns** (on): when two people are playing, keeps each player's ships out of sight until they ask to see them.
 - **Take sunk ships off the board** (on): a ship that's been sunk is lifted out and laid beside the board, as the printed rules say. The red pegs on the upright part stay where they are, so you can see where it was, and turn a duller red so they don't look like hits on a ship that's still afloat. When off, the ship stays put as well.
+- **Allow undo** (off): takes back your last shot, and the computer's reply to it.
+- **Allow hints** (off): the same as in Five Dice. It points out a good place to fire, going only by the pegs you can see.
 
 Mahjong:
 
@@ -391,13 +405,15 @@ Mahjong:
 
 Letter Grid:
 
-- **Only allow real words** (off): looks up every word before it goes down, so there's nothing to challenge. It can't be changed during a game.
-- **No penalty for a wrong challenge** (off): challenging a real word doesn't cost you your turn. It can't be changed during a game.
+- **Only allow real words** (off): looks up every word before it goes down, so there's nothing to challenge.
+- **No penalty for a wrong challenge** (off): challenging a real word doesn't cost you your turn.
 - **Show the score before you play** (off): adds it up while you're putting the letters down.
 - **Tell me when I can't go** (off): says so when there's no word you could make.
+- **Allow undo** (off): takes back your last turn, and any after it.
+- **Allow hints** (off): the same as in Five Dice, but it only lights up some of your letters and the squares they could go on. What the word is, you'll have to work out.
 - **Hide letters between turns** (on): when two or more people are playing, keeps each player's letters turned away until they ask to see them.
 
-General settings:
+The shed's own settings, which are in five tabs (**Appearance**, **View**, **Sound**, **General** and **Updates**):
 
 - **Viewing angle** (medium): **Top down view**, **Lower view** or **Higher view**, at the top of most games, changes it while you play. **Low** is how you'd see the game sitting at the table, which makes dominoes that are standing up easier to read. **Medium** looks down from higher up. **Top down** looks straight down on it, in the games where that works: Draughts, Reversi, Backgammon, Snakes and Ladders, Dominoes, Letter Grid, Mahjong and Peg Solitaire. Your dominoes or letters lie flat so you can read them, and the other games use **Medium**.
 - **Starting view** (zoomed out): how close you are when a game opens. **Zoom out** or **Zoom in**, at the top of every game, changes it while you play, so you can see the whole table.
@@ -405,15 +421,16 @@ General settings:
 - **Remember each game's view** (off): every game opens at the angle and zoom you last used for it, so chess can be low and close while Mahjong is seen from above. **Viewing angle** and **Starting view** can't be changed while it's on, and a game you haven't changed yet goes by those.
 - **Lighting** (by time of day): daylight, or warm lamplight in the shed and over the table. You can have either of them always, but **By time of day** follows the sun outside: the light fades in around sunset and out again around sunrise, earlier in winter and later in summer. It works out roughly where you are from the PC's time zone, without going online.
 - **Weather** (as it comes): mostly dry, with a shower now and then, or snow in winter. You can also keep it dry, or have it rain or snow all the time.
-- **Used appearance** (on): dented corners on the games' boxes, coffee stains and cup rings (but never on the boards or their slips of paper, which get scuffs), small tears in both felts, knocks on the trays and the boards' frames (dents and digs), scuffs on the squares, tiny nicks in the dice, pieces and discs, years of handling (grubby patches on pale pieces and boards, the shine rubbed off dark ones, and some more than others), and folds, stains and a turned-down corner on the paper. In the shed, the walls are weathered and damp near the floor, with a few holes from darts that missed. The dartboard is full of holes, the card table is faded and stained, the paint on the sign is flaking, the lamp's rusty, the rug's threadbare, the posters and notes are yellow and torn, and leaves and mud have come in on people's boots. Each new game starts a different sheet. When off, the sheet is clean.
-- **Picture quality** (high): how finely the shed and the games are drawn. If they're slow or jerky on your computer, **Medium** or **Low** is a little softer, but much less work for it.
+- **Aged look** (on): dented corners on the games' boxes, coffee stains and cup rings (but never on the boards or their slips of paper, which get scuffs), small tears in both felts, knocks on the trays and the boards' frames (dents and digs), scuffs on the squares, tiny nicks in the dice, pieces and discs, years of handling (grubby patches on pale pieces and boards, the shine rubbed off dark ones, and some more than others), and folds, stains and a turned-down corner on the paper. In the shed, the walls are weathered and damp near the floor, with a few holes from darts that missed. The dartboard is full of holes, the card table is faded and stained, the paint on the sign is flaking, the lamp's rusty, the rug's threadbare, the posters and notes are yellow and torn, and leaves and mud have come in on people's boots. Each new game starts a different sheet. When off, the sheet is clean.
+- **Picture quality** (high): how finely the shed and the games are drawn. If they're slow or jerky on your computer, **Medium** or **Low** is a little softer, but much less work for it. If your graphics card isn't being used at all, which is very slow, the game tells you when it opens, with what usually puts it right.
 - **Always at full sharpness** (off): for faster computers. Usually the picture's a little rougher while the view's moving, as when you go to a table or zoom in and out, so that it moves smoothly. This keeps it sharp all the way.
 - **Customise your shed**: lets you drag things about in the shed, resize them with the mouse wheel, and turn them, though not through anything solid. Most things have a width and a depth (or a height) of their own. They change together, until you untick **Keep its shape**. A few things take turns through the year, and you can choose which of them you see while you arrange it. The posters and notes are different each time you visit, but you can choose one, and tick **Always hang this one here** to keep it. The weather waits until you've finished. The village outside can be zoomed in or out. Whatever you move stays there every time, and everything else is still left somewhere a little different. Untick **Show in the shed** to put away anything you'd rather do without, such as the clock, the rug, the spider or the cardboard boxes. **Put this one back** and **Reset to defaults** undo it. **Copy layout** and **Paste layout** let you keep a layout, or send it to a friend. The **Reset** button in the shed doesn't change it.
 - **Arachnophobia mode** (off): keeps the spider out of the shed. Only its cobweb is left. If you've put the spider away in **Customise your shed**, there's nothing for this to do.
 - **Master volume** (80%): how loud everything in the Game Shed is.
-- **Game sounds** (100%): just the sounds the games make, such as pieces being moved, taken and tossed aside.
+- **Game sounds** (50%): just the sounds the games make, such as pieces being moved, taken and tossed aside.
 - **Background sound** (on): quietly plays a recording of the season, and of the rain when there is any. See below.
 - **Ask before exiting** (on): checks before the Game Shed closes, whether you press **Exit** or the X in the corner of the window.
+- **Graphics cache**: what's kept to make the shed open quickly. **Clear cache** deletes it when you close the game, and it's made again next time. This is only there when you start the game with its .exe.
 - **Full screen** (off): fills the display at its native resolution, as a borderless window. F11 does the same. To leave, move the mouse to the top of the screen and click the button there, or hold Esc.
 - **Remember the window's size and position** (off): opens the Game Shed the size you left it, and in the same place. When off, it opens at its usual size in the middle of the screen every time.
 - **Start in full screen** (off): goes full screen every time you open the Game Shed. If you open `game/index.html` in a browser yourself, it has to wait for your first click.
@@ -430,7 +447,7 @@ The recordings are in the `sounds` folder. To use your own instead, put them the
 
 You don't need all three, and you can turn them off with **Background sound**. The seasons follow the date and where you are in the world. The sound carries on from the shed into every game and back again, without starting over. The recordings for the seasons fade away as night falls and come back in the morning, because the village is asleep. The rain doesn't: day or night, it plays at the volume you've set for it. MP3, OGG, WAV, M4A, FLAC and Opus files work.
 
-The end of a recording fades into its start, so it doesn't need to be made to loop. Each one has its own volume, under **General settings**: one for spring and summer, one for autumn and winter, and one for the rain. You hear the season's own recording, or the rain, for a moment while you set it, even after dark or when it's dry, so you can get the mix right. The slider for the other half of the year does nothing until its time comes, and says so. A file you add while playing is noticed when you open **General settings**.
+The end of a recording fades into its start, so it doesn't need to be made to loop. Each one has its own volume, under **Settings** and then **Sound**: one for spring and summer, one for autumn and winter, and one for the rain. You hear the season's own recording, or the rain, for a moment while you set it, even after dark or when it's dry, so you can get the mix right. The slider for the other half of the year does nothing until its time comes, and says so. A file you add while playing is noticed when you open **Settings**.
 
 [Freesound](https://freesound.org/) has free recordings, and there's a shortcut to it in the folder. Each has its own licence, so check it before sharing a copy of the game with your own recordings in it. The ones that come with the game belong to the people who made them, and the game's own licence doesn't cover them. `Read me.txt` in the folder says who they are and what their licences are.
 
@@ -494,6 +511,7 @@ Scores are stored only in the game's `saves` folder.
 | `game/spider.js` | The spider in the cobweb |
 | `game/rearrange.js` | **Customise your shed**, for moving, resizing and turning the things in it |
 | `game/updates.js` | Looks for a newer version of the game |
+| `game/graphics.js` | Asks for the faster graphics chip, and says so if the graphics card isn't being used |
 | `game/litter.js` | The leaves and mud on the shed floor |
 | `game/pinups.js` | The posters and notes on the shed walls, the rug and the clock's face |
 | `game/computer.js` | The ten computer opponents, and how they play Five Dice |
@@ -532,6 +550,7 @@ Scores are stored only in the game's `saves` folder.
 | `game/lettersboard.js` | The shapes of its board, letters, racks and bag |
 | `game/letters.js` | A game of Letter Grid |
 | `game/hints.js` | The hints, for anyone who's turned them on |
+| `game/undo.js` | Taking back a move in the games that don't do it for themselves |
 | `game/pointer.js` | The mouse pointers: one for the shed, and a hand for the games |
 | `game/thinking.js` | Lets the computer players in all of those think in the background |
 | `game/toss.js` | How the taken pieces tumble beside the board |

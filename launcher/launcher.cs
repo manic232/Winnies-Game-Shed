@@ -5,7 +5,8 @@
 // Portable: players, scores and settings are kept in the "saves" folder beside the program, so the whole folder can be
 // moved or copied to another PC. While you play, Edge works in a temporary folder. When the window closes, the save is
 // copied back here and the temporary folder is deleted. If the PC goes off in the middle of a game, the next start picks up
-// from that folder. The size and place of the window are kept too, in "window.txt", unless that's been turned off in the settings.
+// from that folder. What Edge has worked out for the graphics card is kept in a temporary folder of its own, or it would all have
+// to be done again each time, and the shed would take more than twice as long to open. The size and place of the window are kept too, in "window.txt", unless that's been turned off in the settings.
 //
 // It's built with the compiler that comes with Windows, which knows C# up to version 5. In this folder:
 //   C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /optimize /win32icon:icon.ico /win32manifest:launcher.manifest "/out:..\Winnie's Game Shed.exe" launcher.cs
@@ -33,6 +34,8 @@ static class Launcher
     static readonly string Here = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Saves = Path.Combine(Here, "saves");
     static readonly string Work = Path.Combine(Folder("TEMP"), "Winnies-Game-Shed-playing");
+    static readonly string Graphics = Path.Combine(Folder("TEMP"), "Winnies-Game-Shed-graphics"); // it can be deleted at any time, and only makes the next start a slow one
+    static readonly string[] Ready = { "GPUPersistentCache", "ShaderCache", "GrShaderCache", @"Default\GPUCache" }; // where Edge keeps it
     static string size = Middle(1440, 900);
 
     // The game opens in the middle of the screen, unless it's to be put back where it was. Edge wants its own units, which are bigger than dots on most screens.
@@ -99,7 +102,8 @@ static class Launcher
         var watch = new Thread(Watch); watch.IsBackground = true; watch.Start();
         var start = new ProcessStartInfo(edge, "--app=\"file:///" + page + "#exe\" --user-data-dir=\"" + Work +
             "\" --no-first-run --no-default-browser-check --disable-sync --disable-component-update" +
-            " --disable-background-networking --disable-background-mode --disable-features=HardwareMediaKeyHandling" + size);
+            " --disable-background-networking --disable-background-mode --disable-features=HardwareMediaKeyHandling" +
+            " --force_high_performance_gpu" + size); // on a laptop with two graphics chips, it uses the faster one
         start.UseShellExecute = false;
         // Edge sometimes hands over to another copy of itself as it starts, and the first one ends. So this goes by the folder
         // being in use, and not only by the program that was started.
@@ -138,9 +142,12 @@ static class Launcher
     }
     static bool Ours(IntPtr window)
     {
-        if (Text(window, true) != "Chrome_WidgetWin_1") return false;
-        string name = Text(window, false);
-        return name.StartsWith("Winnie") && !name.EndsWith("Edge"); // someone may have it open in their browser as well
+        if (Text(window, true) != "Chrome_WidgetWin_1" || !Text(window, false).StartsWith("Winnie", StringComparison.Ordinal)) return false;
+        // Other programs have windows of that kind too, and one could have a name like the game's: a browser with a page about it, for one. So it also has to
+        // belong to the copy of Edge that was started here. Each copy has a window that's never seen, with the name of the folder it's working in.
+        uint mine, its; IntPtr edge = FindWindowEx(new IntPtr(-3), IntPtr.Zero, "Chrome_MessageWindow", Work);
+        if (edge == IntPtr.Zero) return false;
+        GetWindowThreadProcessId(edge, out mine); GetWindowThreadProcessId(window, out its); return mine != 0 && mine == its;
     }
     // When the mouse gets to the very top of a full screen, Edge shows a round X for leaving it, which looks as if it would close the
     // game. The game has a button of its own there. So while it's in full screen, there's a strip along the top, a few dots high and too
@@ -197,14 +204,18 @@ static class Launcher
 
     // Whether to keep the window's size and place is one of the game's settings, which can't be read from here. So when that's off, the game
     // puts a space with no width on the end of the window's name, and this makes a note of it in the temporary folder for KeepWindow.
+    // Until the game has started and said one or the other, nothing's noted, and what was kept last time is left as it is.
     static string Forget { get { return Path.Combine(Work, "forget-window"); } }
+    static string Hold { get { return Path.Combine(Work, "keep-window"); } }
+    // It asks for the graphics folder to be cleared in the same way, with another of those. That's only ever noted, and done once the game's closed.
+    static string Clear { get { return Path.Combine(Work, "forget-graphics"); } }
     static void Heed()
     {
         EnumWindows(delegate(IntPtr window, IntPtr nothing)
         {
             if (!Ours(window)) return true;
-            bool forget = Text(window, false).EndsWith("\u200B", StringComparison.Ordinal);
-            try { if (forget != File.Exists(Forget)) { if (forget) File.WriteAllText(Forget, ""); else File.Delete(Forget); } }
+            string name = Text(window, false); bool forget = name.EndsWith("\u200B", StringComparison.Ordinal); if (name.IndexOf(" \u2013 v", StringComparison.Ordinal) < 0) return false; // it's still loading, and its name isn't finished
+            try { if (name.IndexOf('\u200C') >= 0 && !File.Exists(Clear)) File.WriteAllText(Clear, ""); string note = forget ? Forget : Hold, other = forget ? Hold : Forget; if (File.Exists(other)) File.Delete(other); if (!File.Exists(note)) File.WriteAllText(note, ""); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
             return false;
@@ -216,6 +227,8 @@ static class Launcher
     delegate void WinEventProc(IntPtr hook, uint what, IntPtr window, int thing, int part, uint thread, uint time);
     [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint first, uint last, IntPtr module, WinEventProc call, uint process, uint thread, uint flags);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint which);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr inside, IntPtr after, string kind, string name);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     delegate bool EachWindow(IntPtr window, IntPtr nothing);
     [StructLayout(LayoutKind.Sequential)] struct Box { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow call, IntPtr nothing);
@@ -287,7 +300,7 @@ static class Launcher
             if (!File.Exists(Path.Combine(Work, "put-away")) && Any(working) && (kept == null || Written(working) >= Written(from))) return true;
             ClearWork();
         }
-        if (from == null || CopyFiles(from, working)) return true;
+        if (from == null || CopyFiles(from, working)) { MoveGraphics(Graphics, Work); return true; }
         ClearWork(); // so that half a copy is never mistaken for a save
         return false;
     }
@@ -303,6 +316,8 @@ static class Launcher
             if (InUse(Work)) return null; // already started again
             try { File.WriteAllText(Path.Combine(Work, "put-away"), ""); } catch (IOException) { }
         }
+        if (File.Exists(Clear)) { try { Directory.Delete(Graphics, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } } // the rest of it goes with the temporary folder
+        else if (!InUse(Work)) MoveGraphics(Work, Graphics);
         ClearWork();
         return null;
     }
@@ -336,6 +351,7 @@ static class Launcher
             catch (UnauthorizedAccessException) { }
             return;
         }
+        if (!File.Exists(Hold)) return;
         string was = Placement(Path.Combine(Work, @"Default\Preferences"), "\"app_window_placement\":\\{.*?\"html\":(\\{\"bottom\":[^{}]*\\})");
         if (was == null) return;
         try { Directory.CreateDirectory(Saves); File.WriteAllText(Path.Combine(Saves, "window.txt"), was + "\r\n", new UTF8Encoding(false)); }
@@ -389,6 +405,21 @@ static class Launcher
             }
             if (Directory.GetFiles(dest).Length != files.Length) throw new IOException();
         });
+    }
+
+    // Moves what's ready for the graphics card out of one folder and into another, in place of any that's there. It doesn't matter if it can't.
+    static void MoveGraphics(string from, string to)
+    {
+        foreach (string name in Ready)
+        {
+            string old = Path.Combine(from, name), now = Path.Combine(to, name);
+            for (int tries = 0; tries < 8 && Directory.Exists(old); tries++) // Edge holds on to its files for a moment after it's closed
+            {
+                try { if (Directory.Exists(now)) Directory.Delete(now, true); Directory.CreateDirectory(Path.GetDirectoryName(now)); Directory.Move(old, now); }
+                catch (IOException) { Thread.Sleep(250); }
+                catch (UnauthorizedAccessException) { Thread.Sleep(250); }
+            }
+        }
     }
 
     static void ClearWork()

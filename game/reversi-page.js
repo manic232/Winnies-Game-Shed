@@ -7,13 +7,15 @@ Games.add('reversi', {
   facts: ['2', '7+', '20'], lid: '<i>Reversi</i>', cover: c => Table3D.discPortrait(c),
   parts: ['mat', 'edge', 'darkside', 'lightside', 'table', 'tablewood'], styles: { mat: 'Board', edge: 'Board frame', darkside: 'Dark side of the discs', lightside: 'Light side of the discs' },
   hint: 'reversiClue',
-  defaults: { showSquares: false, discSpot: false, countDiscs: true, swapDiscs: true, undoDisc: false },
+  undo: ['undoDisc', 'Lets a player take back their last move, and the computer’s reply to it.'],
+  defaults: { showSquares: false, discSpot: false, countDiscs: true, swapDiscs: true },
+  setup: [
+    { key: 'showSquares', called: 'Show possible moves', says: 'Lights up every square where you can put a disc. Leave this off to find them yourself.', live: true },
+    { key: 'discSpot', called: 'Show if a square is allowed', says: 'Puts a ring in the square you’re pointing at, if a disc can go there.', live: true },
+  ],
   options: [
-    { id: 'setSquares', key: 'showSquares', then: 'refresh' },
-    { id: 'setDiscSpot', key: 'discSpot', then: 'refresh' },
     { id: 'setCount', key: 'countDiscs', then: 'refresh' },
     { id: 'setSwapDiscs', key: 'swapDiscs' },
-    { id: 'setUndoDisc', key: 'undoDisc', then: 'undo' },
   ],
   css: `
 [data-box=reversi] { --side: #1c5a3f; }
@@ -26,11 +28,8 @@ Games.add('reversi', {
     <button type="button" id="revResign" class="dim" hidden>Resign</button>
   `,
   settings: `
-  <label class="setting"><input type="checkbox" id="setSquares"><span><b>Show possible moves</b>Lights up every square where you can put a disc. Leave this off to find them yourself.</span></label>
-  <label class="setting"><input type="checkbox" id="setDiscSpot"><span><b>Show if a square is allowed</b>Puts a ring in the square you’re pointing at, if a disc can go there.</span></label>
   <label class="setting"><input type="checkbox" id="setCount"><span><b>Show the number of discs</b>Keeps count on the slip of paper as you play. When off, it’s filled in at the end of the game.</span></label>
   <label class="setting"><input type="checkbox" id="setSwapDiscs"><span><b>Swap sides each game</b>Play again gives each player the other colour, so you take turns going first.</span></label>
-  <label class="setting"><input type="checkbox" id="setUndoDisc"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it.</span></label>
   `,
   rules: `
 <dialog id="reversiRules" aria-labelledby="reversiRulesTitle">
@@ -85,7 +84,7 @@ Games.add('reversi', {
   <ul>
     <li>Click a square, or drag a disc there from your piles beside the board.</li>
     <li>The slip of paper shows whose turn it is and how many discs each side has.</li>
-    <li>While you’re learning, you can turn on <b>Show possible moves</b> in <b>Settings</b>.</li>
+    <li>While you’re learning, you can turn on <b>Show possible moves</b> in <b>Settings</b>, before you start.</li>
     <li>Choose who has which colour under <b>New game</b>. <b>Play again</b> swaps the sides, so you take turns going first. You can turn that off in <b>Settings</b>.</li>
   </ul>
   <footer><button type="button" class="main" data-close>Done</button></footer>

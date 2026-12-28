@@ -6,12 +6,12 @@ Games.add('mahjong', {
   above: true,
   facts: ['1', '8+', '15'],
   parts: ['mahtiles', 'mahbacks', 'mahfield', 'mahframe', 'table', 'tablewood'], styles: { mahtiles: 'Tiles', mahbacks: 'Backs of the tiles', mahfield: 'Playing surface', mahframe: 'Board frame' },
-  defaults: { mahBoard: 'turtle', mahFree: false, mahHint: false, mahStuck: false, undoMah: false },
-  options: [
-    { id: 'setMahFree', key: 'mahFree', then: 'refresh' },
-    { id: 'setMahHint', key: 'mahHint', then: 'refresh' },
-    { id: 'setMahStuck', key: 'mahStuck', then: 'refresh' },
-    { id: 'setUndoMah', key: 'undoMah', then: 'refresh' },
+  ownHint: ['mahHint', 'Adds a button that points out a pair you can take. You can have up to three in a game, and the results say how many you had.'],
+  undo: ['undoMah', 'Lets you put pairs back, one at a time, right to the start.'],
+  defaults: { mahBoard: 'turtle', mahFree: false, mahStuck: false },
+  setup: [
+    { key: 'mahFree', called: 'Show which tiles are free', says: 'Lights up the ones you could take now.', live: true },
+    { key: 'mahStuck', called: 'Tell me when I’m stuck', says: 'Says so when there are no pairs left to take.', live: true },
   ],
   css: `
 [data-box=mahjong] { --side: #7d1f2c; }
@@ -23,12 +23,6 @@ Games.add('mahjong', {
     <button type="button" id="mahHint" class="dim" hidden>Show me a pair</button>
     <button type="button" id="mahUndo" class="dim" hidden>Undo</button>
     <button type="button" id="mahGiveUp" class="dim" hidden>Give up</button>
-  `,
-  settings: `
-  <label class="setting"><input type="checkbox" id="setMahFree"><span><b>Show which tiles are free</b>Lights up the ones you could take now.</span></label>
-  <label class="setting"><input type="checkbox" id="setMahHint"><span><b>Allow hints</b>Adds a button that points out a pair you can take. You can have up to three in a game, and the results say how many you had.</span></label>
-  <label class="setting"><input type="checkbox" id="setMahStuck"><span><b>Tell me when I’m stuck</b>Says so when there are no pairs left to take.</span></label>
-  <label class="setting"><input type="checkbox" id="setUndoMah"><span><b>Allow undo</b>Lets you put pairs back, one at a time, right to the start.</span></label>
   `,
   rules: `
 <dialog id="mahjongRules" aria-labelledby="mahjongRulesTitle">
@@ -76,7 +70,7 @@ Games.add('mahjong', {
   <h3>In this game</h3>
   <ul>
     <li>Click one tile, then click another that matches it. Click a tile again, or press Esc, to put it back.</li>
-    <li>Nobody tells you when you’re stuck, unless you turn that on in Settings. You can have hints and undo there too.</li>
+    <li>Nobody tells you when you’re stuck, unless you turn that on in Settings, before you start. You can have hints and undo there too.</li>
   </ul>
   <footer><button type="button" class="main" data-close>Done</button></footer>
 </dialog>

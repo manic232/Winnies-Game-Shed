@@ -1,7 +1,7 @@
 // A game of Snakes and Ladders: the counters, the die, whose turn it is and the results.
 // The rules and the layout of each new board are in snakes-rules.js, and the shapes in snakesboard.js. `app` holds what main.js shares with every game.
 const Snakes = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, diceTint, shapeTo, erase, noGames, tally } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, diceTint, shapeTo, erase, noGames, tally, tokenOf } = app;
   const data = store.snakes, set = store.settings, R = SnakesRules, B = SnakesBoard, { LAST } = R; // data: { games, lineup, current }
   const round = v => v.map(x => Math.round(x * 1e4) / 1e4), smooth = Solid.smooth, FINISH = { exact: 'exact', bounce: 'bounce', any: 'any' }, rule = () => FINISH[set.snakeFinish] || 'exact';
 
@@ -11,17 +11,12 @@ const Snakes = app => {
   let built = null, views = [], die = null, drag = null, hover = -1, moving = null; // built: { key, items, stand }, made from the layout; moving: the counter on its way somewhere, as { t, from }
 
   const nameOf = t => player(g.ids[t]).name, isCpu = t => !!levelOf(player(g.ids[t])), auto = () => isCpu(g.turn) || set.snakeAuto && g.phase === 'move', canMove = () => active && g && !over && !busy && g.phase === 'move' && !auto(), inPlay = () => !!(g && !over && g.throws.some(n => n));
+  const back = Undo.of(app, { key: 'undoSnake', button: 'snakeUndo', game: () => over ? null : g, can: () => active && !busy && !drag?.live, show: () => show() });
   const target = () => R.land(g.at[g.turn], g.roll, g.finish), sound = part => LOOKS[part][look[part]].sound;
 
   // ---- everyone's counter ---- It's the piece nearest to their own colour, unless they've picked another. No two are the same.
   const { mixed: MIXED, ...PIECES } = LOOKS.ladders, NEAR = { red: 'red', blue: 'blue', orange: 'yellow', teal: 'green', purple: 'mahogany', pink: 'white', ivory: 'ivory', black: 'black' }, wish = id => PIECES[set.snakeMen[id]] ? set.snakeMen[id] : NEAR[player(id).colour] || 'red';
-  function held(ids) { const out = [], taken = []; for (const first of [true, false]) ids.forEach((id, t) => { if (!!set.snakeMen[id] !== first) return; const k = wish(id); taken.push(out[t] = !taken.includes(k) ? k : Object.keys(PIECES).find(x => !taken.includes(x) && !ids.some(i => wish(i) === x))); }); return out; }
-  function swap(ids, t, k) { const now = held(ids), o = now.indexOf(k), to = { ...set.snakeMen, [ids[t]]: k }; if (o >= 0 && o !== t) to[ids[o]] = now[t]; set.snakeMen = to; save(); if (active) { lay(); refresh(); } } // if someone else has that one, they get yours
-  function pencils(ids, prefix, then) { // a row to pick from for each player
-    const has = held(ids); return ids.map((id, t) => { const row = el('div', { className: 'pencils counters', role: 'radiogroup' }, el('span', { className: 'name', textContent: player(id).name }), ...Object.keys(PIECES).map(k => {
-      const i = el('input', { type: 'radio', name: prefix + id, value: k, checked: k === has[t], onchange: () => { swap(ids, t, k); then(); } }), o = has.indexOf(k); i.setAttribute('aria-label', PIECES[k].name);
-      return el('label', { title: PIECES[k].name + (o >= 0 && o !== t ? `. ${player(ids[o]).name} has this one, so you’d swap` : '') }, i, disc(PIECES[k].hex)); })); row.setAttribute('aria-label', `${player(id).name}’s counter`); return row; });
-  }
+  const { held, picks: pencils } = app.shareOut({ kinds: PIECES, key: 'snakeMen', wish, name: k => PIECES[k].name, draw: k => disc(PIECES[k].hex), taken: 'this one', whose: 'counter', changed: () => { if (active) { lay(); refresh(); } } });
 
   // ---- where things go ----
   const key = () => g ? g.sheet : 0, big = () => g && g.ids.length > 4 ? 0.82 : 1;
@@ -48,7 +43,7 @@ const Snakes = app => {
   };
   const watch = p => Table3D.include(astray(p) ? [p] : [], placeButtons); // the view moves back for it if it has to
   async function roll(got) { // got: what a friend threw, at their computer
-    if (!active || busy || over || !g || g.phase !== 'roll') return; const here = ++run, t = g.turn, n = got || Rules.rollDie(), from = g.at[t]; busy = true; note = said = ''; // it's settled and saved first, so closing the game can't undo a throw
+    if (!active || busy || over || !g || g.phase !== 'roll') return; const here = ++run, t = g.turn, n = got || Rules.rollDie(), from = g.at[t]; busy = true; note = said = ''; if (!isCpu(t)) back.keep(); // it's settled and saved first, so closing the game can't undo a throw
     Online.did(g, g.ids[t], ['roll', n]); g.roll = n; g.throws[t]++; const stays = target() === from; if (stays) pass(); else g.phase = 'move';
     const sim = Physics.throwDice([n], Math.random() < Physics.strayChance ? 1 : 0, bowl), frames = sim ? sim.frames : [{ 0: { p: [0.2, 0.5, 0.1], q: B.turnUp(n, 0.4) } }], end = at(frames.at(-1)[0]); g.rest = { p: round(end.p), q: round(end.q) }; save(); refresh(); watch(); let seen_ = false;
     if (sim && !calm.matches) { const first = at(frames[0][0]), p = die.p, q = die.q; await Table3D.animate(240, u => { const e = smooth(u); die.p = [0, 1, 2].map(i => p[i] + (first.p[i] - p[i]) * e); die.p[1] += Math.sin(u * Math.PI) * 0.5; die.q = Q.slerp(q, first.q, e); }); if (here !== run) return; Sound.roll(sim.hits.map(h => ({ ...h, x: B.tray.x })), 0, 1); await Table3D.animate(sim.duration * 1000, u => { if (here !== run) return; if (!seen_ && sim.strays.length && u * sim.duration >= sim.escapeAt) { seen_ = true; watch(g.rest.p); } const k = u * (frames.length - 1), a = Math.floor(k), b = Math.min(frames.length - 1, a + 1), A = at(frames[a][0]), E = at(frames[b][0]); die.p = A.p.map((v, i) => v + (E.p[i] - v) * (k - a)); die.q = Q.slerp(A.q, E.q, k - a); }); }
@@ -129,12 +124,12 @@ const Snakes = app => {
   function light() { if (!g || busy) return; views.forEach((v, t) => { v.glow = canMove() && t === g.turn && !drag?.live ? hover === g.at[t] ? 1 : 0.55 : 0; }); Table3D.redraw(); } // yours, so you can tell which it is
 
   // ---- the slip of paper, messages and buttons ----
-  function disc(c) { const t = document.createElement('template'); t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.2a4 4 0 0 1 2.5 7.1c.3 3.200 1.300 5.300 3.200 7.100v2.800H4.300v-2.800c1.900-1.800 2.900-3.900 3.200-7.100A4 4 0 0 1 10 1.200z" fill="${c}" stroke="#0008" stroke-width=".8" stroke-linejoin="round"/><path d="M7.700 5.200a2.400 2.400 0 0 1 1.900-2.300" fill="none" stroke="#fff9" stroke-width=".9" stroke-linecap="round"/></svg>`; return t.content.firstChild; }
+  function disc(c) { return tokenOf(`<path d="M10 1.2a4 4 0 0 1 2.5 7.1c.3 3.200 1.300 5.300 3.200 7.100v2.800H4.300v-2.800c1.900-1.800 2.900-3.900 3.200-7.100A4 4 0 0 1 10 1.200z" fill="${c}" stroke="#0008" stroke-width=".8" stroke-linejoin="round"/><path d="M7.700 5.200a2.400 2.400 0 0 1 1.900-2.300" fill="none" stroke="#fff9" stroke-width=".9" stroke-linecap="round"/>`); }
   const counterOf = t => disc(PIECES[held(g.ids)[t]].hex), counter = () => disc('#8a5a34');
   function refresh() {
     if (!active) return; if (!g) $('sheet').replaceChildren();
     else $('sheet').replaceChildren(el('table', { className: 'slip dominoSlip' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Snakes and Ladders', el('small', { textContent: 'First to 100' })), el('th', { textContent: 'Square', scope: 'col' }))), el('tbody', {}, ...g.ids.map((_, t) => { const now = moving?.t === t ? moving.from : g.at[t]; return el('tr', { className: (moving ? t === moving.t : !over && t === g.turn) ? 'now' : '' }, el('th', { scope: 'row' }, el('span', {}, counterOf(t), el('span', { className: 'name', textContent: nameOf(t) }))), el('td', {}, Hand.number(now, `sn${t}${now}`))); }))));
-    app.usePaper(); const done = !!g && over && !busy; $('snakeAgain').hidden = !!g && !done; $('snakeAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('snakes', done); $('snakeRoll').hidden = !g || over || g.phase !== 'roll' || isCpu(g.turn) || busy; $('snakeEnd').hidden = !g || over; $('snakeEnd').disabled = busy;
+    app.usePaper(); const done = !!g && over && !busy; $('snakeAgain').hidden = !!g && !done; $('snakeAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('snakes', done); $('snakeRoll').hidden = !g || over || g.phase !== 'roll' || isCpu(g.turn) || busy; back.draw(); $('snakeEnd').hidden = !g || over; $('snakeEnd').disabled = busy;
     $('status').textContent = message(); light(); if (!app.fits()) placeButtons();
   }
   function message() {
@@ -165,9 +160,8 @@ const Snakes = app => {
 
   // ---- what to choose before a game ----
   function choices(made_, then, ids) {
-    const parts = [['serpents', 'Snakes'], ['ladders', 'Ladders']].map(([part, name]) => el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: name })), ...made_(part, name))), pick = el('select', { name: 'snake-finish', onchange: () => { set.snakeFinish = pick.value; save(); } }, ...[['exact', 'Exact number only'], ['bounce', 'Go back the extra'], ['any', 'Any number will do']].map(([value, textContent]) => el('option', { value, textContent }))); pick.value = rule();
-    const box = (k, title, text) => { const i = el('input', { type: 'checkbox', name: 'snake-' + k, checked: !!set[k], onchange: () => { set[k] = i.checked; save(); } }); return el('label', { className: 'setting' }, i, el('span', {}, el('b', { textContent: title }), text)); };
-    return [...(ids.length ? [el('legend', { textContent: 'Counters' }), ...pencils(ids, 'pencil-', then)] : [el('legend', { textContent: 'Board and rules' })]), ...parts, el('label', { className: 'setting choice' }, el('span', {}, el('b', { textContent: 'Finishing' }), 'What happens if you roll more than you need to reach 100.'), pick), box('snakeSix', 'Another throw for a six', 'Anyone who rolls a six gets to go again.')];
+    const parts = [['serpents', 'Snakes'], ['ladders', 'Ladders']].map(([part, name]) => el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: name })), ...made_(part, name)));
+    return [...(ids.length ? [el('legend', { textContent: 'Counters' }), ...pencils(ids, 'pencil-', then)] : [el('legend', { textContent: 'Board' })]), ...parts];
   }
   const about = n => `Click a name to choose who’s playing, from two to six. ${n > 1 ? 'Turns go in the order shown.' : ''} It’s all luck, so every computer player is as good as any other.`;
 

@@ -1,5 +1,5 @@
 // What moves in the village outside the shed window: smoke from the chimneys in the colder half of the year, leaves blowing
-// about in autumn, a flag when there's one flying, now and then a bird or two while it's light, and, once in a long while, a cat. weather.js draws it on the glass, with the rain
+// about in autumn, a flag when there's one flying, now and then a bird or two while it's light, once in a long while a cat, and about once a month something else altogether. weather.js draws it on the glass, with the rain
 // and the snow in front. Places are in village.js's picture, and the wind's always from the right.
 const Life = (() => {
   const any = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], part = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, MINUTE = 60000;
@@ -32,7 +32,7 @@ const Life = (() => {
   }
 
   // ---- leaves ---- Off the trees, across the green, and along the ground for a bit when there's a gust.
-  const TREES = [[985, 465, 84], [985, 465, 84], [985, 465, 84], [612, 402, 34], [330, 420, 28], [1075, 390, 50]], LEAF = ['#9a3d14', '#cf6f1c', '#ecab36', '#b9541a', '#d98f2a']; let leaves = [];
+  const OAK = Village.OAK, TREES = [[OAK, 465, 84], [OAK, 465, 84], [OAK, 465, 84], [612, 402, 34], [330, 420, 28], [1075, 390, 50]], LEAF = ['#9a3d14', '#cf6f1c', '#ecab36', '#b9541a', '#d98f2a']; let leaves = [];
   const land = l => 430 + 150 * l.s; // how far down the picture the ground is, for one that size
   function fresh(l = {}) { const tree = pick(TREES), near = tree[2] > 60, s = near ? any(0.85, 1.45) : any(0.45, 0.8); return Object.assign(l, { x: tree[0] + any(-1, 1) * tree[2], y: tree[1] + any(-0.6, 0.8) * tree[2], s, c: pick(LEAF), turn: any(0, 6.3), spin: any(-4, 4), flip: any(0, 6.3), sway: any(0, 6.3), wait: any(0, 5), down: 0, left: any(2, 9) }); }
   function blowing(x, t, dt) {
@@ -50,8 +50,8 @@ const Life = (() => {
   // ---- birds ---- One or two at a time, crossing the sky with quick, steady beats of the wings and now and then a glide. They wander a bit on the way, and sometimes change their minds and turn round.
   // Each is a little solid bird, so it looks right from any side: x is along it, y is up and z is out along a wing. It's ten long, from its tail to its beak.
   let birds = [], nextBird = null; const LOW = 214, HIGH = 262, BODY = [[-3.0, 0.45], [-1.2, 1.0], [0.6, 1.15], [2.2, 0.95], [3.4, 0.75], [3.9, 0.55]]; // LOW to HIGH: how far down the picture they fly, which is over the hills, where you can see them both from the shed and up at the window; BODY: how far along it, and how thick it is there
-  function flock() {
-    clearTimeout(nextBird); nextBird = setTimeout(flock, any(0.7, 3.2) * MINUTE); if (birds.length || indoors()) return; // not after dark, or in the rain
+  function flock(anyway) {
+    clearTimeout(nextBird); nextBird = setTimeout(flock, any(0.7, 3.2) * MINUTE); if (birds.length || indoors() && anyway !== true) return; // not after dark, or in the rain
     const way = Math.random() < 0.5 ? 1 : -1, y = any(LOW, HIGH), size = any(1.1, 1.75), many = Math.random() < 0.55 ? 1 : 2, a = (way > 0 ? 0 : Math.PI) + any(-0.12, 0.12), pace = any(46, 58);
     birds = Array.from({ length: many }, (_, i) => ({ x: way > 0 ? -30 - i * any(26, 44) : 1230 + i * any(26, 44), y: y + i * any(-14, 14), size: size * (i ? any(0.92, 1.04) : 1), a, to: a, turn: 0, pace, beat: any(0, 6), quick: any(17.5, 20), glide: 0, ease: 0, change: any(4, 11), age: 0 })); wake();
   }
@@ -76,10 +76,10 @@ const Life = (() => {
   }
 
   // ---- the cat ---- It strolls across the green, or along the top of the garden wall, and sits down now and then to look at something.
-  const COATS = [['#c2722c', '#8f4a18', '#f1e4d2'], ['#746b60', '#433d37', '#d9d3c8'], ['#2a282c', '#1a191c', '#2a282c'], ['#e9e3d8', '#c9b9a0', '#ffffff']], GREEN = [[-30, 622], [240, 606], [460, 602], [640, 586], [830, 584], [985, 618], [1230, 636]]; // coat, stripes, and chest
+  const COATS = [['#c2722c', '#8f4a18', '#f1e4d2'], ['#746b60', '#433d37', '#d9d3c8'], ['#2a282c', '#1a191c', '#2a282c'], ['#e9e3d8', '#c9b9a0', '#ffffff']], GREEN = [[-30, 622], [240, 606], [460, 602], [640, 586], [745, 588], [OAK, 620], [985, 624], [1230, 636]]; // coat, stripes, and chest
   let cat = null, due = null;
-  function send() { // off it goes
-    clearTimeout(due); due = setTimeout(send, any(9, 28) * MINUTE); if (cat) return; const wall = Math.random() < 0.25, way = Math.random() < 0.5 ? 1 : -1, from = wall ? Village.season() === 'winter' ? 420 : 262 : -30, to = wall ? 880 : 1230;
+  function send(wall = Math.random() < 0.25) { // off it goes: along the garden wall, or more often across the green
+    clearTimeout(due); due = setTimeout(send, any(9, 28) * MINUTE); if (cat) return; const way = Math.random() < 0.5 ? 1 : -1, from = wall ? 262 : -30, to = wall ? Village.season() === 'winter' ? 730 : 880 : 1230; // the robin's at the other end in the winter
     cat = { wall, way, from, to, x: way > 0 ? from : to, step: 0, sit: 0, up: 0, sat: 0, next: any(90, 260), coat: Daylight.special() === 'halloween' ? COATS[2] : pick(COATS), look: 0 }; wake();
   }
   const onGreen = a => { let i = 0; while (i < GREEN.length - 2 && a > GREEN[i + 1][0]) i++; const [p, q] = [GREEN[i], GREEN[i + 1]], u = Math.max(0, Math.min(1, (a - p[0]) / (q[0] - p[0]))); return p[1] + (q[1] - p[1]) * u * u * (3 - 2 * u); };
@@ -101,12 +101,34 @@ const Life = (() => {
     x.restore();
   }
 
+  // ---- something in the sky ---- About once a month, for anybody who happens to be looking. It slows down over the village, hangs there for a while, and then it's gone.
+  // When the next one's due is kept from one time to the next, and it isn't put off until this one's been and gone.
+  const UFO = 'shed.ufo', DAY = 24 * 60 * MINUTE; let ufo = null;
+  const later = (from, to) => { try { localStorage.setItem(UFO, String(Math.round(Date.now() + any(from, to) * DAY))); } catch { /* it can't be saved, so there won't be one */ } };
+  function lookOut() { setTimeout(lookOut, any(2, 9) * MINUTE); let at = 0; try { at = +localStorage.getItem(UFO); } catch { return; } if (!at || at > Date.now() + 60 * DAY) return later(4, 40); if (Date.now() > at) visit(true); }
+  function visit(real) { if (ufo) return; const way = Math.random() < 0.5 ? 1 : -1; ufo = { real: real === true, way, age: 0, from: way > 0 ? -70 : 1270, at: any(330, 640), then: any(330, 640), y: any(219, 229), size: any(1.05, 1.25), stay: any(5, 8) }; wake(); }
+  function saucer(x, t, dt) {
+    const u = ufo, ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, IN = 6.5, OVER = IN + u.stay, ON = OVER + 3.2, OFF = ON + 2.2, was = u.x; u.age += dt; const a = u.age, gone = Math.max(0, a - OFF);
+    if (gone > 1.6) { if (u.real) later(20, 42); ufo = null; return; }
+    u.x = u.from + (u.at - u.from) * (1 - Math.pow(1 - Math.min(1, a / IN), 2.4)) + (u.then - u.at) * ease((a - OVER) / 3.2) + u.way * 900 * gone * gone * gone; const y = u.y + Math.sin(a * 1.7) * 2 + Math.sin(a * 0.6 + 1) * 3 - 150 * gone * gone, vx = was === undefined || !dt ? 0 : (u.x - was) / dt, lean = Math.max(-0.30, Math.min(0.30, vx * 0.0011)) + Math.sin(a * 1.1) * 0.035;
+    x.save(); x.translate(...slide(430)); x.translate(u.x, y); x.rotate(lean); x.scale(u.size, u.size); x.lineCap = x.lineJoin = 'round'; const lamp = (p, q, r, c, k) => { if (k < 0.02) return; x.globalCompositeOperation = 'lighter'; x.globalAlpha = k; x.drawImage(puff(c), p - r, q - r, r * 2, r * 2); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; };
+    if (dark > 0.05) { lamp(0, 5, 52, '60, 110, 255', 0.20 * dark * (0.8 + 0.2 * Math.sin(t * 6))); x.save(); x.scale(1, 0.62); lamp(0, 28, 26, '150, 190, 255', 0.42 * dark); x.restore(); } // a glow round it, and one underneath
+    const steel = (c, y0, y1) => { const g = x.createLinearGradient(0, y0, 0, y1); c.forEach((v, i) => g.addColorStop(i / (c.length - 1), tone(v, 0.62))); return g; };
+    x.fillStyle = steel(['#4b4d50', '#303236'], 6, 11.5); x.beginPath(); x.moveTo(-15, 5); x.lineTo(-13.4, 8.4); x.lineTo(-11.4, 11); x.quadraticCurveTo(0, 12.2, 11.4, 11); x.lineTo(13.4, 8.4); x.lineTo(15, 5); x.fill(); x.strokeStyle = tone('#85888c', 0.62); x.lineWidth = 0.35; for (const [w, h] of [[14, 7.2], [13, 8.9], [11.9, 10.4]]) { x.beginPath(); x.moveTo(-w, h - 0.7); x.quadraticCurveTo(0, h + 0.7, w, h - 0.7); x.stroke(); } // the steps underneath
+    x.fillStyle = steel(['#85888c', '#6b6e72', '#54575b', '#3c3e42'], -8, 7.5); x.beginPath(); x.moveTo(-41, 0.3); x.quadraticCurveTo(-24, -4.4, -13, -6.2); x.lineTo(13, -6.2); x.quadraticCurveTo(24, -4.4, 41, 0.3); x.quadraticCurveTo(24, 5.6, 14, 6.6); x.quadraticCurveTo(0, 7.8, -14, 6.6); x.quadraticCurveTo(-24, 5.6, -41, 0.3); x.fill(); // the hull
+    x.fillStyle = steel(['#94979b', '#6e7175', '#56595d'], -12.6, -5); x.beginPath(); x.moveTo(-14, -5.6); x.bezierCurveTo(-13, -11, -8, -12.8, 0, -12.8); x.bezierCurveTo(8, -12.8, 13, -11, 14, -5.6); x.quadraticCurveTo(0, -4.2, -14, -5.6); x.fill(); x.strokeStyle = 'rgba(255, 255, 255, 0.20)'; x.lineWidth = 0.6; x.beginPath(); x.moveTo(-11, -9.6); x.quadraticCurveTo(-6, -12.2, 2, -12.2); x.stroke(); // and the dome
+    x.strokeStyle = tone('#1d1f23', 0.5); x.lineWidth = 1.5; x.beginPath(); x.moveTo(-39.5, 0.3); x.quadraticCurveTo(0, 2.6, 39.5, 0.3); x.stroke();
+    for (let i = 0; i < 19; i++) { const v = (i / 18 - 0.5) * 2.86, p = Math.sin(v) * 39.6, q = 0.3 + 1.15 * Math.cos(v), flash = Math.pow(Math.max(0, Math.sin(t * 5.2 - i * 0.70)), 2), on = 0.30 + 0.70 * flash; x.fillStyle = `rgb(${dark > 0.4 ? [90 + 165 * flash, 150 + 100 * flash, 255] : [52, 120, 255]})`; x.beginPath(); x.ellipse(p, q, 0.95 * (0.35 + 0.65 * Math.cos(v)), 0.62, 0, 0, 7); x.fill(); lamp(p, q, 2.6 + 3.6 * dark * on, '70, 140, 255', 0.35 + 0.65 * dark * on); } // the lights round its edge, which chase each other after dark
+    for (const p of [-10.5, -5.4, 0, 5.4, 10.5]) { x.fillStyle = '#5a9bff'; x.beginPath(); x.arc(p, -6.4 + 0.012 * (110 - p * p) * 0.6, 0.6, 0, 7); x.fill(); lamp(p, -6, 2.2 + 2 * dark, '90, 160, 255', 0.4 + 0.5 * dark); } if (dark > 0.2 && Math.sin(t * 7.5) > 0.55) { lamp(0, 12, 9, '255, 70, 60', dark); lamp(0, 12, 3, '255, 210, 200', dark); } // a red one flashing underneath
+    x.restore(); x.globalAlpha = 1;
+  }
+
   // ---- all of it ---- `o` is where the picture is behind the glass: a place in it comes at o.x + x * o.k, and o.slide is for when that also depends on how near things are.
   function draw(x, o, evening, t, dt, wet, still) { // still: for people who'd rather things didn't move
     dark = evening; slide = o.slide || (() => [0, 0]); x.save(); x.translate(o.x, o.y); x.scale(o.k, o.k); if (cold()) smoke(x, still ? 40 : t); if (flying()) flag(x, still ? 40 : t);
-    if (!still) { if (Village.falling()) blowing(x, t, dt); else leaves = []; if (birds.length) flying_(x, t, dt); if (cat) stroll(x, t, dt, wet); } x.restore();
+    if (!still) { if (Village.falling()) blowing(x, t, dt); else leaves = []; if (ufo) saucer(x, t, dt); if (birds.length) flying_(x, t, dt); if (cat) stroll(x, t, dt, wet); } x.restore();
   }
-  const moving = () => cold() || flying() || !!cat || !!birds.length;
-  function init(fn, not) { wake = fn; indoors = not; due = setTimeout(send, any(3, 14) * MINUTE); nextBird = setTimeout(flock, any(0.2, 1.2) * MINUTE); }
-  return { init, draw, send, flock, get moving() { return moving(); } };
+  const moving = () => cold() || flying() || !!cat || !!birds.length || !!ufo;
+  function init(fn, not) { wake = fn; indoors = not; due = setTimeout(send, any(3, 14) * MINUTE); nextBird = setTimeout(flock, any(0.2, 1.2) * MINUTE); setTimeout(lookOut, any(1, 6) * MINUTE); }
+  return { init, draw, send, flock, visit, get moving() { return moving(); } };
 })();

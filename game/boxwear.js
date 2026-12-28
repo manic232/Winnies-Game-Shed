@@ -1,4 +1,4 @@
-// What years of being taken off the shelf have done to the games' boxes, when Used appearance is on: crushed corners,
+// What years of being taken off the shelf have done to the games' boxes, when Aged look is on: crushed corners,
 // edges rubbed back to the card, a crease and a scuff or two. Every box has its own, and always the same ones.
 const BoxWear = (() => {
   const N = 512; // the picture's this many dots across

@@ -56,7 +56,7 @@ const Fir = (() => {
       const p = round_(t); gone_ += apart(p, was); was = p; if (wire.length && gone_ < 0.0365) continue; gone_ = 0; const last = wire.at(-1), turned = q => { let d = Math.atan2(q[2], q[0]) - Math.atan2(last[2], last[0]); while (d < -3.1416) d += 6.2832; while (d > 3.1416) d -= 6.2832; return d; };
       let best = null, near = 0.062; for (const q of perches) { const d = apart(p, q); if (d < near && (!last || apart(q, last) > 0.016 && turned(q) > 0.02)) { near = d; best = q; } } wire.push(best || add(p.map((v, i) => i === 1 ? v : v * 0.93), [0, 1, 0], -0.004));
     }
-    const along = v => { const f = v * (wire.length - 1), i = Math.min(wire.length - 2, Math.floor(f)), u = f - i, g = k => wire[Math.max(0, Math.min(wire.length - 1, i + k))]; return [0, 1, 2].map(k => { const [a, b, c, d] = [-1, 0, 1, 2].map(n => g(n)[k]); return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a))) - (k === 1 ? 0.012 * u * (1 - u) : 0); }); }; // it hangs down a little between them
+    const along = v => { const f = v * (wire.length - 1), i = Math.min(wire.length - 2, Math.floor(f)), u = f - i, g = k => wire[Math.max(0, Math.min(wire.length - 1, i + k))]; return [0, 1, 2].map(k => { const [a, b, c, d] = [-1, 0, 1, 2].map(n => g(n)[k]); return Bits.between(a, b, c, d, u) - (k === 1 ? 0.012 * u * (1 - u) : 0); }); }; // it hangs down a little between them
     tube(along, () => 0.0011, WIRE, 0, 4, wire.length * 4); bulbs = []; const every = Math.max(2, wire.length / (MOST - 1)); for (let i = 0; i * every < wire.length; i++) { const p = add(along(i * every / (wire.length - 1)), [rand(-0.003, 0.003), 0.004, rand(-0.003, 0.003)]); ball(p, 0.0052, BULB, i, 1.7, 8, 7); bulbs.push([...p, i % 6 + 8 * ((i * 7 + Math.floor(i / 6) * 3) % SETS)]); }
 
     // What's hung on it. Each goes on the end of a bough, as far as it can be from everything that's there already, and none are round the back.
@@ -111,18 +111,22 @@ void main() {
   if (aWhat.x > 9.5) { vec3 f = normalize(uEye_ - vW), r = normalize(cross(vec3(0.0, 1.0, 0.0), f)), u = cross(f, r); vW += (f * 0.012 + (r * aWhat.y + u * aWhat.z) * 0.052) * uFoot.w; } // the glow always faces you
   gl_Position = uView_ * vec4(vW, 1.0);
 }`;
-  const FS = 'uniform float uFoot_; uniform int uBulbs;\n' + Plant.SHADED + LIGHTS + `
+  // The screen's only got 256 shades of each colour, and a faint glow in the dark goes through very few of them, so you'd see the step from each to the next as a stripe. This mixes the two on either side, dot by dot, and it always comes out the same, so nothing shimmers.
+  const EVEN = `
+vec3 even(vec3 c, float s) { vec2 p = gl_FragCoord.xy + s * 37.0; return floor(c * 255.0 + vec3(h21(p), h21(p + 91.0), h21(p + 173.0)) * 0.998) / 255.0; }
+`;
+  const FS = 'uniform float uFoot_; uniform int uBulbs;\n' + Plant.SHADED + LIGHTS + EVEN + `
 in vec3 vW, vN, vAt, vNow, vMore; in vec4 vWhat; in vec2 vAge;
 float few(vec3 w) { vec3 p = (uSeen_ * vec4(w, 1.0)).xyz * 0.5 + 0.5; float s = 0.0; for (int i = 0; i < 4; i++) s += texture(uDeep_, vec3(p.xy + vec2(i % 2, i / 2) * 0.004 - 0.002, p.z - 0.0022)); return s * 0.25; } // like past(), but quicker, as there are so many needles
 void main() {
-  float m = vWhat.x, glow = mix(0.40, 1.15, uEve); bool adding = dot(uMore, vec4(1.0)) > 0.0; vec3 rd = normalize(vW - uCam), n = normalize(vN), L = normalize(mix(SUN, lampWay(vW), uEve)), base = vec3(0.1), own = vec3(0.0), more = vec3(0.0); float shine = 0.1, tight = 24.0, ao = 1.0, thin = 0.0, mirror = 0.0;
-  if (m > 9.5) { vec4 b = uBulb[int(vWhat.w + 0.5)]; float r = length(vWhat.yz), a = max(0.0, 1.0 - r); o = vec4(tint(b) * (pow(a, 8.0) * 1.3 + a * a * 0.27) * mix(0.26, 1.45, uEve) * much(b, adding ? uMore : uOn), 0.0); return; }
+  float m = vWhat.x, glow = mix(0.40, 1.15, uNight); bool adding = dot(uMore, vec4(1.0)) > 0.0; vec3 rd = normalize(vW - uCam), n = normalize(vN), L = normalize(mix(SUN, lampWay(vW), uEve)), base = vec3(0.1), own = vec3(0.0), more = vec3(0.0); float shine = 0.1, tight = 24.0, ao = 1.0, thin = 0.0, mirror = 0.0;
+  if (m > 9.5) { vec4 b = uBulb[int(vWhat.w + 0.5)]; float r = length(vWhat.yz), a = max(0.0, 1.0 - r); o = vec4(even(tint(b) * (pow(a, 8.0) * 1.3 + a * a * 0.27) * mix(0.26, 1.45, uNight) * much(b, adding ? uMore : uOn), vWhat.w), 0.0); return; }
   if (m < 1.5) { if (dot(n, rd) > 0.0) n = normalize(n - 1.7 * dot(n, rd) * rd); float k = fract(vWhat.w * 7.13), t = vAge.x; base = mix(vec3(0.010, 0.047, 0.016), vec3(0.040, 0.122, 0.030), 0.25 + 0.55 * t + 0.2 * k); base = mix(base, vec3(0.085, 0.165, 0.040), smoothstep(0.78, 1.0, t) * 0.55); base *= 0.75 + 0.5 * vWhat.y; if (vAt.y < 0.004) base = vec3(0.10, 0.10, 0.035); if (uWear > 0.5 && fract(vWhat.w * 3.7 + vWhat.z * 5.3) < 0.03) base = vec3(0.150, 0.095, 0.030); ao = vAge.y; thin = 0.35; shine = 0.35; }
   else if (m < 2.5) { base = mix(vec3(0.085, 0.052, 0.030), vec3(0.150, 0.100, 0.055), noise(vec2(vWhat.y * 14.0, vAt.y * 90.0))); ao = vAge.y; }
   else if (m < 3.5) { vec2 q = vec2(vWhat.y * 190.0, vAt.y * 330.0); float weave = 0.5 + 0.25 * sin(q.x * 3.14159) * sign(sin(q.y * 3.14159)) + 0.5 * (noise(q * 0.6) - 0.5); base = mix(vec3(0.250, 0.170, 0.085), vec3(0.500, 0.390, 0.220), clamp(weave, 0.0, 1.0)) * (0.8 + 0.4 * noise(vAt.xy * 40.0)); base = mix(base, base * vec3(0.62, 0.56, 0.48), uWear * smoothstep(0.45, 0.8, noise(vAt.xy * 22.0 + 4.0))); ao = (0.45 + 0.55 * smoothstep(0.0, 0.06, vAt.y)) * mix(1.0, 0.45, smoothstep(0.14, 0.20, vAt.y)); if (length(vAt.xz) < 0.084 && vAt.y > 0.16) base = vec3(0.05, 0.034, 0.02); }
   else if (m < 4.5) { base = mix(vec3(0.62, 0.40, 0.16), vec3(0.78, 0.56, 0.26), noise(vec2(vAt.x * 60.0, vAt.y * 420.0))); shine = 0.4; }
   else if (m < 5.5) { base = vWhat.w < 0.5 ? vec3(0.50, 0.018, 0.020) : vWhat.w < 1.5 ? vec3(0.52, 0.55, 0.58) : vec3(0.020, 0.110, 0.360); mirror = 1.0; shine = 1.0; tight = 260.0; ao = 0.85; }
-  else if (m < 6.5) { int i = int(vWhat.w + 0.5); vec3 c = tint(uBulb[i]); base = c * 0.5; own = (c * 2.1 + 0.14) * mix(0.75, 1.15, uEve) * (0.55 + 0.45 * abs(dot(n, rd))) * 1.3; more = own * much(uBulb[i], uMore); own *= much(uBulb[i], uOn); shine = 1.0; tight = 90.0; }
+  else if (m < 6.5) { int i = int(vWhat.w + 0.5); vec3 c = tint(uBulb[i]); base = c * 0.5; own = (c * 2.1 + 0.14) * mix(0.75, 1.15, uNight) * (0.55 + 0.45 * abs(dot(n, rd))) * 1.3; more = own * much(uBulb[i], uMore); own *= much(uBulb[i], uOn); shine = 1.0; tight = 90.0; }
   else if (m < 7.5) { vec2 p = vWhat.yz; base = vec3(0.78, 0.73, 0.60); shine = 0.8; tight = 60.0; float ink = 0.0;
     if (vWhat.w < 2.5) { p *= vec2(16.5, 32.0); ink = step(abs(p.y), 0.9) * step(abs(p.x), 12.5); vec2 h = vec2(p.x, abs(p.y) - 16.0); float s = p.y > 0.0 ? 1.0 : -1.0; int k = int(vWhat.w) + (s > 0.0 ? 1 : 3); float d = 99.0; if (k == 1 || k == 3 || k == 5) d = min(d, length(h)); if (k > 1) d = min(d, min(length(h - vec2(-7.5, 7.5 * s)), length(h - vec2(7.5, -7.5 * s)))); if (k > 3) d = min(d, min(length(h - vec2(-7.5, -7.5 * s)), length(h - vec2(7.5, 7.5 * s)))); ink = max(ink, smoothstep(3.4, 2.9, d)); base = mix(base, vec3(0.02), ink); }
     else if (vWhat.w < 3.5) { base = vec3(0.86, 0.84, 0.78); vec2 h = p * vec2(1.9, 2.8) * 0.72; h.y += 0.12; h.x = abs(h.x); float a = h.x + 0.0, q = h.y - 0.62 * sqrt(a); if (a * a * 0.95 + q * q < 0.62) base = vec3(0.55, 0.02, 0.02); } }
@@ -134,7 +138,7 @@ void main() {
   vec3 c = base * (keyLight() * ndl * sh * l * 0.80 + ambient() * ao * (0.55 + 0.45 * l)) + base * keyLight() * thin * max(-turned, 0.0) * sh * l * 0.5, by = (base + (m < 1.5 ? vec3(0.012, 0.020, 0.010) : vec3(0.0))) * glow * mix(0.35, 1.0, ao) * 2.6;
   c += by * on_; more += by * on2;
   if (mirror > 0.5) { // what's shining in a bauble: the window or the lamp, the room, the tree behind it, and the lights nearby
-    vec3 room = mix(vec3(0.030, 0.050, 0.028), mix(vec3(0.42, 0.36, 0.29), vec3(0.34, 0.20, 0.09), uEve), smoothstep(-0.25, 0.7, R.z)), spark = vec3(0.0); room += mix(vec3(1.7, 1.8, 1.9), vec3(2.4, 1.6, 0.8), uEve) * smoothstep(uEve > 0.5 ? 0.982 : 0.93, uEve > 0.5 ? 0.992 : 0.95, dot(R, L)); vec3 ur = vec3(R.x, -R.y, R.z);
+    vec3 room = mix(vec3(0.030, 0.050, 0.028), mix(vec3(0.42, 0.36, 0.29), vec3(0.34, 0.20, 0.09), uEve), smoothstep(-0.25, 0.7, R.z)) * uMoonlit, spark = vec3(0.0); room += uMoonlit * mix(vec3(1.7, 1.8, 1.9), vec3(2.4, 1.6, 0.8), uEve) * smoothstep(uEve > 0.5 ? 0.982 : 0.93, uEve > 0.5 ? 0.992 : 0.95, dot(R, L)); vec3 ur = vec3(R.x, -R.y, R.z);
     for (int i = 0; i < uBulbs; i++) { vec3 d = uBulb[i].xyz - vAt; float q = dot(d, d); vec3 s = tint(uBulb[i]) * smoothstep(0.985, 0.999, dot(ur, d) / sqrt(q)) * step(q, 0.05) * 2.2 * glow; room += s * much(uBulb[i], uOn); spark += s * much(uBulb[i], uMore); }
     vec3 back = mix(base * 1.5, vec3(1.0), 0.6 * (0.10 + 0.90 * pow(1.0 - max(dot(n, -rd), 0.0), 4.0))) * 0.75; c = c * 0.55 + room * back; more = more * 0.55 + spark * back;
   }
@@ -143,12 +147,12 @@ void main() {
   o = adding ? vec4(max(vec3(0.0), finish((c + more) * corner_) - finish(c * corner_)), 1.0) : vec4(finish(c * corner_), 1.0);
 }`;
   // Its shadow on the wall and the floor, and what the lights throw on them.
-  const FLOORED = 'uniform int uBulbs;\n' + Plant.SHADED + LIGHTS + `
+  const FLOORED = 'uniform int uBulbs;\n' + Plant.SHADED + LIGHTS + EVEN + `
 in vec3 vW; uniform vec2 uLong; uniform vec4 uGround;
 void main() {
   bool adding = dot(uMore, vec4(1.0)) > 0.0; float metre = uGround.w, away = length((vW.xz - uGround.yz) / uLong) / metre, l = lit(vW); bool wall = vW.y < uGround.x - 0.001 * metre; float near = wall ? 0.0 : 0.6 * exp(-max(away - 0.080, 0.0) * 18.0);
   vec3 at = vec3((vW.x - uGround.y) / metre / uLong.x, (uGround.x - vW.y) / metre, (vW.z - uGround.z) / metre / uLong.y), g = vec3(0.0); for (int i = 0; i < uBulbs; i++) { vec3 d = uBulb[i].xyz - at; float q = dot(d, d); g += tint(uBulb[i]) * (wall ? d.z : d.y) / sqrt(q) / (q * 60.0 + 0.5) * much(uBulb[i], adding ? uMore : uOn); }
-  g *= vec3(0.55, 0.42, 0.30) * 0.070 * mix(0.10, 1.35, uEve); if (adding) { o = vec4(g, 0.0); return; } float soft = wall ? 0.030 : mix(0.010, 0.030, smoothstep(0.10, 0.60, away)), sh = eased(past(vW, soft, 0.003));
+  g *= vec3(0.55, 0.42, 0.30) * 0.070 * mix(0.10, 1.35, uNight); { vec2 far = max(vec2(1.0), uLong), e = vec2(vW.x - uGround.y, vW.z) / metre / far; g *= smoothstep(1.5, 0.45, e.x) * (wall ? smoothstep(2.0, 1.4, at.y) : smoothstep(1.5, 0.9, e.y)); } /* it dies away before the edge of what's drawn, or that shows when the lamp's off */ g = even(g, adding ? 7.0 : 0.0); if (adding) { o = vec4(g, 0.0); return; } float soft = wall ? 0.030 : mix(0.010, 0.030, smoothstep(0.10, 0.60, away)), sh = eased(past(vW, soft, 0.003));
   o = vec4(g, 1.0 - (1.0 - 0.62 * l / (l + 0.28) * (1.0 - sh)) * (1.0 - near));
 }`;
   return { build, BOX, VS, DEEP: `#version 300 es

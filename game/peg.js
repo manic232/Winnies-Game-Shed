@@ -1,7 +1,7 @@
 // A game of Peg Solitaire: the pegs in the board and the ones lying beside it, and the results. It's the one game here for one player.
 // The boards and rules are in peg-rules.js and the shapes in pegboard.js. `app` holds what main.js shares with every game.
 const Pegs = app => {
-  const { $, el, wait, store, save, everyone, player, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
+  const { $, el, wait, store, save, everyone, player, ask, look, confetti, calm, shapeTo, erase, noGames, tally, svgOf, tokenOf } = app;
   const data = store.peg, set = store.settings, { BOARDS } = PegRules; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4), smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   const LIFT = 0.62; // how far a peg is picked up
@@ -165,26 +165,22 @@ const Pegs = app => {
   // ---- the slip of paper, messages and buttons ----
   const counter = () => disc(LOOKS.pegs[look.pegs].hex);
   function disc(c) { // a small picture of a peg
-    const t = document.createElement('template');
-    t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.300 9h3.400l.5 4h1.100v1.800h-1.700V19H8.400v-4.200H6.700V13h1.100z" fill="${c}" stroke="#0008" stroke-width=".7"/><circle cx="10" cy="6" r="5.200" fill="${c}" stroke="#0008" stroke-width=".7"/><path d="M6.400 4.900a3.900 3.900 0 0 1 3.200-2.800" fill="none" stroke="#fff8" stroke-width="1" stroke-linecap="round"/></svg>`;
-    return t.content.firstChild;
+    return tokenOf(`<path d="M8.300 9h3.400l.5 4h1.100v1.800h-1.700V19H8.400v-4.200H6.700V13h1.100z" fill="${c}" stroke="#0008" stroke-width=".7"/><circle cx="10" cy="6" r="5.200" fill="${c}" stroke="#0008" stroke-width=".7"/><path d="M6.400 4.900a3.900 3.900 0 0 1 3.200-2.800" fill="none" stroke="#fff8" stroke-width="1" stroke-linecap="round"/>`);
   }
   // A little plan of a board: a dot for each hole, one of them empty, and a circle round the one to finish in.
   function picture(name, ring) {
-    const b = BOARDS[name], xs = b.holes.map(p => p[0]), zs = b.holes.map(p => p[1]), hx = Math.max(...xs) + 0.75, hz = Math.max(...zs) + 0.75, w = Math.max(hx, hz * 1.45), t = document.createElement('template');
-    t.innerHTML = `<svg viewBox="${-w} ${-w / 1.45} ${w * 2} ${w * 2 / 1.45}" aria-hidden="true">${b.holes.map(([x, z], i) => `<circle cx="${x.toFixed(2)}" cy="${z.toFixed(2)}" r=".31" class="${i === b.start ? 'gap' : ''}"/>${ring && i === b.end ? `<circle cx="${x.toFixed(2)}" cy="${z.toFixed(2)}" r=".46" class="ring"/>` : ''}`).join('')}</svg>`;
-    return t.content.firstChild;
+    const b = BOARDS[name], xs = b.holes.map(p => p[0]), zs = b.holes.map(p => p[1]), hx = Math.max(...xs) + 0.75, hz = Math.max(...zs) + 0.75, w = Math.max(hx, hz * 1.45);
+    return svgOf(`<svg viewBox="${-w} ${-w / 1.45} ${w * 2} ${w * 2 / 1.45}" aria-hidden="true">${b.holes.map(([x, z], i) => `<circle cx="${x.toFixed(2)}" cy="${z.toFixed(2)}" r=".31" class="${i === b.start ? 'gap' : ''}"/>${ring && i === b.end ? `<circle cx="${x.toFixed(2)}" cy="${z.toFixed(2)}" r=".46" class="ring"/>` : ''}`).join('')}</svg>`);
   }
-  // What the New game window offers besides the player: which board, where to finish, and what the pegs are made of.
+  // What the New game window offers besides the player: which board, and what the pegs are made of.
   function choices(made, then) {
     const tile = k => {
       const input = el('input', { type: 'radio', name: 'shape', value: k, checked: k === boardName(), onchange: () => { set.pegBoard = k; save(); if (!g && active) { showPegs(); app.layout(); } then(); } });
       return el('label', { title: `${BOARDS[k].count} holes` }, input, picture(k, set.pegMiddle), el('span', { textContent: BOARDS[k].name }));
     };
-    const b = BOARDS[boardName()], box = el('input', { type: 'checkbox', name: 'shape-middle', value: 'on', checked: !!set.pegMiddle, onchange: () => { set.pegMiddle = box.checked; save(); then(); } });
+    const b = BOARDS[boardName()];
     return [el('legend', { textContent: 'Board' }), el('div', { className: 'looks shapes' }, ...Object.keys(BOARDS).map(tile)),
-      el('label', { className: 'setting' }, box, el('span', {}, el('b', { textContent: 'Finish in the circled hole' }), !set.pegMiddle ? 'The last peg has to end up in one particular hole, with a circle round it. When off, it can be anywhere.'
-        : b.off ? `The last peg has to end up in the hole with a circle round it. On the ${b.name} board it can never be in the exact middle, so this is the closest there is.` : 'The last peg has to end up in the hole with a circle round it.')),
+      ...(set.pegMiddle ? [el('p', { className: 'note', textContent: `The last peg has to end up in the hole with a circle round it.${b.off ? ` On the ${b.name} board it can never be in the exact middle, so this is the closest there is.` : ''}` })] : []),
       el('div', { className: 'side' }, el('span', { className: 'which' }, el('b', { textContent: 'Pegs' })), ...made('pegs'))];
   }
   function refresh() {

@@ -7,10 +7,11 @@ Games.add('peg', {
   facts: ['1', '6+', '10'], cover: c => Table3D.pegPortrait(c),
   parts: ['pegboard', 'pegs', 'table', 'tablewood'], styles: { pegboard: 'Board', pegs: 'Pegs' },
   hint: 'pegClue',
-  defaults: { pegMoves: false, undoPeg: false, pegBoard: 'classic', pegMiddle: false },
-  options: [
-    { id: 'setPegMoves', key: 'pegMoves', then: 'refresh' },
-    { id: 'setUndoPeg', key: 'undoPeg', then: 'undo' },
+  undo: ['undoPeg', 'Lets you take back your jumps, one at a time, right to the start.'],
+  defaults: { pegMoves: false, pegBoard: 'classic', pegMiddle: false },
+  setup: [
+    { key: 'pegMiddle', called: 'Finish in the circled hole', says: 'The last peg has to end up in one particular hole, with a circle round it. When off, it can be anywhere.' },
+    { key: 'pegMoves', called: 'Show possible jumps', says: 'Lights up the pegs that can jump, and where the one you’ve picked up can go.', live: true },
   ],
   css: `
 [data-box=peg] { --side: #7b2f4f; }
@@ -20,10 +21,6 @@ Games.add('peg', {
     <button type="button" id="pegAgain" class="go" hidden>Play again</button>
     <button type="button" id="pegUndo" class="dim" hidden>Undo last jump</button>
     <button type="button" id="pegGiveUp" class="dim" hidden>Give up</button>
-  `,
-  settings: `
-  <label class="setting"><input type="checkbox" id="setPegMoves"><span><b>Show possible jumps</b>Lights up the pegs that can jump, and where the one you’ve picked up can go.</span></label>
-  <label class="setting"><input type="checkbox" id="setUndoPeg"><span><b>Allow undo</b>Lets you take back your jumps, one at a time, right to the start.</span></label>
   `,
   rules: `
 <dialog id="pegRules" aria-labelledby="pegRulesTitle">
@@ -56,7 +53,7 @@ Games.add('peg', {
     <figure data-pic="peg" data-at="__...__/__...__/......./...C.../......./__...__/__...__"><figcaption>Solved, with the last peg in the circled hole.</figcaption></figure>
     <ul>
       <li>The game ends when nothing can jump. One peg left means you’ve solved it.</li>
-      <li>For a harder game, turn on <b>Finish in the circled hole</b> under <b>New game</b>. The last peg then has to end up in the hole with a circle round it.</li>
+      <li>For a harder game, turn on <b>Finish in the circled hole</b> in <b>Settings</b>, before you start. The last peg then has to end up in the hole with a circle round it.</li>
       <li>The circled hole is the one in the middle of the board. The only exception is European, where the last peg can never be in the middle, whatever you do, so the circle goes round the closest hole that’s possible.</li>
       <li>Every board can be solved, with or without <b>Finish in the circled hole</b>.</li>
     </ul>

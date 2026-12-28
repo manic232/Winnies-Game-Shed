@@ -1,7 +1,7 @@
 // A game of Backgammon: the checkers, the dice and the doubling cube, whose turn it is, the score of the match and the results.
 // The rules are in gammon-rules.js and the shapes in gammonboard.js. `app` holds what main.js shares with every game.
 const Gammon = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, diceTint, shapeTo, erase, noGames, tally } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, diceTint, shapeTo, erase, noGames, tally, tokenOf } = app;
   const data = store.gammon, set = store.settings, R = GammonRules; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4), PART = ['gamfirst', 'gamsecond'], SIZE = GAMMON.die;
 
@@ -14,6 +14,7 @@ const Gammon = app => {
   let views = [], dice = [], cubeView = null, sel = -1, drag = null, note = '', said = '', run = 0, hover = -1;
 
   const nameOf = s => player(g.ids[s]).name, isCpu = s => !!levelOf(player(g.ids[s])), other = s => 1 - s, isNear = s => s === g.near;
+  const undone = Undo.of(app, { key: 'undoGam', button: 'gamUndo', game: () => over ? null : g, can: () => active && !busy && !drag?.live && g.phase !== 'end', show: () => show() });
   const list = s => { const a = new Array(26).fill(0); for (const m of g.men) if (m.s === s) a[m.at]++; return a; };
   const canMove = () => active && g && !over && !busy && g.phase === 'move' && !isCpu(g.turn), steps = () => R.steps(list(g.turn), list(other(g.turn)), g.left);
   const inPlay = () => !!(g && !over && (g.phase !== 'open' || g.round > 1)), asked = () => g.phase === 'offer' ? other(g.turn) : g.turn;
@@ -91,7 +92,7 @@ const Gammon = app => {
     await Promise.all([bring(t.i, undefined, 0.3), t.hit >= 0 ? wait(160).then(() => here === run && bring(t.hit, 420, 0.3)) : null, putDice()]); if (here !== run) return; busy = false; refresh();
   }
   async function endTurn() {
-    if (busy || over || g.phase !== 'move' || steps().length) return; const here = ++run; Online.did(g, g.ids[g.turn], ['done']); busy = true; sel = -1; note = ''; Object.assign(g, { turn: other(g.turn), phase: 'roll', left: [], trail: [], offered: 0 }); save(); refresh(); await putDice(); if (here !== run) return; busy = false; refresh(); computerTurn();
+    if (busy || over || g.phase !== 'move' || steps().length) return; const here = ++run; Online.did(g, g.ids[g.turn], ['done']); if (!isCpu(g.turn)) undone.keep(); busy = true; sel = -1; note = ''; Object.assign(g, { turn: other(g.turn), phase: 'roll', left: [], trail: [], offered: 0 }); save(); refresh(); await putDice(); if (here !== run) return; busy = false; refresh(); computerTurn();
   }
 
   // ---- doubling ----
@@ -104,7 +105,7 @@ const Gammon = app => {
 
   // ---- how it ends ----
   function win(s, worth, gave) { // this game, and maybe the match
-    const n = worth * g.cube.n; g.out = { s, worth, n, gave: gave ? 1 : 0 }; g.score[s] += n; g.phase = 'end'; g.left = []; if (worth > 1) g.big[s]++; if (g.score[s] >= g.to) record(s);
+    const n = worth * g.cube.n; g.out = { s, worth, n, gave: gave ? 1 : 0 }; g.score[s] += n; g.phase = 'end'; g.left = []; delete g.undo; if (worth > 1) g.big[s]++; if (g.score[s] >= g.to) record(s);
   }
   function record(s, resigned) { data.games.push({ date: Date.now(), ids: [...g.ids], winner: s, to: g.to, score: [...g.score], games: g.round, big: [...g.big], worth: g.out?.worth || 1, ...(resigned ? { resigned: 1 } : {}), ...Hints.kept(g) }); data.current = null; over = true; }
   const KIND = { 1: 'the game', 2: 'a gammon', 3: 'a backgammon' }, plural = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
@@ -228,7 +229,7 @@ const Gammon = app => {
   }
 
   // ---- the slip of paper, messages and buttons ----
-  function disc(c) { const t = document.createElement('template'); t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.8" fill="${c}" stroke="#0008" stroke-width=".7"/><circle cx="10" cy="10" r="5.6" fill="none" stroke="#0004" stroke-width="1"/><circle cx="10" cy="10.5" r="5.6" fill="none" stroke="#fff5" stroke-width=".6"/><path d="M3 7.6a7.4 7.4 0 0 1 14 0" fill="none" stroke="#fff7" stroke-width=".9" stroke-linecap="round"/></svg>`; return t.content.firstChild; }
+  function disc(c) { return tokenOf(`<circle cx="10" cy="10" r="8.8" fill="${c}" stroke="#0008" stroke-width=".7"/><circle cx="10" cy="10" r="5.6" fill="none" stroke="#0004" stroke-width="1"/><circle cx="10" cy="10.5" r="5.6" fill="none" stroke="#fff5" stroke-width=".6"/><path d="M3 7.6a7.4 7.4 0 0 1 14 0" fill="none" stroke="#fff7" stroke-width=".9" stroke-linecap="round"/>`); }
   const counter = side => disc(made(side === 1 ? 0 : 1).hex);
   function refresh() {
     if (!active) return;
@@ -240,7 +241,7 @@ const Gammon = app => {
     $('gamAgain').hidden = !!g && !done; $('gamAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('gammon', done); $('gamRoll').hidden = !g || over || busy || !(g.phase === 'open' ? starts() : g.phase === 'roll' && me);
     $('gamDouble').hidden = !me || !canDouble(); if (g) $('gamDouble').textContent = `Double to ${g.cube.n * 2}`; $('gamTake').hidden = $('gamDrop').hidden = !me || g.phase !== 'offer'; $('gamDone').hidden = !stuck; $('gamBack').hidden = !mine || !g.trail.length;
     $('gamNext').hidden = !g || over || busy || g.phase !== 'end' || !starts(); $('gamResign').hidden = !g || !!g.net && (g.phase === 'open' || g.phase === 'end') || over || g.phase === 'open' && g.round === 1 || isCpu(0) && isCpu(1); $('gamResign').disabled = busy || !!g && g.phase !== 'end' && isCpu(asked());
-    clue.show(); $('status').textContent = message(stuck); showHints(); if (!app.fits()) placeButtons();
+    clue.show(); undone.draw(); $('status').textContent = message(stuck); showHints(); if (!app.fits()) placeButtons();
   }
   function message(stuck) {
     if (!g) return 'Choose who’s playing to start a game.'; const s = asked(), add = x => [said, x].filter(Boolean).join(' '); if (over) return busy ? '' : 'Game over.'; if (g.phase === 'end') return howItWent() + (g.net && !g.host ? ` ${player(host()).name} starts the next game.` : ''); if (busy) return said;
@@ -286,13 +287,6 @@ const Gammon = app => {
   }
 
   // ---- what to choose before a game, as well as who has which checkers ----
-  function extras() {
-    const to = el('select', { name: 'gam-to', onchange: () => { set.gamTo = +to.value; save(); show_(); } }, ...[[1, 'One game'], [3, 'First to 3 points'], [5, 'First to 5 points'], [7, 'First to 7 points']].map(([v, t]) => el('option', { value: v, textContent: t }))); to.value = set.gamTo || 1;
-    const cube = el('input', { type: 'checkbox', name: 'gam-cube', checked: !!set.gamCube, onchange: () => { set.gamCube = cube.checked; save(); } }), hint = el('input', { type: 'checkbox', name: 'gam-hint', checked: !!set.gamHint, onchange: () => { set.gamHint = hint.checked; save(); refresh(); } });
-    const row = el('label', { className: 'setting' }, cube, el('span', {}, el('b', { textContent: 'Doubling cube' }), 'For when you know the game. Before rolling, you can offer to play for twice as many points. The other player has to agree or give up the game.')), show_ = () => { cube.disabled = +to.value < 2; row.classList.toggle('locked', cube.disabled); };
-    show_(); return [el('label', { className: 'setting choice' }, el('span', {}, el('b', { textContent: 'Length' }), 'In a longer match, each game is worth 1, 2 or 3 points.'), to), row, el('label', { className: 'setting' }, hint, el('span', {}, el('b', { textContent: 'Show where you can move' }), 'Lights up the checkers that can move, and where they can go. Handy while you’re learning.'))];
-  }
-
   // ---- results ----
   const played = id => data.games.filter(x => x.ids.includes(id)), wonBy = (x, id) => x.ids[x.winner] === id;
   function summary(id) { const l = played(id); return tally(l.filter(x => wonBy(x, id)).length, l.length); }
@@ -312,7 +306,7 @@ const Gammon = app => {
   // What comes down when somebody wins: see bits.js.
   const bits = () => { const c = diceTint('gammon'), men = ['gamfirst', 'gamsecond'].map(p => [Bits.disc({ r: 0.55, d: 0.22, front: LOOKS[p][look[p]].hex, rings: [0.70] })]); return [...men, ...men, ...men, Bits.die(c.hex, c.pip, 0.66)]; };
 
-  return { bits, name: 'Backgammon', starts: 'Roll a die each for it', startsNote: 'Whoever rolls higher goes first, and uses both numbers.', proper: true, noun: 'checkers', parts: PART, places: ['First', 'Second'], get sides() { return [0, 1].map(s => made(s).name); }, rim: 'gamrail', rules: 'gammonRules', get corner() { return [GAMMON.hx, GAMMON.top, GAMMON.z - GAMMON.deep]; }, extras,
+  return { bits, name: 'Backgammon', starts: 'Roll a die each for it', startsNote: 'Whoever rolls higher goes first, and uses both numbers.', proper: true, noun: 'checkers', parts: PART, places: ['First', 'Second'], get sides() { return [0, 1].map(s => made(s).name); }, rim: 'gamrail', rules: 'gammonRules', get corner() { return [GAMMON.hx, GAMMON.top, GAMMON.z - GAMMON.deep]; },
     data, start, again, show, hide, refresh, dyeDice, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose, steps: () => steps() };
 };

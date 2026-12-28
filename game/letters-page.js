@@ -6,12 +6,16 @@ Games.add('letters', {
   above: true,
   facts: ['2–4', '10+', '60'],
   parts: ['lettiles', 'letracks', 'letfield', 'letframe', 'letbag', 'table', 'tablewood'], styles: { lettiles: 'Letters', letracks: 'Racks', letfield: 'Board', letframe: 'Board frame', letbag: 'Letter bag' },
+  hint: 'letClue', hintSays: 'Adds a button that lights up some of your letters, and the squares they could go on to make a good word. What the word is, you’ll have to work out.',
+  undo: ['undoLet', 'Lets you take back your last turn, and anything the computers did after it.'],
   defaults: { letCheck: false, letFree: false, letScore: false, letStuck: false, letHide: true },
+  setup: [
+    { key: 'letCheck', live: true, called: 'Only allow real words', says: 'Every word’s looked up before it goes down, so there’s nothing to challenge. When off, you can play anything you like, and hope nobody challenges it.' },
+    { key: 'letFree', live: true, called: 'No penalty for a wrong challenge', says: 'When off, challenging a real word costs you your turn.' },
+    { key: 'letScore', called: 'Show the score before you play', says: 'Tells you what the letters you’ve put down would score.', live: true },
+    { key: 'letStuck', called: 'Tell me when I can’t go', says: 'Says so when there’s no word you could make. When off, that’s for you to work out.', live: true },
+  ],
   options: [
-    { id: 'setLetCheck', key: 'letCheck', then: 'refreshIfOut', lock: ['letCheckRow', 'letCheckNote'] },
-    { id: 'setLetFree', key: 'letFree', then: 'refreshIfOut', lock: ['letFreeRow', 'letFreeNote'] },
-    { id: 'setLetScore', key: 'letScore', then: 'refreshIfOut' },
-    { id: 'setLetStuck', key: 'letStuck', then: 'refreshIfOut' },
     { id: 'setLetHide', key: 'letHide', then: 'showIfOut' },
   ],
   css: `
@@ -30,13 +34,10 @@ Games.add('letters', {
     <button type="button" id="letSwapGo" class="go" hidden>Swap them</button>
     <button type="button" id="letSwapNo" class="dim" hidden>Cancel</button>
     <button type="button" id="letPass" class="dim" hidden>Pass</button>
+    <button type="button" id="letUndo" class="dim" hidden>Undo last turn</button>
     <button type="button" id="letEnd" class="dim" hidden>End game</button>
   `,
   settings: `
-  <label class="setting" id="letCheckRow"><input type="checkbox" id="setLetCheck"><span><b>Only allow real words</b>Every word’s looked up before it goes down, so there’s nothing to challenge. When off, you can play anything you like, and hope nobody challenges it. <em id="letCheckNote"></em></span></label>
-  <label class="setting" id="letFreeRow"><input type="checkbox" id="setLetFree"><span><b>No penalty for a wrong challenge</b>When off, challenging a real word costs you your turn. <em id="letFreeNote"></em></span></label>
-  <label class="setting"><input type="checkbox" id="setLetScore"><span><b>Show the score before you play</b>Tells you what the letters you’ve put down would score.</span></label>
-  <label class="setting"><input type="checkbox" id="setLetStuck"><span><b>Tell me when I can’t go</b>Says so when there’s no word you could make. When off, that’s for you to work out.</span></label>
   <label class="setting"><input type="checkbox" id="setLetHide"><span><b>Hide letters between turns</b>When more than one person is playing, yours stay turned away until you ask to see them.</span></label>
   `,
   rules: `
@@ -121,7 +122,7 @@ Games.add('letters', {
     <li>Drag a letter to a square, or click it and then click the square. Click it again to take it back.</li>
     <li>When your word’s finished, press <b>Play</b> or the Enter key. If the letters can’t go there, you’ll be told why.</li>
     <li>Drag letters along your rack to put them in a different order, or press <b>Shuffle</b>.</li>
-    <li>In <b>Settings</b> you can have your words checked before they go down, see what they’d score, or challenge without a penalty.</li>
+    <li>In <b>Settings</b>, before you start, you can have your words checked before they go down, see what they’d score, or challenge without a penalty.</li>
   </ul>
 
   <h3>Tips</h3>

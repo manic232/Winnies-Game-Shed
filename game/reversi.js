@@ -1,7 +1,7 @@
 // A game of Reversi: the discs on the board and in the piles beside it, whose turn it is, and the results.
 // The rules are in reversi-rules.js. `app` holds what main.js shares with every game.
 const Reversi = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally, tokenOf } = app;
   const { DARK, LIGHT } = ReversiRules, data = store.reversi, set = store.settings; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4);
   const PART = { [DARK]: 'darkside', [LIGHT]: 'lightside' }, PILES = 30, HIGH = 5; // discs in each player's piles at the start, and in each pile
@@ -192,9 +192,7 @@ const Reversi = app => {
   // ---- the slip of paper, messages and buttons ----
   const counter = side => disc(made(side).hex, made(-side).hex);
   function disc(c, back) { // a small picture of a disc, with its other side just showing
-    const t = document.createElement('template');
-    t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10.9" r="8.6" fill="${back || c}" stroke="#0008" stroke-width=".7"/><circle cx="10" cy="9.2" r="8.6" fill="${c}" stroke="#0007" stroke-width=".7"/><path d="M3.6 7.4a6.8 6.8 0 0 1 12.8 0" fill="none" stroke="#fff6" stroke-width=".9" stroke-linecap="round"/></svg>`;
-    return t.content.firstChild;
+    return tokenOf(`<circle cx="10" cy="10.9" r="8.6" fill="${back || c}" stroke="#0008" stroke-width=".7"/><circle cx="10" cy="9.2" r="8.6" fill="${c}" stroke="#0007" stroke-width=".7"/><path d="M3.6 7.4a6.8 6.8 0 0 1 12.8 0" fill="none" stroke="#fff6" stroke-width=".9" stroke-linecap="round"/>`);
   }
   function refresh(turn = g?.turn, shown = null) { // while a move's being made, the slip still shows how things were
     if (!active) return;

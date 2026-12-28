@@ -18,7 +18,7 @@ vec3 shade(vec3 base, vec3 n, vec3 w, float gloss, float tight, float sh, float 
   sh = eased(sh);
   vec3 L = normalize(mix(SUN, lampWay(w), uEve)), rd = normalize(w - uCam), H = normalize(L - rd), R = reflect(rd, n); float l = lit(w), ndl = max(dot(n, L), 0.0);
   vec3 c = base * (1.0 - metal) * (keyLight() * ndl * sh * l * 0.78 * uStrong + ambient() * (0.55 + 0.45 * l));
-  vec3 around = mix(vec3(0.20, 0.16, 0.12), mix(vec3(1.15, 1.18, 1.25), vec3(1.30, 0.86, 0.46), uEve), smoothstep(-0.25, 0.95, dot(R, normalize(vec3(-0.45, -0.65, 0.75))))); c += base * metal * around * l * (0.55 + 0.45 * sh) * 1.15;
+  vec3 around = mix(vec3(0.20, 0.16, 0.12), mix(vec3(1.15, 1.18, 1.25), vec3(1.30, 0.86, 0.46), uEve), smoothstep(-0.25, 0.95, dot(R, normalize(vec3(-0.45, -0.65, 0.75))))) * uMoonlit; c += base * metal * around * l * (0.55 + 0.45 * sh) * 1.15;
   return c + keyLight() * l * sh * uStrong * pow(max(dot(n, H), 0.0), tight) * (0.10 * gloss + 0.28 * metal * dot(base, vec3(0.5)));
 }
 float dark(vec3 w, float sh) { sh = eased(sh); float l = lit(w); return 0.62 * l / (l + 0.28) * uStrong * (1.0 - sh); } // how much a shadow takes away
@@ -90,7 +90,7 @@ void main() {
   }
   const ready = g => { if (g.u) return true; const ext = gl.getExtension('KHR_parallel_shader_compile'); if (ext && !gl.getProgramParameter(g.p, ext.COMPLETION_STATUS_KHR)) return false; if (!gl.getProgramParameter(g.p, gl.LINK_STATUS)) throw new Error(g.p.parts.map(s => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(g.p)); g.u = {}; for (let i = gl.getProgramParameter(g.p, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const n = gl.getActiveUniform(g.p, i).name; g.u[n] = gl.getUniformLocation(g.p, n); } return true; };
   function init() { // called once the shed's finished, so it doesn't hold anything up
-    if (kit || canvas) return; canvas = document.getElementById('close'); gl = canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true, premultipliedAlpha: true }); if (!gl) return;
+    if (kit || canvas) return; canvas = document.getElementById('close'); gl = Graphics.on(canvas, { alpha: true, antialias: true, depth: true, premultipliedAlpha: true }); if (!gl) return;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); kit = null; }); canvas.addEventListener('webglcontextrestored', () => { build(); redraw(); }); build();
   }
   function build() {

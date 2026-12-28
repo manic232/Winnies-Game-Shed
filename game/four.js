@@ -1,7 +1,7 @@
 // A game of 4 In Line: the discs in the grid and in the piles beside it, whose turn it is, and the results.
 // The rules are in four-rules.js and the shapes in rack.js. `app` holds what main.js shares with every game.
 const Four = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally, tokenOf } = app;
   const data = store.four, set = store.settings; // data: { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4);
   const PART = { 1: 'ones', [-1]: 'twos' }, EACH = 21, HIGH = 7, OVER = FOUR.top + 0.66, G = 42; // discs each, how many to a pile, where one's held above the grid, and how fast they fall
@@ -187,9 +187,7 @@ const Four = app => {
   // ---- the slip of paper, messages and buttons ----
   const counter = side => disc(made(side).hex);
   function disc(c) { // a small picture of a disc
-    const t = document.createElement('template');
-    t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.8" fill="${c}" stroke="#0008" stroke-width=".7"/><circle cx="10" cy="10" r="6.3" fill="none" stroke="#0004" stroke-width="1"/><circle cx="10" cy="10.5" r="6.3" fill="none" stroke="#fff5" stroke-width=".6"/><path d="M3 7.6a7.4 7.4 0 0 1 14 0" fill="none" stroke="#fff7" stroke-width=".9" stroke-linecap="round"/></svg>`;
-    return t.content.firstChild;
+    return tokenOf(`<circle cx="10" cy="10" r="8.8" fill="${c}" stroke="#0008" stroke-width=".7"/><circle cx="10" cy="10" r="6.3" fill="none" stroke="#0004" stroke-width="1"/><circle cx="10" cy="10.5" r="6.3" fill="none" stroke="#fff5" stroke-width=".6"/><path d="M3 7.6a7.4 7.4 0 0 1 14 0" fill="none" stroke="#fff7" stroke-width=".9" stroke-linecap="round"/>`);
   }
   function refresh(turn = g?.turn) { // while a move's being made, the slip still shows whose it is
     if (!active) return;

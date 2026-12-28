@@ -141,6 +141,32 @@ const Pinups = (() => {
     for (const [k, v] of [[9, '#5d4a2c'], [6, '#b89a5e'], [2, '#ead7a6']]) { x.strokeStyle = v; x.lineWidth = k; x.beginPath(); x.moveTo(c, t + 15); x.lineTo(c, t + 32); x.quadraticCurveTo(c, t + 45, c + 11, t + 43); x.quadraticCurveTo(c + 18, t + 41, c + 17, t + 30); x.stroke(); } x.restore();
   }
   const LOOP = 78;
+
+  // ---- what's always there ---- A piece somebody cut out of the local paper, and the light switch, whose tile is followed by how it looks when it's off.
+  const NEWS = 13, SWITCH = 14, OWN = { [NEWS]: { w: 0.28, h: 0.41 }, [SWITCH]: { w: 0.115, h: 0.115 } };
+  function news(x, worn) { // 512 by 748
+    const W = 512, H = 748, ink = '#2b2926'; seed = 1913; for (let i = 0; i < 9; i++) rand(); x.save(); x.beginPath(); for (const [a, b] of [[10, 16], [150, 9], [318, 14], [503, 5], [499, 240], [506, 470], [500, 738], [330, 742], [170, 734], [6, 741], [12, 520], [5, 260]]) x.lineTo(a, b); x.closePath(); x.clip(); x.fillStyle = '#e9e3d2'; x.fillRect(0, 0, W, H); // the scissors weren't very straight
+    x.globalAlpha = 0.10; for (let i = 0; i < 40; i++) { x.fillStyle = '#4a463e'; x.fillRect(24 + rand(0, 440), 20 + i * 18, rand(40, 200), 6); } x.globalAlpha = 1; // the other side shows through
+    say(x, 'The Uffington Post', 74, 58, '"Old English Text MT", "Palatino Linotype", Georgia, serif', ink, { weight: 400, wide: 440 }); x.fillStyle = ink; x.fillRect(32, 90, 448, 3); x.fillRect(32, 113, 448, 1.5); say(x, 'Friday 13 September 1996', 109, 15, 'Georgia, serif', ink, { at: 34, align: 'left', weight: 400 }); say(x, '25p', 109, 15, 'Georgia, serif', ink, { at: 478, align: 'right', weight: 400 });
+    say(x, 'UFO SPOTTED BY', 172, 62, HEAVY, ink, { weight: 400, wide: 448 }); say(x, 'LOCAL FARMER', 232, 66, HEAVY, ink, { weight: 400, wide: 448 });
+    { // the photograph: it was dark, it was a long way off, and he was running
+      const [l, t, w, h] = [32, 252, 448, 236]; x.save(); x.beginPath(); x.rect(l, t, w, h); x.clip(); const g = x.createLinearGradient(0, t, 0, t + h); g.addColorStop(0, '#55534f'); g.addColorStop(0.7, '#8c8981'); g.addColorStop(1, '#6f6c66'); x.fillStyle = g; x.fillRect(l, t, w, h);
+      x.filter = 'blur(5px)'; x.fillStyle = '#2f2d2b'; x.beginPath(); x.moveTo(l - 20, t + h + 20); x.lineTo(l - 20, t + 186); x.quadraticCurveTo(l + 150, t + 150, l + 290, t + 182); x.quadraticCurveTo(l + 380, t + 200, l + w + 20, t + 172); x.lineTo(l + w + 20, t + h + 20); x.fill(); for (const [a, b, r] of [[66, 160, 22], [92, 168, 17], [394, 172, 20]]) disc(x, l + a, t + b, r, '#2a2826'); // hills and trees
+      x.save(); x.translate(l + 262, t + 82); x.rotate(-0.16); for (const [d, a] of [[-9, 0.35], [7, 0.35], [0, 0.8]]) { x.globalAlpha = a; x.fillStyle = '#2b2a28'; x.beginPath(); x.ellipse(d, 0, 66, 11, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(d, -9, 25, 14, 0, 0, 7); x.fill(); } x.globalAlpha = 0.9; for (const d of [-44, -22, 0, 22, 44]) disc(x, d, 3, 4.2, '#e8e5da'); x.restore(); // and there it is
+      x.filter = 'none'; for (let i = 0; i < 5200; i++) { x.fillStyle = rand() < 0.5 ? '#00000026' : '#ffffff20'; x.fillRect(l + rand(0, w), t + rand(0, h), 2.4, 2.4); } x.restore(); x.strokeStyle = ink; x.lineWidth = 1.5; x.strokeRect(l, t, w, h);
+    }
+    x.fillStyle = '#5a564e'; const words = (a, y, w, k, last = 1) => { for (let u = 0; u < w * last - 4;) { const n = Math.min(rand(8, 34), w * last - u); x.fillRect(a + u, y, n, k); u += n + 5; } }; words(32, 497, 448, 5, 0.74); // the caption, and then what he had to say about it
+    for (let c = 0; c < 3; c++) { const a = 32 + c * 153; for (let i = 0; i < 19; i++) { if (c === 1 && i > 7 && i < 11) continue; x.globalAlpha = rand(0.72, 0.95); words(a + (i % 7 ? 0 : 9), 518 + i * 11, 142 - (i % 7 ? 0 : 9), 5.4, i % 7 === 6 ? rand(0.35, 0.8) : 1); } x.globalAlpha = 1; if (c) { x.fillStyle = '#8f897b'; x.fillRect(a - 7, 516, 1, 206); x.fillStyle = '#5a564e'; } } say(x, '“It hummed”', 628, 25, 'Georgia, serif', ink, { at: 256, wide: 138 });
+    if (worn) age(x, W, H, false); x.restore(); pin(x, 262, 26, '#b8262b', 1.1);
+  }
+  function rocker(x, worn, on) { // an old square one, 512 by 512: gone yellow, and grubby round the edges where hands have missed it in the dark
+    seed = 404; for (let i = 0; i < 9; i++) rand(); const l = 44, w = 424, grad = (a, b, ...c) => { const g = x.createLinearGradient(0, a, 0, b); c.forEach((v, i) => g.addColorStop(i / (c.length - 1), v)); return g; };
+    x.save(); x.shadowColor = '#000c'; x.shadowBlur = 26; x.shadowOffsetX = 10; x.shadowOffsetY = 16; x.fillStyle = '#b9ae94'; x.beginPath(); x.roundRect(l, l, w, w, 44); x.fill(); x.restore(); x.fillStyle = grad(l, l + w, '#fffdf2', '#e3dcc8 '.trim(), '#a89d84'); x.beginPath(); x.roundRect(l, l, w, w, 44); x.fill(); x.fillStyle = grad(l + 14, l + w - 14, '#efe9d9', '#e6dfcd', '#dcd4bf'); x.beginPath(); x.roundRect(l + 13, l + 13, w - 26, w - 26, 34); x.fill();
+    if (worn) { x.save(); x.beginPath(); x.roundRect(l, l, w, w, 44); x.clip(); const g = x.createRadialGradient(256, 256, 96, 256, 256, 310); g.addColorStop(0, '#6e4a1e00'); g.addColorStop(0.55, '#6e4a1e30'); g.addColorStop(1, '#5a3a16a8'); x.fillStyle = g; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 150; i++) { const t = rand(0, 6.283), d = rand(150, 290), a = 256 + Math.cos(t) * d, b = 256 + Math.sin(t) * d, r = rand(5, 30), q = x.createRadialGradient(a, b, 0, a, b, r); q.addColorStop(0, `rgba(74, 46, 16, ${rand(0.06, 0.24)})`); q.addColorStop(1, 'rgba(74, 46, 16, 0)'); x.fillStyle = q; x.fillRect(a - r, b - r, 2 * r, 2 * r); } x.restore(); }
+    for (const a of [100, 412]) { disc(x, a + 1, 259, 20, '#00000050'); disc(x, a, 256, 17, '#4a443a'); disc(x, a - 2, 253, 13, '#6f675a'); x.save(); x.translate(a, 256); x.rotate(a < 200 ? 0.5 : -0.3); x.fillStyle = '#1f1b16'; x.fillRect(-14, -2.6, 28, 5.2); x.restore(); } // its two screws
+    x.fillStyle = '#3a342a'; x.beginPath(); x.roundRect(207, 170, 98, 172, 12); x.fill(); const [a, b] = [213, 299], half = (y0, y1, c) => { x.fillStyle = c; x.fillRect(a, y0, b - a, y1 - y0); }; x.save(); x.beginPath(); x.roundRect(a, 176, b - a, 160, 8); x.clip(); // the rocker's pressed in at the bottom when it's on
+    if (on) { half(176, 256, grad(176, 256, '#ffffff', '#fbf7ea', '#f1ead8')); half(256, 336, grad(256, 336, '#e4dcc8', '#c9bfa8', '#988e78')); half(176, 184, '#ffffff'); } else { half(176, 256, grad(176, 256, '#8f8571', '#b9af99', '#d6cdb8')); half(256, 336, grad(256, 336, '#f3ecdb', '#fffdf4', '#ffffff')); half(328, 336, '#cfc6b0'); } half(254, 257, '#00000018'); x.restore();
+  }
   function papers(worn) {
     const c = document.createElement('canvas'), all = c.getContext('2d'); c.width = TW * COLS; c.height = TH * ROWS;
     for (const p of up) {
@@ -150,6 +176,7 @@ const Pinups = (() => {
       const m = w * 0.05, colour = pick(PINS); if (note?.clear) pin(x, 180, 60, colour, 0.9); else if (rand() < 0.65 || !note) { for (const [a, b] of note ? [[w / 2 + rand(-20, 20), m]] : [[m, m], [w - m, m], [m, h - m], [w - m, h - m]].slice(0, worn ? 2 : 4)) pin(x, a, b, colour, note ? 1.0 : 1.1); } else { tape(x, w * 0.10, h * 0.03, -0.7 + rand(-0.1, 0.1), worn); tape(x, w * 0.90, h * 0.03, 0.7 + rand(-0.1, 0.1), worn); }
       all.drawImage(s, (p.tile % COLS) * TW + EDGE, Math.floor(p.tile / COLS) * TH + EDGE, TW - 2 * EDGE, TH - 2 * EDGE);
     }
+    for (const [tile, paint] of [[NEWS, news], [SWITCH, x => rocker(x, worn, true)], [SWITCH + 1, x => rocker(x, worn, false)]]) { const s = document.createElement('canvas'); s.width = TW; s.height = tile === NEWS ? 748 : TW; paint(s.getContext('2d'), worn); all.drawImage(s, (tile % COLS) * TW + EDGE, Math.floor(tile / COLS) * TH + EDGE, TW - 2 * EDGE, TH - 2 * EDGE); }
     hook(all, calendar(worn), (CAL.tile % COLS) * TW + EDGE, Math.floor(CAL.tile / COLS) * TH + EDGE); return c;
   }
 
@@ -158,21 +185,22 @@ const Pinups = (() => {
   const start = 1 + Math.floor(any(0, 1e6));
   const NUDGES = Array.from({ length: 441 }, (_, i) => [(i % 21 - 10) / 20, (Math.floor(i / 21) - 10) / 20]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b)); // nowhere first, and then further and further from it
   let tried = 0; // how big the room was the last time we looked for places
-  function hang(zones, avoid, metre, place, more) { // place: where the calendar goes; more: whether any that there wasn't room for before can go up now
+  function hang(zones, avoid, metre, place, more, own = []) { // own: what's always there, and where; place: where the calendar goes; more: whether any that there wasn't room for before can go up now
     seed = start; for (let i = 0; i < 9; i++) rand(); const taken = [...avoid], out = [], kept = api.kept(); choose(kept);
     for (const k of kept) { const p = up.find(p => p.tile === k.tile), hw = p.w * metre / 2, hh = p.h * metre / 2, c = Math.abs(Math.cos(k.turn)), s = Math.abs(Math.sin(k.turn)), w = hw * k.wide * c + hh * k.high * s, h = hh * k.high * c + hw * k.wide * s; taken.push({ side: k.side, l: k.x - w, r: k.x + w, t: k.y - h, b: k.y + h }); out.push({ side: k.side, x: k.x, y: k.y, hw: hw * TW / (TW - 2 * EDGE), hh: hh * TH / (TH - 2 * EDGE), c: Math.cos(k.turn), s: Math.sin(k.turn), tile: k.tile }); }
     { const k = Math.min(1, (place.r - place.l) / (CAL.w * metre), (place.b - place.t) / (CAL.h * metre)), hw = CAL.w * metre * k / 2, hh = CAL.h * metre * k / 2, x = (place.l + place.r) / 2, y = place.t + hh; if (k > 0.45) { taken.push({ side: place.side, l: x - hw, r: x + hw, t: y - hh, b: y + hh }); out.push({ side: place.side, x, y, hw: hw * TW / (TW - 2 * EDGE), hh: hh * TH / (TH - 2 * EDGE), c: 1, s: 0, tile: CAL.tile }); } }
+    for (const p of own) { const { w, h } = OWN[p.tile], hw = w * metre / 2, hh = h * metre / 2; taken.push({ side: p.side, l: p.x - hw, r: p.x + hw, t: p.y - hh, b: p.y + hh }); out.push({ side: p.side, x: p.x, y: p.y, hw: hw * TW / (TW - 2 * EDGE), hh: hh * TH / (TH - 2 * EDGE), c: Math.cos(p.tilt), s: Math.sin(p.tilt), tile: p.tile }); }
     // Each is given its place once, as [which part of the wall, how far across it, how far down it], and never hangs anywhere else while the shed's open. When the window's another shape and something's in the way, it's as near to there as it can be.
     const clear = (z, x, y, w, h, gap) => taken.every(o => o.side !== z.side || x + w + gap < o.l || x - w - gap > o.r || y + h + gap < o.t || y - h - gap > o.b);
     const at = (z, u, v, w, h, gap) => { const a = z.r - z.l - 2 * w, b = z.b - z.t - 2 * h, x = z.l + w + a * u, y = z.t + h + b * v; if (a < 0 || b < 0 || !clear(z, x, y, w, h, gap)) return; taken.push({ side: z.side, l: x - w, r: x + w, t: y - h, b: y + h }); if (z.most) z.most--; return { side: z.side, x, y }; };
     const put = (p, spot, gap) => { const hw = p.w * metre / 2, hh = p.h * metre / 2, s = Math.abs(Math.sin(p.tilt)), found = at(zones[spot[0]], spot[1], spot[2], hw + hh * s, hh + hw * s, gap * metre); if (found) out.push({ ...found, hw: hw * TW / (TW - 2 * EDGE), hh: hh * TH / (TH - 2 * EDGE), c: Math.cos(p.tilt), s: Math.sin(p.tilt), tile: p.tile }); return found; };
     const free = up.filter(p => !kept.some(k => k.tile === p.tile)); for (const p of free) if (p.place) NUDGES.some(([a, b]) => { const [n, u, v] = p.place, x = u + a, y = v + b; return x >= 0 && x <= 1 && y >= 0 && y <= 1 && put(p, [n, x, y], 0); });
     if (metre > tried * 1.02 && (more || !tried)) {
-      tried = metre; for (const p of free) for (let i = 0; i < 60 && !p.place && out.length < MOST; i++) { const spot = [Math.floor(rand(0, zones.length)), rand(), rand()]; if (zones[spot[0]].most !== 0 && put(p, spot, 0.045)) p.place = spot; }
+      tried = metre; for (const p of free) for (let i = 0; i < 60 && !p.place && out.length < ROOM; i++) { const spot = [Math.floor(rand(0, zones.length)), rand(), rand()]; if (zones[spot[0]].most !== 0 && put(p, spot, 0.045)) p.place = spot; }
     }
     return out.slice(0, MOST);
   }
-  const MOST = 10;
+  const ROOM = 12, MOST = 12; // the calendar, what's always there, and up to nine more
 
   // ---- the rug ---- Seventies waves in thick wool that never took the dye quite evenly, made one knot at a time.
   const KNOTS = [312, 214], EDGING = 12, RUG = { w: 1.82, h: 1.25, x: any(-0.10, 0.10), z: any(-0.04, 0.06), turn: any(-0.13, 0.13) };
@@ -203,6 +231,6 @@ const Pinups = (() => {
     if (worn) { const g = x.createRadialGradient(C, C, 90, C, C, 250); g.addColorStop(0, '#8a5a1e00'); g.addColorStop(1, '#6e421480'); x.fillStyle = g; x.fillRect(0, 0, S, S); for (let i = 0; i < 90; i++) { const a = rand(0, S), b = rand(0, S), r = rand(1, 7); disc(x, a, b, r, `rgba(104, 62, 22, ${rand(0.06, 0.26)})`); } x.strokeStyle = '#5a3a1a3c'; x.lineWidth = 1.6; for (let i = 0; i < 5; i++) { x.beginPath(); let a = rand(60, 450), b = rand(60, 450); x.moveTo(a, b); for (let k = 0; k < 9; k++) x.lineTo(a += rand(-16, 22), b += rand(-20, 20)); x.stroke(); } } // yellowed, with fine cracks
     return c;
   }
-  const api = { version: 0, visit: start, kept: () => [], NAMES: ['Draughts', 'Chess', 'Dominoes', 'Backgammon', 'Snakes and Ladders', 'Games weekend', 'House rules', 'Dominoes scores', 'Mate in two?', 'Borrowed a game?', 'Shopping list', 'Rosette'], papers, hang, rug, dial, RUG: { ...RUG, w: RUG.w * (1 + 2 * EDGING / (5 * KNOTS[0])), h: RUG.h * (1 + 2 * EDGING / (5 * KNOTS[1])) }, MOST, COLS, ROWS }; // version goes up when different ones are hung
+  const api = { version: 0, visit: start, kept: () => [], NAMES: ['Draughts', 'Chess', 'Dominoes', 'Backgammon', 'Snakes and Ladders', 'Games weekend', 'House rules', 'Dominoes scores', 'Mate in two?', 'Borrowed a game?', 'Shopping list', 'Rosette'], papers, hang, rug, dial, RUG: { ...RUG, w: RUG.w * (1 + 2 * EDGING / (5 * KNOTS[0])), h: RUG.h * (1 + 2 * EDGING / (5 * KNOTS[1])) }, NEWS, SWITCH, MOST, COLS, ROWS }; // version goes up when different ones are hung
   return api;
 })();

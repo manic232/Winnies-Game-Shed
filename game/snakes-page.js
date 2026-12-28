@@ -6,7 +6,12 @@ Games.add('snakes', {
   above: true,
   facts: ['2–6', '4+', '15'],
   parts: ['snakeboard', 'snakeframe', 'serpents', 'ladders', 'snaketray', 'table', 'tablewood'], styles: { snakeboard: 'Board', snakeframe: 'Board frame', serpents: 'Snakes', ladders: 'Ladders', snaketray: 'Dice tray' },
+  undo: ['undoSnake', 'Lets you take back your last throw, and anything that’s happened since, and throw again.'],
   defaults: { snakeFinish: 'exact', snakeSix: false, snakeAuto: false, snakeMen: {} },
+  setup: [
+    { key: 'snakeFinish', called: 'Finishing', says: 'What happens if you roll more than you need to reach 100.', pick: [['exact', 'Exact number only'], ['bounce', 'Go back the extra'], ['any', 'Any number will do']] },
+    { key: 'snakeSix', called: 'Another throw for a six', says: 'Anyone who rolls a six gets to go again.' },
+  ],
   options: [
     { id: 'setSnakeAuto', key: 'snakeAuto', then: (game, out) => { if (out && !game.busy) game.show(); } },
   ],
@@ -17,11 +22,11 @@ Games.add('snakes', {
   toolbar: `
     <button type="button" id="snakeAgain" class="go" hidden>Play again</button>
     <button type="button" id="snakeRoll" class="go" hidden>Roll</button>
+    <button type="button" id="snakeUndo" class="dim" hidden>Undo last throw</button>
     <button type="button" id="snakeEnd" class="dim" hidden>End game</button>
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setSnakeAuto"><span><b>Move counters for me</b>After you roll, your counter goes to the right square by itself. When off, you count the squares and move it.</span></label>
-  <p class="note">How you finish, and whether a six gets another throw, are under <b>New game</b>.</p>
   `,
   rules: `
 <dialog id="snakeRules" aria-labelledby="snakeRulesTitle">
@@ -44,7 +49,7 @@ Games.add('snakes', {
   <h3>Finishing</h3>
   <ul>
     <li>You usually need the exact number to land on 100. If you roll more than that, you stay where you are. On 97, only a 3 will finish.</li>
-    <li>Under <b>New game</b>, you can choose to go back by what’s left over instead, or to finish with any number that’s enough.</li>
+    <li>In <b>Settings</b>, before you start, you can choose to go back by what’s left over instead, or to finish with any number that’s enough.</li>
     <li>You can also choose for a six to get <b>another throw</b>.</li>
   </ul>
 

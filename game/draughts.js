@@ -2,7 +2,7 @@
 // The rules are in draughts-rules.js, and the pieces thrown beside the board in toss.js.
 // `app` holds what main.js shares with every game.
 const Draughts = app => {
-  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
+  const { $, el, wait, store, save, everyone, player, levelOf, ask, look, confetti, calm, shapeTo, erase, noGames, tally, tokenOf } = app;
   const { DARK, LIGHT } = DraughtsRules;
   const data = store.draughts; // { games, lineup, current }
   const rand = (a, b) => a + Math.random() * (b - a), round = v => v.map(x => Math.round(x * 1e4) / 1e4);
@@ -28,7 +28,7 @@ const Draughts = app => {
   const canPlay = () => active && g && !over && !busy && !isCpu(g.turn);
   const inPlay = () => !!(g && !over && g.n > 0);
   // Spotting captures yourself: any of your pieces can be picked up, every jump is made one at a time, and nothing says there's one to take until you've missed it.
-  const alone = () => inPlay() ? !!g.own : !!store.settings.draughtsOwn, byHand = () => { if (inPlay()) { if (store.settings.draughtsOwn) g.own = 1; else delete g.own; putDown(); save(); } refresh(); }; // byHand: the setting's been changed
+  const alone = () => inPlay() ? !!g.own : !!store.settings.draughtsOwn; // whether they're spotting captures for themselves
 
   // ---- where things go ----
   const YAW = a => Q.axis(0, 1, 0, a), LEVEL = m => PIECE.h * (m.up ? 3 : 1);
@@ -307,9 +307,7 @@ const Draughts = app => {
   // ---- the slip of paper, messages and buttons ----
   const counter = side => disc(LOOKS[NAMES[side]][look[NAMES[side]]].hex);
   function disc(c) { // a small picture of a piece
-    const t = document.createElement('template');
-    t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.3" fill="${c}" stroke="#0007" stroke-width=".7"/><circle cx="10" cy="10" r="6.1" fill="#0000001f" stroke="#fff5" stroke-width=".6"/><circle cx="10" cy="10" r="3.6" fill="none" stroke="#0005" stroke-width=".9"/></svg>`;
-    return t.content.firstChild;
+    return tokenOf(`<circle cx="10" cy="10" r="9.3" fill="${c}" stroke="#0007" stroke-width=".7"/><circle cx="10" cy="10" r="6.1" fill="#0000001f" stroke="#fff5" stroke-width=".6"/><circle cx="10" cy="10" r="3.6" fill="none" stroke="#0005" stroke-width=".9"/>`);
   }
   function refresh() {
     if (!active) return;
@@ -419,14 +417,9 @@ const Draughts = app => {
   }
   const state = () => inPlay() ? `Carry on: ${nameOf(DARK)} and ${nameOf(LIGHT)}, move ${Math.floor(g.n / 2) + 1}` : '2 players, people or computers';
 
-  function extras() { // what else the New game window offers
-    const box = el('input', { type: 'checkbox', name: 'draughts-own', checked: !!store.settings.draughtsOwn, onchange: () => { store.settings.draughtsOwn = box.checked; save(); refresh(); } });
-    return [el('label', { className: 'setting' }, box, el('span', {}, el('b', { textContent: 'Spot captures yourself' }), 'More of a challenge. You’re not told when there’s a piece to take, and you make every jump. When off, you get some help.'))];
-  }
-
   // What comes down when somebody wins: see bits.js.
   const bits = () => ['dark', 'light'].map(p => [Bits.disc({ r: 0.55, d: 0.22, front: LOOKS[p][look[p]].hex, rings: [0.84, 0.62, 0.40] })]);
 
-  return { bits, name: 'Draughts', extras, byHand, get own() { return alone(); }, noun: 'pieces', parts: ['dark', 'light'], rim: 'frame', rules: 'draughtsRules', data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
+  return { bits, name: 'Draughts', noun: 'pieces', parts: ['dark', 'light'], rim: 'frame', rules: 'draughtsRules', data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
 };

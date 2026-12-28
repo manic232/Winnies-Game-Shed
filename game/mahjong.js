@@ -1,7 +1,7 @@
 // A game of Mahjong for one: taking the tiles off in pairs, and the results.
 // The layouts and rules are in mahjong-rules.js, and the tiles and their pictures in mahjongset.js. `app` holds what main.js shares with every game.
 const Mahjong = app => {
-  const { $, el, store, save, everyone, player, ask, look, confetti, calm, shapeTo, erase, noGames, tally } = app;
+  const { $, el, store, save, everyone, player, ask, look, confetti, calm, shapeTo, erase, noGames, tally, svgOf, tokenOf } = app;
   const data = store.mahjong, set = store.settings, R = MahjongRules, M = MahjongSet, { LAYOUTS } = R, smooth = Solid.smooth; // data: { games, lineup, current }
 
   // ids: who's playing; board: the layout; tiles: the picture on each; gone: the pairs that have been taken off, in order; hints: how many were asked for; sheet: the marks on the paper.
@@ -52,7 +52,7 @@ const Mahjong = app => {
   function light() { const open = canPlay() && set.mahFree ? new Set(R.free(g.board, there)) : null; views.forEach((v, i) => { if (v) v.glow = picked === i ? 1 : shown.includes(i) ? 0.85 : canPlay() && hover === i ? 0.5 : open?.has(i) ? 0.32 : 0; }); Table3D.redraw(); }
 
   // ---- the slip of paper, messages and buttons ----
-  function disc(c) { const t = document.createElement('template'), pale = M.light(c); t.innerHTML = `<svg class="counter" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.800" y="1.400" width="12.400" height="17.200" rx="1.800" fill="${c}" stroke="#0008" stroke-width=".8"/><circle cx="10" cy="6.200" r="2.400" fill="none" stroke="${pale ? '#17408f' : '#86b4ff'}" stroke-width="1.200"/><circle cx="10" cy="13.800" r="2.400" fill="none" stroke="${pale ? '#b3151b' : '#ff6f64'}" stroke-width="1.200"/></svg>`; return t.content.firstChild; }
+  function disc(c) { const pale = M.light(c); return tokenOf(`<rect x="3.800" y="1.400" width="12.400" height="17.200" rx="1.800" fill="${c}" stroke="#0008" stroke-width=".8"/><circle cx="10" cy="6.200" r="2.400" fill="none" stroke="${pale ? '#17408f' : '#86b4ff'}" stroke-width="1.200"/><circle cx="10" cy="13.800" r="2.400" fill="none" stroke="${pale ? '#b3151b' : '#ff6f64'}" stroke-width="1.200"/>`); }
   const counter = () => disc(LOOKS.mahtiles[look.mahtiles].hex);
   function refresh() {
     if (!active) return; if (!g) $('sheet').replaceChildren(); else { const n = left(); $('sheet').replaceChildren(el('table', { className: 'slip dominoSlip' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Mahjong', el('small', { textContent: LAYOUTS[g.board].name })), el('th', { textContent: 'Tiles left', scope: 'col' }))), el('tbody', {}, el('tr', {}, el('th', { scope: 'row' }, el('span', {}, counter(), el('span', { className: 'name', textContent: player(g.ids[0]).name }))), el('td', {}, Hand.number(n, 'ml' + n)))))); }
@@ -85,8 +85,8 @@ const Mahjong = app => {
 
   // ---- what to choose before a game ----
   function picture(k) { // the layout from above, with the higher tiles paler
-    const l = LAYOUTS[k], t = document.createElement('template'), [w, h] = l.size, W = Math.max(w * 0.76, h * 1.45) + 0.9, H = W / 1.45, x0 = l.mid[0] * 0.76 - W / 2, y0 = l.mid[1] - H / 2;
-    t.innerHTML = `<svg viewBox="${x0} ${y0} ${W} ${H}" aria-hidden="true">${l.places.map(([x, y, z]) => `<rect x="${x / 2 * 0.76 + 0.03 - z * 0.05}" y="${y / 2 + 0.03 - z * 0.07}" width=".7" height=".94" rx=".1" fill="${['#c9ab74', '#d8c08d', '#e6d3a6', '#f2e4c0', '#fdf4d8'][z]}"/>`).join('')}</svg>`; return t.content.firstChild;
+    const l = LAYOUTS[k], [w, h] = l.size, W = Math.max(w * 0.76, h * 1.45) + 0.9, H = W / 1.45, x0 = l.mid[0] * 0.76 - W / 2, y0 = l.mid[1] - H / 2;
+    return svgOf(`<svg viewBox="${x0} ${y0} ${W} ${H}" aria-hidden="true">${l.places.map(([x, y, z]) => `<rect x="${x / 2 * 0.76 + 0.03 - z * 0.05}" y="${y / 2 + 0.03 - z * 0.07}" width=".7" height=".94" rx=".1" fill="${['#c9ab74', '#d8c08d', '#e6d3a6', '#f2e4c0', '#fdf4d8'][z]}"/>`).join('')}</svg>`);
   }
   function choices(made, then) {
     const tile = k => { const input = el('input', { type: 'radio', name: 'shape', value: k, checked: k === boardName(), onchange: () => { set.mahBoard = k; save(); if (!g && active) lay(); then(); } }); return el('label', { title: `${LAYOUTS[k].count} tiles` }, input, picture(k), el('span', { textContent: LAYOUTS[k].name })); };

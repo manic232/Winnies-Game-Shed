@@ -5,7 +5,12 @@ Games.add('sea', {
   table: [0, 'seagrid', 'seaframe'], scene: () => SeaBoard,
   facts: ['2', '7+', '20'],
   parts: ['seagrid', 'seaframe', 'ships', 'hitpegs', 'misspegs', 'table', 'tablewood'], styles: { seagrid: 'Sea', seaframe: 'Board frame', ships: 'Ships', hitpegs: 'Hits', misspegs: 'Misses' },
+  hint: 'seaClue', hintSays: 'Adds a button that shows you a good place to fire. It only goes by the pegs you can see.',
+  undo: ['undoSea', 'Lets you take back your last shot, and the computer’s reply to it.'],
   defaults: { seaHide: true, seaAnother: false, seaClear: true },
+  setup: [
+    { key: 'seaAnother', called: 'Another shot after a hit', says: 'You keep firing until you miss. When off, you take turns, one shot each.' },
+  ],
   options: [
     { id: 'setSeaHide', key: 'seaHide', then: 'showIfOut' },
     { id: 'setSeaClear', key: 'seaClear', then: 'showIfOut' },
@@ -20,12 +25,12 @@ Games.add('sea', {
     <button type="button" id="seaShow" class="dim" hidden>Show my fleet</button>
     <button type="button" id="seaTurn" class="dim" hidden>Turn it round</button>
     <button type="button" id="seaMix" class="dim" hidden>Put them anywhere</button>
+    <button type="button" id="seaUndo" class="dim" hidden>Undo last shot</button>
     <button type="button" id="seaResign" class="dim" hidden>Resign</button>
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setSeaHide"><span><b>Hide ships between turns</b>When two people are playing, your ships stay out of sight until you ask to see them.</span></label>
   <label class="setting"><input type="checkbox" id="setSeaClear"><span><b>Take sunk ships off the board</b>When a ship is sunk, it’s lifted out and put beside the board, as the printed rules say. That goes for yours and the other player’s. Your red pegs stay in the upright part, in a duller red, so you can see where you’ve fired. When off, yours stay where they were and theirs stay hidden.</span></label>
-  <p class="note">Whether a hit gets another shot is under <b>New game</b>.</p>
   `,
   rules: `
 <dialog id="seaRules" aria-labelledby="seaRulesTitle">
@@ -49,7 +54,7 @@ Games.add('sea', {
     <ul>
       <li>The upright part is the other player’s stretch of sea. Click a place on it to fire.</li>
       <li>A peg goes in to show whether you hit something. It only tells you there’s a ship there, not which one.</li>
-      <li>Take turns, one shot each. If you turn on <b>Another shot after a hit</b> under <b>New game</b>, you keep firing until you miss.</li>
+      <li>Take turns, one shot each. If you turn on <b>Another shot after a hit</b> in <b>Settings</b>, before you start, you keep firing until you miss.</li>
       <li>A ship is sunk when every place it covers has been hit. You’re told when that happens, and which one it was. It’s then taken off the board and put to one side, but your red pegs stay where they are. They turn a duller red, so you can tell them from hits on a ship that’s still afloat.</li>
       <li>The other player’s shots show up on the flat part, among your ships.</li>
       <li><b>Whoever sinks all five first wins.</b></li>

@@ -13,11 +13,12 @@
   { const s = screen, x = s.availLeft ?? 0, y = s.availTop ?? 0; if (outerWidth && (screenX > x + s.availWidth - 160 || screenX + outerWidth < x + 160 || screenY > y + s.availHeight - 80 || screenY < y - 40)) moveTo(x + Math.max(0, (s.availWidth - outerWidth) / 2), y + Math.max(0, (s.availHeight - outerHeight) / 2)); }
   // Black, with a word to say so, until the shed's been drawn: main.js takes it away. If something goes wrong it goes anyway, so that nothing's hidden behind it.
   const loaded = () => { const r = document.documentElement; if (!r.classList.contains('loading')) return; r.classList.remove('loading'); setTimeout(() => document.getElementById('loading')?.remove(), 800); };
-  addEventListener('error', e => { if (e.error) loaded(); }); setTimeout(loaded, 20000);
+  addEventListener('error', e => { if (e.error) loaded(); }); const giveUp = setTimeout(loaded, 20000);
 </script>
 </head>
 <body>
-<p id="loading" role="status">Loading . . .</p>
+<p id="loading" role="status">Please wait . . .</p>
+<script src="graphics.js"></script>
 <div id="near"></div>
 <button type="button" id="unfull" hidden aria-label="Leave full screen" title="Leave full screen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6.500V5a1.500 1.500 0 0 1 1.500-1.500H15A1.500 1.500 0 0 1 16.500 5v6.500A1.500 1.500 0 0 1 15 13h-1.500"/><rect x="3.500" y="7" width="9.500" height="9.500" rx="1.500"/></svg></button>
 <canvas id="table" aria-hidden="true"></canvas>
@@ -77,9 +78,8 @@
     </header>
     <nav>
       <button type="button" id="homeOnline">Multiplayer</button>
-      <button type="button" id="homeSettings">General settings</button>
+      <button type="button" id="homeSettings">Settings</button>
       <button type="button" id="openAbout">About</button>
-      <button type="button" id="homeReset">Reset</button>
       <button type="button" id="homeExit">Exit</button>
     </nav>
     <div class="shelf">
@@ -88,6 +88,7 @@
   </div>
   <button type="button" class="place" id="playDarts" aria-label="The dartboard"></button>
   <button type="button" class="place" id="lookOut" aria-label="The window"></button>
+  <button type="button" class="place" id="lampSwitch" aria-label="The light switch"></button>
   <button type="button" class="place" id="playPack" aria-label="A pack of cards"></button>
   <button type="button" class="place" id="playPad" aria-label="Paper and a pencil"></button>
   <button type="button" class="place" id="playHanoi" aria-label="Three wooden posts and a stack of discs"></button>
@@ -124,6 +125,7 @@
   <button type="button" class="plain" id="openOnline">Play a friend online…</button>
   </section>
   <fieldset id="firstGo" hidden><legend>Who goes first</legend><select id="firstPick" aria-label="Who goes first"></select><p class="note" id="firstNote"></p></fieldset>
+  <section id="gameChoices"><button type="button" class="plain" id="nextSettings">Game settings</button><p class="note" id="nextNote"></p></section>
   <fieldset id="diceColour"><legend>Colour of the dice</legend><div id="colours" class="dyes"></div></fieldset>
   </div>
   <div>
@@ -213,7 +215,7 @@
   <details class="tableLooks"><summary><b>Table/stool set</b> <small id="genEdge"></small></summary><p class="note">This is one table and its stools, shared by every game and by the shed. Changing it here changes it everywhere.</p><div class="looks" id="gen-tablewood"></div></details>
   <label class="setting choice"><span><b>Lighting</b>Daylight, or warm lamplight in the evening. <small id="eveningNote"></small></span><select id="setEvening"><option value="auto">By time of day</option><option value="off">Always daylight</option><option value="on">Always evening</option></select></label>
   <label class="setting choice"><span><b>Weather</b>As it comes, it’s mostly dry, with a shower now and then, or snow in winter. You can also keep it dry, or have it rain or snow all the time.</span><select id="setWeather"><option value="">As it comes</option><option value="dry">Dry</option><option value="wet">Rain, or snow in winter</option></select></label>
-  <label class="setting"><input type="checkbox" id="setWear"><span><b>Used appearance</b>Coffee stains, cup rings, small tears in the felt, knocks on the trays, scuffs on the boards, nicks in the dice, pieces and discs, and well-used paper. The shed gets old and weathered, with leaves and mud on the floor.</span></label>
+  <label class="setting"><input type="checkbox" id="setWear"><span><b>Aged look</b>Coffee stains, cup rings, small tears in the felt, knocks on the trays, scuffs on the boards, nicks in the dice, pieces and discs, and well-used paper. The shed gets old and weathered, with leaves and mud on the floor.</span></label>
   <label class="setting choice"><span><b>Picture quality</b>How finely the shed and the games are drawn. If they’re slow or jerky on your computer, try Medium or Low. They’re a little softer, but much less work for it.</span><select id="setQuality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
   <label class="setting"><input type="checkbox" id="setSharp"><span><b>Always at full sharpness</b>For faster computers. Usually the picture’s a little rougher while the view’s moving, as when you go to a table or zoom in and out, so that it moves smoothly. This keeps it sharp all the way.</span></label>
   <label class="setting"><input type="checkbox" id="setArachnophobia"><span><b>Arachnophobia mode</b>Keeps the spider out of the shed. Only its cobweb is left.</span></label>
@@ -246,6 +248,10 @@
   <div class="group" id="groupGeneral">
   <h3>General</h3>
   <label class="setting"><input type="checkbox" id="setExit"><span><b>Ask before exiting</b>Checks with you before the game closes.</span></label>
+  <div class="setting choice" id="cacheRow"><span><b>Graphics cache</b>Makes the shed open quickly. If anything ever looks wrong, clear it, and it’s made again next time.</span><button type="button" class="plain" id="clearCache">Clear cache</button></div>
+  <div class="setting choice"><span><b>Reset settings</b>Puts all the general and game settings back to how they were at the start. Scores, results and players are kept.</span><button type="button" class="plain" id="resetSettings">Reset settings</button></div>
+  <div class="setting choice"><span><b>Reset the shed</b>Puts everything in the shed back where it was. It does the same as Reset to defaults in Customise your shed.</span><button type="button" class="plain" id="resetShed">Reset the shed</button></div>
+  <div class="setting choice"><span><b>Reset everything</b>Ends every game, and clears all the scores, results, players and settings.</span><button type="button" class="plain" id="resetAll">Reset everything</button></div>
   </div>
   <div class="group" id="groupUpdates">
   <h3>Updates</h3>
@@ -253,7 +259,7 @@
   <label class="setting"><input type="checkbox" id="setUpdates"><span><b>Check automatically</b>Looks for a new version each time you open the Game Shed, and tells you if there is one. It asks GitHub, so it needs the internet. Nothing’s downloaded, and nothing about you is sent.</span></label>
   </div>
   </section>
-  <p class="note" id="settingsNote">Sound, lighting, wear and full screen are the same for every game. You’ll find them in the shed, under <b>General settings</b>.</p>
+  <p class="note" id="settingsNote">Sound, lighting, wear and full screen are the same for every game. You’ll find them in the shed, under <b>Settings</b> below the sign.</p>
   <footer><button type="button" class="plain" data-cancel>Cancel</button><button type="button" class="main" data-keep>Done</button></footer>
 </dialog>
 
@@ -308,6 +314,20 @@
   <footer><button type="button" class="plain" id="updateCopy">Copy address</button><button type="button" class="main" data-close>Done</button></footer>
 </dialog>
 
+<dialog id="graphicsDialog" aria-labelledby="graphicsTitle">
+  <h2 id="graphicsTitle"></h2>
+  <p id="graphicsText"></p>
+  <p>One of these usually puts it right:</p>
+  <ul>
+    <li><b>Update the graphics driver.</b> Windows Update may have a newer one, or try the website of whoever made your computer or its graphics card. Then restart the computer.</li>
+    <li><b>Look in your browser’s settings</b>, if you opened the game in your normal web browser. Turn on graphics acceleration (some call it hardware acceleration), and then close the browser and open it again.</li>
+    <li><b>Play at the computer itself.</b> Its graphics card may not be used while you’re connected to it from another one.</li>
+  </ul>
+  <p id="graphicsMeanwhile">Until then, Low picture quality is a little softer but much less work. You can change it back in the shed, under <b>Settings</b> and then <b>Appearance</b>.</p>
+  <label class="setting"><input type="checkbox" id="graphicsQuiet"><span><b>Don’t show this again</b></span></label>
+  <footer><button type="button" class="plain" id="graphicsLow">Use Low picture quality</button><button type="button" class="main" data-close>Carry on</button></footer>
+</dialog>
+
 <dialog id="askDialog" aria-labelledby="askTitle">
   <h2 id="askTitle"></h2>
   <p id="askText"></p>
@@ -351,10 +371,10 @@
   </filter>
 </svg>
 
-<p id="noWebGL" hidden>The dice need WebGL 2, which this browser has turned off. Open the game in an up-to-date Edge, Chrome or Firefox with hardware acceleration switched on.</p>
+<p id="noWebGL" hidden>The table can’t be drawn, because the 3D graphics (WebGL 2) couldn’t be started.</p>
 
 <!-- The list of games, and each one's page. A new game goes at the end of these, and its other files among the ones below. -->
-<!-- All the game's code, in order. It's kept in here, where nothing runs, until the word Loading can be seen: getting everything ready takes a second or so, and nothing can be drawn meanwhile. -->
+<!-- All the game's code, in order. It's kept in here, where nothing runs, until the words Please wait can be seen: getting everything ready takes a second or so, and nothing can be drawn meanwhile. -->
 <template id="code">
 <script src="games.js"></script>
 <script src="dice-page.js"></script>
@@ -375,6 +395,7 @@
 <script src="hanoi-page.js"></script>
 
 <script src="hints.js"></script>
+<script src="undo.js"></script>
 <script src="rules.js"></script>
 <script src="thinking.js"></script>
 <script src="draughts-rules.js"></script>
@@ -399,6 +420,7 @@
 <script src="daylight.js"></script>
 <script src="physics.js"></script>
 <script src="toss.js"></script>
+<script src="chalk.js"></script>
 <script src="audio.js"></script>
 <script src="backdrop.js"></script>
 <script src="props.js"></script>

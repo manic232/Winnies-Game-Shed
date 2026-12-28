@@ -13,7 +13,7 @@
 // The graphics driver has to build these shaders afresh each time the game starts, and it copies out every
 // function wherever it's called. So the big ones (timber, map) are called from one place each, which keeps it quick.
 const Shed = (() => {
-  let gl, canvas, room, lid, wall, things, paint, pictures, scrap = null, labels_ = null, close_, chalk = null, flags = null, pack, mat, papers, dial, litter, littered, view, painted, sill, cut, trimmings = null, evening = 0, wear = true, wet = 0, waiting = false;
+  let gl, canvas, room, lid, wall, things, paint, pictures, scrap = null, labels_ = null, close_, chalk = null, flags = null, pack, mat, papers, dial, litter, littered, view, painted, sill, cut, trimmings = null, evening = 0, night = 0, burn = 0, gloom = 0, hand_ = null, wear = true, wet = 0, waiting = false;
   let near = null, moving = null, spot = null, stale = true, zoom = 1, aside = 0, frame_ = { W: 1, H: 1 }, pace = 1, cost = 0, glide = null, settling = 0; // near: what we've moved in to, as { name, region, tilt, wide }, or { name: 'out', view } for the games in table3d.js; moving: how far we've got, from 0 to 1; spot: where everything is; zoom, aside and frame_: how big the shed is in the window, how far across it the picture starts, and how much of it that shows (see fit()); pace: the picture's sharpness on the way, less than 1 so that the graphics can keep up; cost: how many milliseconds a million dots take to paint; glide: the view's changing, once we're there; settling: the window's just changed size
   const shown = { darts: null, holes: [], chalk: null, game: null, barrels: 'steel', frame: 'pine', out: 'klondike', table: 'green', tablewood: 'mahogany', back: 'red' }; // out: which game is on the table
   let dealt_ = null, laid = null; // what's on the dartboard and the table, and what they're made of
@@ -23,7 +23,7 @@ const Shed = (() => {
   // While anything's on the move the picture's a little less sharp, so that there's a new one every time the screen wants one. Nobody can see the difference until it stops.
   const quick = () => moving !== null || !!glide || !!settling || sliding; let sliding = false;
   function measure() { // how long it takes, found out once while nothing much is going on
-    if (cost || near || !gl || moving !== null || document.hidden) return; for (let i = 0; i < 3; i++) { const t = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); cost = Math.min(cost || Infinity, (performance.now() - t) / (canvas.width * canvas.height / 1e6)); } boardUp(); /* the graphics card may be dozing for the first of them */ Closeup.warm(); clockIn(); // and the other things that'll be wanted are got ready, so there's no wait for them later
+    if (cost || near || !gl || moving !== null || document.hidden) return; for (let i = 0; i < 3; i++) { const t = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); cost = Math.min(cost || Infinity, (performance.now() - t) / (canvas.width * canvas.height / 1e6)); } boardUp(); /* the graphics card may be dozing for the first of them */ Closeup.warm(); clockIn(); setTimeout(ready, 300); // and the other things that'll be wanted are got ready, so there's no wait for them later
   }
   function boardUp() { if (!close_ || close_.wear !== wear) { load(close_ ??= gl.createTexture(), Furnishings.art(wear, 2048)); close_.wear = wear; } } // the dartboard, sharp enough to stand right in front of
   // How often the screen wants a new picture, in milliseconds. A very fast screen gets one every other time: half as many that are never late look much smoother than all of them with some missing.
@@ -47,7 +47,8 @@ uniform float uCorner, uPane; // where the side wall is, and the glass the sun c
 uniform vec4 uSunny;  // the window: its middle (z and y) and half its size
 uniform vec2 uLamp;   // the middle of the light it gives the room
 uniform vec3 uShade;  // and where it hangs, over the card table
-uniform float uPx, uEve, uWear, uWet, uSnow, uWarm; // uWet: 1 when it's dull, which is when it's raining outside and all through the winter; uSnow: 1 when it's snowing; uWarm: 1 in the summer months
+uniform float uPx, uEve, uWear, uWet, uSnow, uWarm; // uWet: 1 when it's dull, which is when it's raining outside and all through the winter; uSnow: 1 when it's snowing; uWarm: how golden the daylight is this month: 1 in summer, and less than 0 when it's cool
+uniform float uNight, uBurn, uDull; uniform vec3 uMoonlit; // uEve is how much of the light is the lamp's. These are how dark it is outside, how brightly the lamp's burning, what's left of the light when it's been switched off at night, and how grey the light is in here: uWet, but for the moonlight, which is the same all year
 uniform sampler2D uRough; // a picture of noise(), for the marks of wear: much quicker to get ready than working it out
 out vec4 o;
 const vec3 SUN = normalize(vec3(0.62, -0.50, 0.70)); // towards the light by day, which comes in by the window
@@ -62,14 +63,14 @@ float noise(vec2 p) {
 float fbm(vec2 p) { float s = 0.0, a = 0.53; for (int i = 0; i < 4; i++) { s += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= 0.5; } return s; }
 float rough(vec2 p) { return textureLod(uRough, p / 64.0, 0.0).r; }
 float roughs(vec2 p) { return 0.53 * rough(p) + 0.265 * rough(mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3) + 0.195 * rough(mat2(1.12, 3.84, -3.84, 1.12) * p + 21.0); } // and of fbm()
-// By day it comes from the sky and the sun: a touch more golden in summer, and grey when it's raining.
-vec3 keyLight() { return mix(mix(mix(vec3(3.05, 2.84, 2.50), vec3(3.20, 2.84, 2.26), uWarm), vec3(2.34, 2.46, 2.60), max(uWet, 0.0)), vec3(3.15, 2.22, 1.28), uEve); }
-vec3 ambient() { return mix(mix(mix(vec3(0.300, 0.305, 0.330), vec3(0.318, 0.305, 0.300), uWarm), vec3(0.268, 0.286, 0.318), max(uWet, 0.0)), vec3(0.150, 0.108, 0.082), uEve); }
-float eased(float sh) { return mix(sh, 1.0, 0.55 * max(uWet, 0.0) * (1.0 - uEve)); } // shadows are fainter under a grey sky
+// By day it comes from the sky and the sun: more golden in some months than others, and grey when it's raining.
+vec3 keyLight() { return mix(mix(mix(vec3(3.05, 2.84, 2.50), vec3(3.20, 2.84, 2.26), uWarm), vec3(2.34, 2.46, 2.60), max(uDull, 0.0)), vec3(3.15, 2.22, 1.28), uEve) * uMoonlit; }
+vec3 ambient() { return mix(mix(mix(vec3(0.300, 0.305, 0.330), vec3(0.318, 0.305, 0.300), uWarm), vec3(0.268, 0.286, 0.318), max(uDull, 0.0)), vec3(0.150, 0.108, 0.082), uEve) * uMoonlit; }
+float eased(float sh) { return mix(sh, 1.0, 0.55 * max(uDull, 0.0) * (1.0 - uEve)); } // shadows are fainter under a grey sky
 // How brightly the light falls here: the sun through the window by day, and a lamp after dark.
 float lit(vec3 w) {
   float t = max(uPane - w.x, 0.0) / SUN.x, k = 0.04 + 0.022 * t; vec2 q = abs(vec2(w.z + SUN.z * t, w.y + SUN.y * t) - uSunny.xy) - uSunny.zw;
-  float sun = 0.54 + 0.04 * abs(uWet) - 0.20 * max(uWet, 0.0) + 0.78 * (1.0 - 0.95 * abs(uWet)) * smoothstep(k, -k, q.x) * smoothstep(k, -k, q.y);
+  float sun = 0.54 + 0.04 * abs(uDull) - 0.20 * max(uDull, 0.0) + 0.78 * (1.0 - 0.95 * abs(uDull)) * smoothstep(k, -k, q.x) * smoothstep(k, -k, q.y);
   vec2 d = (w.xy - uLamp) / vec2(1.25, 1.0);
   vec3 e = w - uShade; float pool = 0.34 * exp(-dot(e.xz, e.xz) * 0.10) * step(0.0, e.y);
   return mix(sun, 0.16 + 1.02 * exp(-dot(d, d) * 0.040 * clamp(230.0 / (uSize.x * uSize.x), 0.35, 1.0)) + pool, uEve);
@@ -186,7 +187,7 @@ void main() {
   vec3 tx = vec3(1.0, 0.0, 0.0), ty = vec3(0.0, 1.0, 0.0), sx = tx, sy = ty; // which way p runs, and which way is across and down the picture
   if (abs(n.x) > 0.5) { tx = sx = vec3(0.0, 0.0, 1.0); p = vec2(w.z, w.y); } else if (abs(n.y) > 0.5) { sy = vec3(0.0, 0.0, 1.0); ty = sy; p = vec2(w.x, w.z); }
   vec4 litter = texture(uLitter, vec2(1.0 + (w.x - uCorner) / ${Litter.WIDE}.0, w.z / ${Litter.DEEP}.0));
-  vec2 flat_ = kind == 6 ? w.zy : w.xy, across_ = dFdx(flat_), down_ = dFdy(flat_), mat_ = vec2(dot(w.xz - uRug.xy, uRug.zw), dot(w.xz - uRug.xy, vec2(-uRug.w, uRug.z))) / uRugSize, matX = dFdx(mat_), matY = dFdy(mat_); float zPx = fwidth(w.z);
+  vec2 flat_ = kind == 6 ? w.zy : w.xy, across_ = dFdx(flat_), down_ = dFdy(flat_), mat_ = vec2(dot(w.xz - uRug.xy, uRug.zw), dot(w.xz - uRug.xy, vec2(-uRug.w, uRug.z))) / uRugSize, matX = dFdx(mat_), matY = dFdy(mat_);
   if (kind == 6) p.x += 37.0; else if (kind == 7) { tx = vec3(0.0, 0.0, 1.0); ty = vec3(1.0, 0.0, 0.0); p = vec2(w.z + 5.0, w.x); }
   vec2 q = p - b.xy; bool boards = kind == 0 || kind == 6 || kind == 7;
 
@@ -263,7 +264,7 @@ void main() {
         base = mix(base, pow(r.rgb / max(r.a, 0.01), vec3(2.2)) * 0.95, r.a); relief = mix(relief, dot(r.rgb, vec3(0.4)), r.a); N.xy += (vec2(rough(w.xz * 1.1 + 3.0), rough(w.xz * 1.1 + 31.0)) - 0.5) * mix(0.25, 0.80, uWear) * r.a; // it never lies quite flat
       }
       if (uCord.z > -90.0) { // the flex of the tree's lights
-        float r = 0.012 * uCord.w; vec3 at = w - rd * (r / rd.y); // it's a round cord, not a painted line: this is where we look through the height of its middle
+        float r = 0.0078 * uCord.w; vec3 at = w - rd * (r / rd.y); // it's a round cord, not a painted line: this is where we look through the height of its middle
         float t = clamp((at.x - uCord.x) / 1.3, 0.0, 1.0), rise = uCord.y - 0.10 * uCord.w, fade_ = smoothstep(0.0, 0.5, uCord.z - at.x), z = uCord.y - rise * t * t * (3.0 - 2.0 * t) + 0.035 * sin(at.x * 2.3) * t * fade_, slope = -rise * 6.0 * t * (1.0 - t) / 1.3 + 0.0805 * cos(at.x * 2.3) * t * fade_;
         vec2 go = normalize(vec2(1.0, slope)); float gap = (at.z - z) * go.x, over = dot(rd.xz, vec2(-go.y, go.x)), d = gap * rd.y / sqrt(rd.y * rd.y + over * over), on = step(uCord.x, at.x) * step(at.x, uCord.z), e = fwidth(d);
         float level = (w.z - z) * go.x; ao *= 1.0 - 0.50 * smoothstep(3.5 * r, 0.3 * r, abs(level - 0.6 * r)) * on; float in_ = smoothstep(r + e * 0.6, r - e * 0.6, abs(d)) * on; base = mix(base, vec3(0.014) * (0.75 + 0.75 * smoothstep(r, -r, d)), in_); relief *= 1.0 - in_;
@@ -289,13 +290,26 @@ void main() {
     }
   }
   if (kind == 0 || kind == 6) { // posters and notes
-    vec2 k = vec2(${Pinups.COLS}.0, ${Pinups.ROWS}.0), at_ = vec2(0.0), gx = at_, gy = at_, lift = at_, d = at_; float on = 0.0;
+    vec2 k = vec2(${Pinups.COLS}.0, ${Pinups.ROWS}.0), at_ = vec2(0.0), gx = at_, gy = at_, lift = at_, d = at_, slant = at_; float on = 0.0, knob = 0.0;
     for (int i = 0; i < uPapers; i++) {
-      vec4 b = uPaper[i], h = uHung[i]; if ((h.w > 0.5) != (kind == 6)) continue; mat2 t = mat2(h.x, -h.y, h.y, h.x); vec2 e = t * (flat_ - b.xy) / b.zw; if (max(abs(e.x), abs(e.y)) > 1.0) continue;
+      vec4 b = uPaper[i], h = uHung[i]; if ((h.w > 0.5) != (kind == 6)) continue; mat2 t = mat2(h.x, -h.y, h.y, h.x); vec2 e = t * (flat_ - b.xy) / b.zw; bool thick = h.z > ${Pinups.SWITCH - 0.5}; if (max(abs(e.x), abs(e.y)) > (thick ? 1.7 : 1.0)) continue;
+      if (thick) { vec3 V = w - uCam; slant = -(t * V.zy) / max(V.x, 0.2); knob = h.z > ${Pinups.SWITCH + 0.5} ? -1.0 : 1.0; } else if (on > 0.5 && knob != 0.0) knob = 0.0;
       on = 1.0; d = e; at_ = (vec2(mod(h.z, k.x), floor(h.z / k.x)) + e * 0.5 + 0.5) / k; gx = t * across_ / b.zw * 0.5 / k; gy = t * down_ / b.zw * 0.5 / k; lift = t * ((kind == 6 ? vec2(L.z, L.y) / -L.x : L.xy / L.z) * 0.028) / b.zw * 0.5 / k;
     }
     if (on > 0.5) {
-      vec4 c = textureGrad(uPins, at_, gx, gy); float a = c.a, below = textureLod(uPins, at_ + lift, 3.0).a; base *= 1.0 - 0.55 * below * (1.0 - a); base = mix(base, pow(c.rgb / max(a, 0.01), vec3(2.2)) * 0.96, a);
+      vec4 c = textureGrad(uPins, at_, gx, gy); float below = textureLod(uPins, at_ + lift, 3.0).a;
+      // The light switch stands out from the wall, and it's on the side one, so from where you are you see round the edge of it. Everything's in halves of its own size: slant is how far along you're looking for each one it stands out.
+      if (knob != 0.0) {
+        if (max(abs(d.x), abs(d.y)) > 0.98) { c = vec4(0.0); below = 0.0; }
+        const float DEEP = 0.20; float aa = max(length(gx * k) * 2.0, 0.004), near_ = 9.0; vec2 tile = at_ - (d * 0.5 + 0.5) / k, hit = d, q_ = d;
+        for (int i = 0; i <= 12; i++) { vec2 at2 = d + slant * DEEP * float(12 - i) / 12.0, r = abs(at2) - 0.590; float far = length(max(r, 0.0)) + min(max(r.x, r.y), 0.0) - 0.150; if (i == 0) q_ = at2; if (near_ > 0.0) hit = at2; near_ = min(near_, far); }
+        float body = smoothstep(aa, -aa, near_), face = smoothstep(aa, -aa, length(max(abs(q_) - 0.590, 0.0)) + min(max(abs(q_.x), abs(q_.y)) - 0.590, 0.0) - 0.150); vec2 way = normalize(max(abs(hit) - 0.590, 0.0) * sign(hit) + 0.0001);
+        vec3 rim = vec3(0.70, 0.655, 0.55) * (0.66 - 0.36 * way.y - 0.10 * abs(way.x)), skin = textureGrad(uPins, tile + (clamp(q_, -0.72, 0.72) * 0.5 + 0.5) / k, gx, gy).rgb;
+        for (int i = 0; i <= 14; i++) { float up = 0.15 * float(14 - i) / 14.0; vec2 at2 = d + slant * (DEEP + up); if (abs(at2.x) > 0.151 || abs(at2.y) > 0.281) continue; float top = 0.075 * (1.0 - knob * at2.y / 0.281); if (up > top + 0.001) continue; // the rocker, which tips about its middle
+          skin = top - up < 0.012 ? textureGrad(uPins, tile + (at2 * 0.5 + 0.5) / k, gx, gy).rgb : vec3(0.70, 0.65, 0.55) * (abs(at2.y) > 0.24 && top - up > 0.03 ? 0.62 : 0.80); break; }
+        c = mix(c, vec4(mix(rim, skin, face), 1.0), body);
+      }
+      float a = c.a; base *= 1.0 - 0.55 * below * (1.0 - a); base = mix(base, pow(c.rgb / max(a, 0.01), vec3(2.2)) * 0.96, a);
       relief = mix(relief, 0.12 * rough(flat_ * 40.0) * uWear, a); N = mix(N, vec3(0.20 * d.x * abs(d.x), 0.24 * smoothstep(0.1, 1.0, d.y), 1.0) * vec3(vec2(0.4 + 0.6 * uWear), 1.0), a); ao = mix(ao, max(ao, 0.92), a); shine = mix(shine, 0.12, a); if (a > 0.5) pin = vec2(9.0);
     }
   }
@@ -329,9 +343,9 @@ void main() {
   if (uCandle.w > 0.0) { // its light on the wall and the floor, which dies away before it gets to the shelves, and the shadow of the table it's on
     vec3 to = (uCandle.xyz - w) / uBy.x; float far = length(to), ends = max(1.0 - far * far / 1.56, 0.0);
     if (ends > 0.0) { float f = min(0.29 / max(-to.y, 0.001), 1.0); vec2 q = -to.xz * f; q = vec2(q.x * cos(uBy.y) - q.y * sin(uBy.y), q.x * sin(uBy.y) + q.y * cos(uBy.y)); float open_ = mix(1.0, smoothstep(-0.13, 0.12, max(abs(q.x), abs(q.y)) - 0.43), smoothstep(0.24, 0.40, -to.y));
-      c += base * vec3(1.0, 0.36, 0.065) * uCandle.w * mix(0.55, 1.0, uEve) * ends * ends * (0.10 + 0.90 * open_) * (0.35 + 0.65 * max(dot(face, to / far), 0.0)) * (0.75 + 0.25 * dot(-to / far, vec3(sin(uBy.z), 0.0, cos(uBy.z)))) * 2.3 / (0.30 + far * far); }
+      c += base * vec3(1.0, 0.36, 0.065) * uCandle.w * mix(0.55, 1.0, uNight) * ends * ends * (0.10 + 0.90 * open_) * (0.35 + 0.65 * max(dot(face, to / far), 0.0)) * (0.75 + 0.25 * dot(-to / far, vec3(sin(uBy.z), 0.0, cos(uBy.z)))) * 2.3 / (0.30 + far * far); }
   }
-  c += dust * (0.35 + l) * mix(vec3(1.0), vec3(1.0, 0.75, 0.5), uEve);
+  c += dust * (0.35 + l) * uMoonlit * mix(vec3(1.0), vec3(1.0, 0.75, 0.5), uEve);
   vec2 v = (vP / uSize - 0.5) * 2.0; c *= 1.0 - 0.30 * smoothstep(0.45, 1.35, length(v * vec2(0.85, 0.9)));
   o = vec4(finish(c) + (h21(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
 }`;
@@ -353,16 +367,16 @@ void main() {
     canvas = c; room = c.parentElement;
     const slots = [...room.querySelectorAll('.gameSlot')]; for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
     room.querySelector('.later').before(...slots); // the games go back on the shelf in any old order, and none of them quite straight
-    for (const s of slots) { const k = { shift: any(-0.055, 0.055), turn: any(0.008, 0.062) * (Math.random() < 0.5 ? -1 : 1), in: any(0, 0.10) }; untidy.set(s, k); s.style.setProperty('--shift', k.shift * UNIT + 'px'); s.style.setProperty('--askew', k.turn + 'rad'); } lid = room.querySelector('.lid'); room.style.setProperty('--eve', evening);
-    gl = c.getContext('webgl2', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true });
+    for (const s of slots) { const k = { shift: any(-0.055, 0.055), turn: any(0.008, 0.062) * (Math.random() < 0.5 ? -1 : 1), in: any(0, 0.10) }; untidy.set(s, k); s.style.setProperty('--shift', k.shift * UNIT + 'px'); s.style.setProperty('--askew', k.turn + 'rad'); } lid = room.querySelector('.lid'); room.style.setProperty('--eve', evening); room.style.setProperty('--gloom', gloom);
+    gl = Graphics.on(c, { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true });
     if (!gl) return;
     c.addEventListener('webglcontextlost', e => { e.preventDefault(); room.classList.remove('painted'); });
     c.addEventListener('webglcontextrestored', () => { build(); redraw(); });
     // The light changes a little at a time: over twenty seconds before the rain or the snow comes on, and about forty as it clears up. Each time, the old picture fades away over the new one.
-    let clouds = null; const mood = () => room.style.setProperty('--wet', grey()); addEventListener('daychange', mood); mood(); const change = v => { const old = document.createElement('canvas');
+    let clouds = null; const mood = () => room.style.setProperty('--wet', dull()); addEventListener('daychange', mood); mood(); const change = v => { const old = document.createElement('canvas');
       if (gl && room.offsetWidth && canvas.width && look?.wide && !waiting && !near && moving === null && !glide) { old.width = canvas.width; old.height = canvas.height; old.className = 'was'; fading.set(old, { wet, till: performance.now() + 6300 }); old.style.cssText = canvas.style.cssText; old.getContext('2d').drawImage(canvas, 0, 0); canvas.after(old); setTimeout(() => { old.remove(); fading.delete(old); }, 8000); }
       wet = v; mood(); redraw(); requestAnimationFrame(() => requestAnimationFrame(() => old.classList.add('gone'))); };
-    const cloud = to => { Weather.cancel(clouds); const by = 1 / 6, left = to - wet; if (!left) return; change(Math.abs(left) <= by + 0.01 ? to : wet + Math.sign(left) * by); if (wet !== to) clouds = Weather.after(() => cloud(to), to ? 2900 : 6500); }; Weather.init(room.querySelector('#weather'), cloud);
+    const cloud = (to, dull) => { /* dull: what to do once it's got there */ Weather.cancel(clouds); if (wet * to < 0) wet = 0; /* from a snowy sky to a rainy one, or back */ const by = 1 / 6, left = to - wet; if (!left) return dull?.(); change(Math.abs(left) <= by + 0.01 ? to : wet + Math.sign(left) * by); if (wet !== to || dull) clouds = Weather.after(() => cloud(to, dull), !to ? 6500 : wet === to ? 6000 : 2900); /* the last of it takes six seconds to fade in */ }; Weather.init(room.querySelector('#weather'), cloud);
     for (const s of slots) BoxWear.dress(s.querySelector('.gameCard'), s.dataset.box); reach(); outside();
     room.classList.add('turned'); build(); tick(); seer = new ResizeObserver(() => { fit(); stale = true; if (canvas.width && room.offsetWidth && moving === null) { if (!settling) pace = paceFor(); clearTimeout(settling); settling = setTimeout(() => { settling = 0; stale = true; redraw(); }, 160); } if (room.offsetWidth && moving === null) { survey(); turnPage(sight()); } redraw(); }); seer.observe(room.parentElement);
   }
@@ -467,6 +481,7 @@ void main() {
     const { darts: [dx, dy, big], z, s } = spot, corner = look.corner, size = el => { const p = flat(el); return [p[0] - p[2], p[1] - p[3]]; }, on = (x, y, z_) => [corner - (spot.back - x) * s, look.floor - (y + spot.high) * s, z + z_ * s];
     const b = all('#playDarts')[0], t = all('#playKlondike')[0];
     { const o = all('#lookOut')[0], [at, y] = spot.win, g = spot.size, [gw, gh] = glass(); turned(o, size(o), [corner, y - gh * g, at - gw * g], [0, 0, 2 * gw * g * UNIT / o.offsetWidth], [0, 2 * gh * g * UNIT / o.offsetHeight, 0], [-1, 0, 0], v); }
+    { const o = all('#lampSwitch')[0], p = spot.hung.find(p => p.tile === Pinups.SWITCH); o.hidden = !p; if (p) turned(o, size(o), [corner, p.y - p.hh, p.x - p.hw], [0, 0, 2 * p.hw * UNIT / o.offsetWidth], [0, 2 * p.hh * UNIT / o.offsetHeight, 0], [-1, 0, 0], v); }
     const r = 1.9 * big * UNIT / b.offsetWidth; turned(b, size(b), [dx - 0.95 * big, dy - 0.95 * big, 0.20 * big], [r, 0, 0], [0, r, 0], [0, 0, 1], v);
     for (const [id, p] of [['#playPack', left_.sill], ['#playPad', left_.pad], ['#playHanoi', left_.tower]]) { const d = all(id)[0]; if (p === left_.tower && (d.hidden = shown.out === 'hanoi')) continue; const { hw, hh, hd, across: a, up, out } = p, w = spot.size * 2 * hw * UNIT / d.offsetWidth, h = spot.size * 2 * hh * UNIT / d.offsetHeight, room_ = ([x, y, z_], k) => [-z_ * k, -y * k, x * k]; turned(d, size(d), onSill(p, -hw, 2 * hh, 2 * hd), room_(a, w), room_(up, -h), room_(out, 1), v); }
     const { hx, hz, half, rim } = CARDTABLE, X = hx * spot.broad * long('table')[0] + half, Z = hz * spot.broad * long('table')[1] + half; turned(t, size(t), on(-X, rim, -Z), [2 * X * s * UNIT / t.offsetWidth, 0, 0], [0, 0, 2 * Z * s * UNIT / t.offsetHeight], [0, -1, 0], v);
@@ -539,7 +554,7 @@ void main() {
       const [dx, dy] = darts, top_ = x => look.c[1] - look.m[1] * seen(x, 0, 0)[2] / look.f + 0.08, boxTop = Math.min(...boxes.map(b => b[1] - b[3])) - 0.22, l = left + 0.10, sl = sign[0] - sign[2] - 0.16, sr = sign[0] + sign[2] + 0.18, post = corner - Number(POST) - 0.10, web = look.web[1], under = win[1] + 0.71 * size + 0.10, table = look.floor - (CARDTABLE.TOP + 0.08) * s;
       const bare = [{ l, r: sl, t: top_(l), b: boxTop }, { l, r: sl, t: top_(l), b: boxTop }, { l, r: rows[0][0] - rows[0][2] - 0.14, t: dy, b: dy }, { l: sr, r: post, t: web + 1.45, b: boxTop }].map(z => ({ side: 0, ...z }));
       const sideOn = [{ l: Number(POST) + 0.14, r: Math.min(win[0] + 0.9 * size, far - 0.15), t: under, b: table + 0.02 * metre, most: 4 }].map(z => ({ side: 1, ...z }));
-      hung = Pinups.hang([...bare, ...sideOn, ...sideOn], [...plaques.map(p => ({ side: 0, l: p[0] - p[2] - 0.12, r: p[0] + p[2] + 0.16, t: p[1] - p[3] - 0.10, b: p[1] + p[3] + 0.16 })), { side: 0, l: dx - 1.02 * big, r: dx + 1.02 * big, t: dy - 1.02 * big, b: dy + 1.02 * big }, { side: 0, l: dx - 2.7 * big, r: dx - 1.08 * big, t: dy - 1.05 * big, b: dy + 1.05 * big }], metre, { side: 1, l: Number(POST) + 0.05, r: win[0] - 1.09 * size, t: win[1] - 0.52 * size, b: win[1] + 0.62 * size }, !near); // the calendar's always on its hook to the left of the window
+      hung = Pinups.hang([...bare, ...sideOn, ...sideOn], [...plaques.map(p => ({ side: 0, l: p[0] - p[2] - 0.12, r: p[0] + p[2] + 0.16, t: p[1] - p[3] - 0.10, b: p[1] + p[3] + 0.16 })), { side: 0, l: dx - 1.02 * big, r: dx + 1.02 * big, t: dy - 1.02 * big, b: dy + 1.02 * big }, { side: 0, l: dx - 2.7 * big, r: dx - 1.08 * big, t: dy - 1.05 * big, b: dy + 1.05 * big }], metre, { side: 1, l: Number(POST) + 0.05, r: win[0] - 1.09 * size, t: win[1] - 0.52 * size, b: win[1] + 0.62 * size }, !near, [{ tile: Pinups.NEWS, side: 1, x: pile.z - 0.165 * metre, y: win[1] + 0.665 * size + 0.215 * metre, tilt: 0.085 }, { tile: Pinups.SWITCH, side: 1, x: Math.min(win[0] + 1.03 * size + 0.085 * metre, far - 0.05634 * metre), y: win[1] + 0.05 * size, tilt: 0 }]); // the calendar's always on its hook to the left of the window, the light switch is on the right of it, and the piece out of the paper's over the boxes
     }
     spot = { long: {}, lamp, clock, rug, bin, crate, pile, tree, grown: GROWN * metre, broad: BROAD, high: Furnishings.TOP, back: Furnishings.BACK + CARDTABLE.hx * (BROAD - 1), xmas, hung, boxes, cells, plaques, shelf, sign, end, rows, size, win, darts, s, metre, wide_, off, fire, z, sides: cards.flatMap(c => getComputedStyle(c).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(v => (v / 255) ** 2.2)) }; changer?.(left_, spot); stale = false; tidy();
   }
@@ -583,16 +598,26 @@ void main() {
     const d = [...spot.lamp.at, spot.lamp.out].map((v, i) => v - w[i]); d[2] += 0.25 * Math.abs(d[0]) + 0.55 * Math.abs(d[1]); return unit(mixed(unit(SUN), unit(d)));
   }
   function litAt([x, y, z]) { // lit(), in COMMON
-    const { size, win } = spot, sun = unit(SUN), t = Math.max(look.corner + 0.16 * size - x, 0) / sun[0], k = 0.04 + 0.022 * t, step = q => { const u = Math.max(0, Math.min(1, (k - q) / (2 * k))); return u * u * (3 - 2 * u); }, w = grey(), dx = (x - lightX()) / 1.25, dy = y - look.H * 0.24;
+    const { size, win } = spot, sun = unit(SUN), t = Math.max(look.corner + 0.16 * size - x, 0) / sun[0], k = 0.04 + 0.022 * t, step = q => { const u = Math.max(0, Math.min(1, (k - q) / (2 * k))); return u * u * (3 - 2 * u); }, w = dull(), dx = (x - lightX()) / 1.25, dy = y - look.H * 0.24;
     const day = 0.54 - 0.16 * w + 0.78 * (1 - 0.95 * w) * step(Math.abs(z + sun[2] * t - win[0]) - gap()[0] * size) * step(Math.abs(y + sun[1] * t - win[1]) - gap()[1] * size), [sx, sy] = spot.lamp.at, dark = 0.16 + 1.02 * Math.exp(-(dx * dx + dy * dy) * 0.040 * Math.max(0.35, Math.min(1, 230 / (look.W * look.W)))) + 0.34 * Math.exp(-((x - sx) ** 2 + (z - spot.lamp.out) ** 2) * 0.10) * (y > sy ? 1 : 0); return day + (dark - day) * evening;
   }
   const fromGame = ([x, y, z]) => onTable([x / CARDTABLE.K, CARDTABLE.cloth + (y - TABLE_Y) / CARDTABLE.K, (z - CARDTABLE.z) / CARDTABLE.K]); // where a place in table3d.js is in the room
-  const warm = () => Village.summery() ? 1 : 0; // as uWarm
+  const warm = () => Village.warmth() * (1 - gloom); // as uWarm. The moon's the same colour all year
   function grey() { return Village.wintry() ? 1 : Math.max(wet, 0); } // as uWet. The winter's dull whatever the weather
+  function dull() { const w = grey(); return w + (Math.max(wet, 0) - w) * gloom; } // as uDull: by moonlight only the rain makes it any duller
+  // What's left with the lamp switched off at night: a little moonlight, from the window. It's the same wherever you are, as a room doesn't get any lighter because you've sat down.
+  const left_over = () => [0.034, 0.048, 0.082].map(v => 1 + (v - 1) * gloom);
+  // The lamp comes on by itself as it gets dark, and hand_ is what the switch by the window has been set to since, until the lamp would have been like that anyway. By day it only adds a little to the daylight.
+  const glowing = () => hand_ ?? night > 0.5;
+  function relight() {
+    if (hand_ === true && night > 0.97 || hand_ === false && night < 0.03) hand_ = null; evening = hand_ === null ? night : hand_ ? 0.34 + 0.66 * night : 0; burn = hand_ === null ? night : +hand_; gloom = hand_ === false ? night : 0;
+    room?.style.setProperty('--eve', evening); room?.style.setProperty('--gloom', gloom); room?.style.setProperty('--wet', dull()); const b = room?.querySelector('#lampSwitch'); if (b) b.setAttribute('aria-pressed', glowing()); Spider.setEvening(evening, gloom); redraw();
+  }
+  function flick() { if (near || moving !== null) return; hand_ = !glowing(); Sound.flick(glowing()); still(); relight(); }
   function lightTable() { // the light that falls on the card table, for everything that's on it
-    const rain = grey(), sky = (a, b, c) => a.map((v, i) => { const s = v + (b[i] - v) * warm(); return s + (c[i] - s) * rain; }), key = [evening, grey(), warm(), spot.z, spot.s, spot.high, spot.broad, ...long('table'), ...gap(), spot.size, look.corner, look.W, ...spot.win].join(); if (lightKey === key) return; lightKey = key; const here = litAt(onTable([0, CARDTABLE.cloth, 0])), way = lightWay(onTable([0, CARDTABLE.cloth, 0])), dim = 1 - 0.29 * evening; // it's nearly overhead, so the top of the table would be too bright without this
+    const rain = dull(), sky = (a, b, c) => a.map((v, i) => { const s = v + (b[i] - v) * warm(); return s + (c[i] - s) * rain; }), key = [evening, dull(), warm(), spot.z, spot.s, spot.high, spot.broad, ...long('table'), ...gap(), spot.size, look.corner, look.W, ...spot.win, ...left_over()].join(); if (lightKey === key) return; lightKey = key; const here = litAt(onTable([0, CARDTABLE.cloth, 0])), way = lightWay(onTable([0, CARDTABLE.cloth, 0])), dim = 1 - 0.29 * evening; // it's nearly overhead, so the top of the table would be too bright without this
     // The lamp's less orange on the games than on the walls, or it would turn blues grey and bleach the pale squares: your eyes make the same allowance.
-    Table3D.setWorld({ lit: { key: mixed(sky([3.05, 2.84, 2.50], [3.20, 2.84, 2.26], [1.90, 2.00, 2.11]), [2.24, 1.86, 1.43]).map(v => v * here * dim * 0.78 / 0.62), amb: mixed(sky([0.300, 0.305, 0.330], [0.318, 0.305, 0.300], [0.348, 0.372, 0.413]), [0.142, 0.114, 0.098]).map(v => v * (0.55 + 0.45 * here) * (1 + 0.45 * evening)), lamp: [1, 1, 0], eve: evening }, way: [way[0], -way[1], way[2]] });
+    Table3D.setWorld({ lit: { key: mixed(sky([3.05, 2.84, 2.50], [3.20, 2.84, 2.26], [1.90, 2.00, 2.11]), [2.24, 1.86, 1.43]).map(v => v * here * dim * 0.78 / 0.62), amb: mixed(sky([0.300, 0.305, 0.330], [0.318, 0.305, 0.300], [0.348, 0.372, 0.413]), [0.142, 0.114, 0.098]).map(v => v * (0.55 + 0.45 * here) * (1 + 0.45 * evening)), lamp: [1, 1, 0], eve: evening, dark: left_over() }, way: [way[0], -way[1], way[2]] });
   }
   // What's on the table goes in a picture of its own, in front of the shelves and everything on them. While you're playing a game, table3d.js shows it itself, and beside the cards there's only the cradle.
   function setOut(cam, scale, only) {
@@ -618,7 +643,7 @@ void main() {
   vec2 q = vec2(vQ.x * uHalf, vQ.y); if (uDim > 0.0) { q.x = min(q.x, uHalf - 0.02); o = vec4(0.0, 0.0, 0.0, textureLod(uCut, q, 4.5).a * uDim); return; }
   vec4 c = texture(uCut, q); vec3 base = pow(c.rgb / max(c.a, 0.01), vec3(2.2)), give = uHalf < 0.9 ? texture(uCut, q + vec2(uHalf, 0.0)).rgb : vec3(0.0); float l = lit(vW);
   vec3 p = (vW - uCam) * uWay; vec2 v = ((uMid + uLens * p.xy / p.z) / uSize - 0.5) * 2.0; float edge = 1.0 - 0.30 * smoothstep(0.45, 1.35, length(v * vec2(0.85, 0.9)));
-  o = vec4(finish((base * (keyLight() * l * 0.52 + ambient() * (0.55 + 0.45 * l)) + base * give * 3.0 * uEve) * edge) * c.a + give * mix(0.42, 0.95, uEve), c.a);
+  o = vec4(finish((base * (keyLight() * l * 0.52 + ambient() * (0.55 + 0.45 * l)) + base * give * 3.0 * uNight) * edge) * c.a + give * mix(0.42, 0.95, uNight), c.a);
 }`;
   function stand(set, t, half, from, across, down_, shadow) { // shadow: where that falls, and how dark it is
     gl.bindTexture(gl.TEXTURE_2D, t); set('uHalf', half); for (const [at, dim] of [...shadow ? [[shadow.at, shadow.dim]] : [], [from, 0]]) { set('uFrom_', ...at); set('uAcross', ...across); set('uDown', ...down_); set('uDim', dim); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
@@ -642,7 +667,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
     const cut_ = gl.isEnabled(gl.SCISSOR_TEST), dot_ = UNIT * scale, box = behind ? [0, 0, cam.W, cam.H] : [Math.max(0, Math.min(...ends.map(e => e[0]))), Math.max(0, Math.min(...ends.map(e => e[1]))), Math.min(cam.W, Math.max(...ends.map(e => e[0]))), Math.min(cam.H, Math.max(...ends.map(e => e[1])))], [l, t, r, b] = [Math.floor(box[0] * dot_), Math.floor(box[1] * dot_), Math.ceil(box[2] * dot_), Math.ceil(box[3] * dot_)]; if (r <= l || b <= t) return null;
     const mid = [x, look.floor - 0.8 * metre, z], L = lightWay(mid), R = unit([L[2], 0, -L[0]]), U = [L[1] * R[2] - L[2] * R[1], L[2] * R[0] - L[0] * R[2], L[0] * R[1] - L[1] * R[0]], most_ = Math.max(1, lx, lz), hw = 1 / (0.95 * metre * most_), hd = -1 / (2.4 * metre * most_), rows = [R.map(v => v * hw), U.map(v => v * hw), L.map(v => v * hd)], from = new Float32Array([...[0, 1, 2].flatMap(i => [rows[0][i], rows[1][i], rows[2][i], 0]), ...rows.map(q => -dot(q, mid)), 1]); // from the room to the shadow map
     const lit = [...from, wear, lx, lz].join(), dark = u => { gl.uniform1i(u.uDeep_, 6); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, it.map); gl.activeTexture(gl.TEXTURE0); gl.uniformMatrix4fv(u.uSeen_, false, from); };
-    const sharp = rough() ? 1 : 2, w = Math.min(4096, (r - l) * sharp), h = Math.min(4096, (b - t) * sharp), key = [lit, l, t, w, h, ...cam.c, cam.yaw, cam.pitch, cam.f, ...cam.m, evening, grey()].join();
+    const sharp = rough() ? 1 : 2, w = Math.min(4096, (r - l) * sharp), h = Math.min(4096, (b - t) * sharp), key = [lit, l, t, w, h, ...cam.c, cam.yaw, cam.pitch, cam.f, ...cam.m, evening, gloom, dull()].join();
     const draw = (on, more) => { // a new picture of it. `on` is how bright each set of lights is, and `more` is for only what they add
       gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
       if (it.lit !== lit) { it.lit = lit; const { p, u } = parts.deep; gl.bindFramebuffer(gl.FRAMEBUFFER, it.deep); gl.viewport(0, 0, DEEP, DEEP); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(p); gl.uniformMatrix4fv(u.uView_, false, from); gl.uniform4f(u.uFoot, ...foot); gl.uniform2f(u.uLong, lx, lz); what.ready(u, cam.c, on, more); what.solid(u); }
@@ -657,7 +682,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, it.many); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, it.one); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, onto); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); if (cut_) gl.enable(gl.SCISSOR_TEST);
     };
     const show = (on, more, alone) => { // puts it on the big picture, with its shadow
-      if (!alone) { const set = common(parts.ground), wide = 2.6 * metre * Math.max(1, lx), left = x - 1.7 * metre * Math.max(1, lx), far = 1.5 * metre * Math.max(1, lz); dark(parts.ground.u); what.ready(parts.ground.u, cam.c, on, more); set('uGround', look.floor, x, z, metre); set('uLong', lx, lz);
+      if (!alone) { const set = common(parts.ground), wide = 3.2 * metre * Math.max(1, lx), left = x - 1.7 * metre * Math.max(1, lx), far = 1.5 * metre * Math.max(1, lz); dark(parts.ground.u); what.ready(parts.ground.u, cam.c, on, more); set('uGround', look.floor, x, z, metre); set('uLong', lx, lz);
       for (const [at, along, down_] of [[[left, look.floor - 2 * metre, 0], [wide, 0, 0], [0, 2 * metre, 0]], [[left, look.floor, 0], [wide, 0, 0], [0, 0, far]]]) { set('uFrom_', ...at); set('uAcross', ...along); set('uDown', ...down_); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
       const show_ = common(parts.show); gl.bindTexture(gl.TEXTURE_2D, it.t); show_('uArea', l / dot_, t / dot_, r / dot_, b / dot_); show_('uNudge', 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
@@ -676,7 +701,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
     const got = new ImageData(w, h), d = got.data; gl.bindFramebuffer(gl.FRAMEBUFFER, it.one); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(d.buffer)); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     for (let i = 3; i < d.length; i += 4) { const a = d[i]; if (a && a < 255) for (let j = i - 3; j < i; j++) d[j] = Math.min(255, d[j] * 255 / a); }
     const c = document.createElement('canvas'), pic = document.createElement('canvas'), x = pic.getContext('2d'); c.width = pic.width = w; c.height = pic.height = h; c.getContext('2d').putImageData(got, 0, 0); x.setTransform(1, 0, 0, -1, 0, h); x.drawImage(c, 0, 0); // it comes the other way up
-    veil = { key, pic, on: ([a, b_]) => [(a * UNIT * scale - l) * w / (r - l), (b_ * UNIT * scale - t) * h / (b - t)] };
+    const from = aside; veil = { key, pic, on: ([a, b_]) => [((a * UNIT - from) * scale - l) * w / (r - l), (b_ * UNIT * scale - t) * h / (b - t)] };
   }
   // The tree's lights twinkle. What each of the four sets adds when it's bright is a picture of its own, laid over the shed, and they come and go by themselves (see .glint in style.css), so nothing has to be drawn again for it.
   let glints = [];
@@ -725,7 +750,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
   // Sets what every one of the programs needs to know about the view and the light. closeup.js uses it as well, for its own.
   function lights(g, u, v, scale) {
     const set = (n, ...k) => { if (u[n]) g[`uniform${k.length}f`](u[n], ...k); }, { W, H } = look, { shelf, size, win } = spot;
-    set('uSize', v.W, v.H); set('uPx', scale); set('uEve', evening); set('uWear', wear ? 1 : 0); set('uWet', grey()); set('uSnow', Village.wintry() ? Math.max(-wet, 0.45) : 0); /* what's lying there is still white on a dull day */ set('uWarm', warm()); set('uCam', ...v.c); set('uLens', v.f); if (u.uWay) g.uniformMatrix3fv(u.uWay, false, [...v.right, ...v.down, ...v.ahead]); set('uMid', ...v.m); set('uCorner', look.corner); set('uLamp', lightX(), H * 0.24); set('uShade', ...(look.wide ? [...spot.lamp.at, spot.lamp.out] : [-99, 0, -99]));
+    set('uSize', v.W, v.H); set('uPx', scale); set('uEve', evening); set('uNight', night); set('uBurn', burn); set('uMoonlit', ...left_over()); set('uWear', wear ? 1 : 0); set('uWet', grey()); set('uDull', dull()); set('uSnow', Village.wintry() ? Math.max(-wet, 0.45) : 0); /* what's lying there is still white on a dull day */ set('uWarm', warm()); set('uCam', ...v.c); set('uLens', v.f); if (u.uWay) g.uniformMatrix3fv(u.uWay, false, [...v.right, ...v.down, ...v.ahead]); set('uMid', ...v.m); set('uCorner', look.corner); set('uLamp', lightX(), H * 0.24); set('uShade', ...(look.wide ? [...spot.lamp.at, spot.lamp.out] : [-99, 0, -99]));
     if (look.wide) { set('uPane', look.corner + 0.16 * size); set('uSunny', ...win, ...gap().map(v => v * size)); } else { set('uPane', W + 2); set('uSunny', 5.6, H * 0.08, 3.1, 2.4); }
     return set;
   }
@@ -756,7 +781,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
     const date = Daylight.now().toDateString(); if (mat && mat.wear === wear && (mat.date !== date || mat.hung !== Pinups.version)) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); load(papers, Pinups.papers(wear)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); mat.date = date; mat.hung = Pinups.version; gl.bindTexture(gl.TEXTURE_2D, paint); } // a new day on the calendar, or a different poster
     if (!mat || mat.wear !== wear) { const sharp = gl.getExtension('EXT_texture_filter_anisotropic'); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); for (const [t, c] of [[mat ??= gl.createTexture(), Pinups.rug(wear)], [papers ??= gl.createTexture(), Pinups.papers(wear)]]) { load(t, c); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 12); } gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); load(dial ??= gl.createTexture(), Pinups.dial(wear)); mat.wear = wear; mat.date = date; mat.hung = Pinups.version; gl.bindTexture(gl.TEXTURE_2D, paint); }
     for (const [n, unit_, t] of [['uMat', 4, mat], ['uPins', 5, papers]]) { gl.uniform1i(wall.u[n], unit_); gl.activeTexture(gl.TEXTURE0 + unit_); gl.bindTexture(gl.TEXTURE_2D, t); } gl.activeTexture(gl.TEXTURE0);
-    const { hung, rug, lamp } = spot; gl.uniform1i(wall.u.uPapers, look.wide ? hung.length : 0); list('uPaper', hung.map(p => [p.x, p.y, p.hw, p.hh])); list('uHung', hung.map(p => [p.c, p.s, p.tile, p.side])); set('uRug', look.wide ? rug.x : -99, rug.z, Math.cos(rug.turn), Math.sin(rug.turn)); set('uRugSize', rug.w, rug.h); { const { tree, xmas, fire, wide_, metre } = spot; set('uCord', ...(xmas && tree ? [tree[0], tree[1], fire - 1.28 * wide_, wide_] : [0, 0, -99, 1])); }
+    const { hung, rug, lamp } = spot; gl.uniform1i(wall.u.uPapers, look.wide ? hung.length : 0); list('uPaper', hung.map(p => [p.x, p.y, p.hw, p.hh])); list('uHung', hung.map(p => [p.c, p.s, p.tile === Pinups.SWITCH && !glowing() ? p.tile + 1 : p.tile, p.side])); set('uRug', look.wide ? rug.x : -99, rug.z, Math.cos(rug.turn), Math.sin(rug.turn)); set('uRugSize', rug.w, rug.h); { const { tree, xmas, fire, wide_, metre } = spot; set('uCord', ...(xmas && tree ? [tree[0], tree[1], fire - 1.28 * wide_, wide_] : [0, 0, -99, 1])); }
     set('uDarts', ...(look.wide ? darts : [-99, -99, 1])); { const holes = look.wide ? shown.holes.slice(-HOLES) : []; gl.uniform1i(wall.u.uHoled, holes.length); if (holes.length) gl.uniform2fv(wall.u.uHoles, holes.flatMap(p => onBoard([...p, 0]).slice(0, 2))); } gl.uniform1i(wall.u.uLitter, 1); gl.activeTexture(gl.TEXTURE1);
     const where_ = look.wide ? [look.W, look.H, corner, look.floor].map(v => v.toFixed(2)).join() : 'none'; if (littered !== where_) { // it's laid out to suit how much floor we can see
       const c = look.wide ? Litter.paint(onFloor) : document.createElement('canvas'), sharp = gl.getExtension('EXT_texture_filter_anisotropic'); littered = where_;
@@ -775,7 +800,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
       const back = LOOKS.klonback[shown.back].hex, game = shown.game || (dealt_ ??= Furnishings.dealt()), key = empty ? 'bare' : JSON.stringify([game, back, Cards.pattern, wear]);
       if (laid !== key) { laid = key; const c = Furnishings.patience(empty ? null : game, back, wear), sharp = gl.getExtension('EXT_texture_filter_anisotropic'); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); load(pack ??= gl.createTexture(), c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 16); }
     }
-    if (look.wide && (!view || painted !== Village.month() + Daylight.special())) { load(view ??= gl.createTexture(), Village.paint(Village.month(), Daylight.special())); painted = Village.month() + Daylight.special(); } // what's outside
+    if (look.wide && (!view || painted !== outdoors())) { load(view ??= gl.createTexture(), Village.paint(Village.month(), Daylight.special())); painted = outdoors(); } // what's outside
     const deep_ = atWindow && village(); // the same, up close
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     let all_ = true;
@@ -817,7 +842,7 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
         outlook = { x: X * UNIT + aside, y: Y * UNIT, k: UNIT / K, whole: atWindow, slide: deep_ && slid(), tilt }; set('uView', X, Y, K / 1200, K / 760);
         { const [a, b, c, d] = tilt, q = a * d - b * c || 1; set('uTilt', d / q, -b / q, -c / q, a / q); }
         { const [cx, cy, big, foot] = Village.dial, [sx, sy] = outlook.slide ? outlook.slide(foot) : [0, 0], u = cx + sx, v = cy + sy, a = X + (tilt[0] * u + tilt[2] * v) / K, b = Y + (tilt[1] * u + tilt[3] * v) / K, far = 18 / K; set('uDial', u, v, big); set('uHands', ...hands()); if (!clock) steeple = a > far && a < W - far && b > far && b < H - far ? [a - far, b - far, a + far, b + far] : null; }
-        set('uGoes', atWindow ? 0 : 1); set('uPlain', back ? 1 : 0); set('uLawn', (look.floor - win[1]) / size + 0.10, ...Village.lawn());
+        set('uMoon', ...Village.MOON); { const { side, edge, much } = Village.phase(); set('uPhase', side, much ? edge : 9); } set('uGoes', atWindow ? 0 : 1); set('uPlain', back ? 1 : 0); set('uLawn', (look.floor - win[1]) / size + 0.10, ...Village.lawn());
       });
     };
     const onWall = () => { // the window, with what's on its sill, and the clock
@@ -890,14 +915,14 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
       const page = p => { const q = seen(...p, cam); return [q[0] * UNIT + aside, q[1] * UNIT, q[2]]; }, mug = near && moving === null && !spot.gone?.has('mug') ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => page(onTable([left_.mug[0] + 0.14 * left_.big.mug * Math.max(...long('mug')) * a, b < 0 ? 0.30 * left_.big.mug : 0, left_.mug[1]]))) : null; // the same goes for when we're at the table, or on the way there
       const panes_ = [[gap()[0] - 0.068, gap()[1] - 0.068, -0.149], [gap()[0] - 0.002, gap()[1] - 0.002, 0.058]].map(([a, v, out_]) => [[-a, -v], [a, -v], [a, v], [-a, v]].map(([a, v]) => page([corner - out_ * size, win[1] + v * size, win[0] + a * size])));
       if (!outlook || panes_.flat().some(p => p[2] < 0.3)) Weather.place(null); else Weather.place(panes_, [...(mug ? [mug] : []), ...[lifted('sill'), lifted('pad'), ...(shown.out === 'hanoi' ? [] : towerParts()), ...(card() ? [CARD] : []), ...(ledge ? [on(left_.cube[0], left_.cube[1], 0.25 * LK, 0.25 * LK, -left_.cube[2]), on(-0.17, 0.40, 0.126 * LK, 0.160 * LK, 0)] : [])].flatMap(p => [0, 2 * p.hd].map(z => [[-1, 0], [1, 0], [1, 2], [-1, 2]].map(([x, y]) => page(onSill(p, x * p.hw, y * p.hh, z))))), ...(spot.covers || []).map(c => outlineOf(c.map(page).filter(q => q[2] > 0.3))).filter(c => c.length > 2)], outlook, [aside, 0, aside + cam.W * UNIT, cam.H * UNIT]); // none of it falls on what's leaning there
-      Steam.place(atBoard || atWindow || spot.gone?.has('mug') ? null : [0, 1, 2, 3, 4, 5, 6].map(i => { const k = left_.big.mug, p = onTable([left_.mug[0], 0.25 + 0.216 * (k - 1) + i * 0.13 * k, left_.mug[1]]), q = page(p); return [q[0], q[1], q[2] < 0.3 ? 0 : cam.f / q[2] * s * UNIT * k]; }), evening, [aside, 0, aside + cam.W * UNIT, cam.H * UNIT]); // from the coffee up, straight above the mug
+      Steam.place(atBoard || atWindow || spot.gone?.has('mug') ? null : [0, 1, 2, 3, 4, 5, 6].map(i => { const k = left_.big.mug, p = onTable([left_.mug[0], 0.25 + 0.216 * (k - 1) + i * 0.13 * k, left_.mug[1]]), q = page(p); return [q[0], q[1], q[2] < 0.3 ? 0 : cam.f / q[2] * s * UNIT * k]; }), evening, [aside, 0, aside + cam.W * UNIT, cam.H * UNIT], gloom); // from the coffee up, straight above the mug
       if (!patch) lightTable(); if (patch) ; else if (!near || over && moving !== null || atTable || atWindow) { if (atWindow) toy.hidden = true; setOut(cam, scale, cards ? 'cards' : shown.out ? '' : 'nothing'); } else toy.hidden = true;
       if (!spot.plan) { board(); shade(); }
     }
     if (clock) { gl.disable(gl.SCISSOR_TEST); return all_; }
     if (near) { near.ready = all_; if (!atWindow) Closeup.draw(cam, scale); }
     if (hiding && !near && all_) veiled(common, cam, scale);
-    if (all_ && !near) setTimeout(() => { if (!near) Closeup.init(); if (!cost) setTimeout(measure, 700); }, 400); // gets the rest ready while nothing much is going on
+    if (all_ && !near) setTimeout(() => { if (!near) Closeup.init(); if (!cost) setTimeout(measure, 700); else ready(); }, 400); // gets the rest ready while nothing much is going on
     return all_ || later();
   }
   const GRIN = 0.24, PUMPKIN = [-2.30, -1.95, 0.85, 0.06, 1.15]; // and the pumpkin and its table
@@ -941,13 +966,13 @@ precision highp float; in vec2 vP; uniform vec4 uArea; uniform sampler2D uCut; o
 
   // ---- looking out of the window ---- Click the glass and you go up to it. The view follows the mouse, or the arrow keys. Esc or another click takes you back.
   // The village is painted on sheets, and the nearer one is the less it moves in the window as you look about, so things slide past each other as they would if they were really out there. They're put together afresh each time the view moves.
-  const OUT = 850, DEPTH = 62; let crisp = null, aim = [0, 0], looking = false; // OUT: how much of the village's width you see at once. DEPTH: how far the garden wall slides, in the village's own units. crisp: a finer picture of it, only made the first time it's needed
+  const OUT = 850, DEPTH = 62; let crisp = null, aim = [0, 0], looking = false; // OUT: how much of the village's width you see at once. DEPTH: how far the garden wall slides, in the village's own units. crisp: a finer picture of it, made while nothing much is going on
   const SHEET = `#version 300 es
 precision highp float; layout(location=0) in vec2 a; uniform vec4 uBox; uniform vec2 uPage; uniform vec4 uSlide; out vec2 vQ;
 void main() { vQ = a; vec2 p = uBox.xy + a * uBox.zw; p += mix(uSlide.xy, uSlide.zw, a.y); gl_Position = vec4(p / uPage * 2.0 - 1.0, 0.0, 1.0); }`, PLAIN = `#version 300 es
 precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main() { o = texture(uPic, vQ); }`;
-  const arrived = () => moving === null ? 1 : moving * moving * (3 - 2 * moving), slid = () => { const [u, v] = near.lean, room_ = Math.max(0, Math.min(1, (592 - OUT / 2 / left_.big.near) / 60)), far = DEPTH * arrived() * room_, a = far * u, b = far * 0.15 * (v - 1); return foot => [a, b].map(n => n * Village.by(foot)); }; // looking right down there's no slide up or down, so the wall's where it was painted. room_: zoomed out until all of it shows there's nowhere for it to slide from
-  const which = () => [evening < 1, evening > 0]; // by day, and at dusk: there's only one of them to do, unless it's getting dark
+  const arrived = () => moving === null ? 1 : moving * moving * (3 - 2 * moving), slid = () => { if (!near) return () => [0, 0]; const [u, v] = near.lean, room_ = Math.max(0, Math.min(1, (592 - OUT / 2 / left_.big.near) / 60)), far = DEPTH * arrived() * room_, a = far * u, b = far * 0.15 * (v - 1); return foot => [a, b].map(n => n * Village.by(foot)); }; // looking right down there's no slide up or down, so the wall's where it was painted. room_: zoomed out until all of it shows there's nowhere for it to slide from
+  const which = () => [night < 1, night > 0]; // by day, and at dusk: there's only one of them to do, unless it's getting dark
   function sheets() { // paints the ones that are needed, but doesn't hand them to the graphics card yet, as that takes a while
     if (crisp?.of !== painted || crisp.big !== left_.big.near) {
       for (const s of (crisp?.sheets || []).flatMap(v => v || [])) gl.deleteTexture(s.pic); const { W, H } = Village, big = left_.big.near, fine = Math.max(1.5, Math.min(big > 1 ? 3.8 : 3, frame_.W * UNIT * zoom * devicePixelRatio / 1000 * Math.max(1, big))), w = Math.round(W * fine), h = Math.round(H * fine);
@@ -956,9 +981,10 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
     return which().flatMap((on, i) => on ? crisp.sheets[i] ??= Village.layers(undefined, !!i, undefined, crisp.fine) : []);
   }
   function hand(s) { if (s.pic) return; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); load(s.pic = gl.createTexture(), s.c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); s.c = null; }
-  let readying = false; async function ready() { // the mouse is over the window, so they may be wanted soon. One at a time, so that nothing stutters
-    if (readying || near || moving !== null || !look?.wide || !gl || !painted) return; readying = true; const all_ = sheets(), was = crisp; gl.bindTexture(gl.TEXTURE_2D, paint);
-    for (const s of all_) { await new Promise(requestAnimationFrame); if (crisp !== was || near) break; hand(s); gl.bindTexture(gl.TEXTURE_2D, paint); } readying = false;
+  let readying = false; async function ready() { // gets them ready before you go to the window, so that there's no wait as you set off. One at a time, so that nothing stutters
+    if (readying || near || moving !== null || !look?.wide || !gl || !painted || Rearrange.open || Graphics.by !== 'card' || crisp?.of === painted && crisp.big === left_.big.near && crisp.key && which().every((on, i) => !on || crisp.sheets[i])) return; readying = true; const all_ = sheets(), was = crisp; gl.bindTexture(gl.TEXTURE_2D, paint);
+    for (const s of all_) { await new Promise(requestAnimationFrame); if (crisp !== was || near) break; hand(s); gl.bindTexture(gl.TEXTURE_2D, paint); }
+    await new Promise(requestAnimationFrame); if (crisp === was && !near && moving === null) village(); readying = false; // and put together, as you'll first see it
   }
   function village() {
     if (!check(things.village)) return false; const slide = slid(), { W, H } = Village, { p, u } = things.village; sheets().forEach(hand);
@@ -971,6 +997,7 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
     });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(...was); if (cut_) gl.enable(gl.SCISSOR_TEST); gl.bindTexture(gl.TEXTURE_2D, crisp.t); gl.generateMipmap(gl.TEXTURE_2D); gl.bindTexture(gl.TEXTURE_2D, paint); return true;
   }
+  const outdoors = () => [Village.month(), Daylight.special(), Daylight.moon()].join(); // what the picture of the village goes by
   const upClose = () => near?.name === 'window' && moving === null;
   async function lookOut() {
     if (near || moving !== null || !look?.wide || !gl || !spot) return; hold(null); const walk = !calm.matches; near = { name: 'window', lean: [1, 0] }; aim = [1, 0]; inert(true); /* you start off looking right, the way you were facing as you came from the shelves */ for (const o of room.querySelectorAll('.was')) o.remove();
@@ -989,7 +1016,7 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
     }; requestAnimationFrame(step);
   }
   function outside() { // what the mouse and the keys do there
-    all('#lookOut')[0].addEventListener('click', lookOut); all('#lookOut')[0].addEventListener('pointerenter', ready);
+    all('#lampSwitch')[0].addEventListener('click', flick); all('#lookOut')[0].addEventListener('click', lookOut); all('#lookOut')[0].addEventListener('pointerenter', ready);
     addEventListener('pointermove', e => { if (near?.name !== 'window' || near.still || busy_()) return; const u = (e.clientX / innerWidth * 2 - 1) * 1.15, v = (e.clientY / innerHeight * 2 - 1) * 1.15; if (upClose()) room.style.cursor = 'zoom-out'; lookAt(u, v); });
     room.addEventListener('click', e => { if (upClose() && !busy_()) lookBack(); });
     addEventListener('keydown', e => {
@@ -1100,7 +1127,7 @@ precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o; void main
     still, dress(as) { if (as === dressed) return; dressed = as; stale = true; redraw(); }, get standing() { return standing(); }, long: id => spot ? long(id) : ONE, relid() { lid_.of = ''; if (!near) redraw(); }, // the picture on the front of the box that's leaning on the wall has changed
     show(to) { Object.assign(shown, to); tidy(); if (near || room?.offsetWidth) redraw(); },
     get worn() { return wear; }, get shown() { return shown; }, get left() { return left_; }, get zoom() { return zoom; }, get corner() { return look.corner; }, get tableBack() { return spot.back; }, get evening() { return evening; }, get dealt() { return dealt_ ??= Furnishings.dealt(); },
-    setEvening(v) { evening = v; room?.style.setProperty('--eve', v); Spider.setEvening(v); Weather.setEvening(v); redraw(); },
+    setEvening(v) { night = v; Weather.setEvening(v); relight(); }, flick,
     setWear(on) { wear = on; room?.classList.toggle('worn', on); redraw(); },
   };
 })();

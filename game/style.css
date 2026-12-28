@@ -27,7 +27,7 @@ button { border: 0; background: none; } button, label, select, summary { cursor:
 #table { position: fixed; inset: 0; width: 100%; height: 100%; }
 #confetti { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; } /* a popover, so that it's in front of the window with the result */
 /* Before the shed's ready. The list of games is always in front of everything else, so it's that which fades in over the black. */
-#loading { position: fixed; inset: 0; z-index: 2147483646; margin: 0; display: grid; place-items: center; background: #000; color: #cfc4ae; font-size: 24px; letter-spacing: .06em; transition: opacity .35s; }
+#loading { position: fixed; inset: 0; z-index: 2147483646; margin: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: #000; color: #cfc4ae; font-size: 24px; letter-spacing: .06em; transition: opacity .35s; } #loading small { padding: 0 24px; text-align: center; font-size: 17px; letter-spacing: 0; }
 :root:not(.loading) #loading { opacity: 0; transition-delay: .35s; pointer-events: none; }
 #homeDialog { outline: none; transition: opacity .35s; } .unboxing #homeDialog, .unboxing #controls, .unboxing #page { visibility: hidden; } .unboxing #homeDialog::backdrop { background: none; } /* it's still there, so that nothing can be clicked until the game's out of its box */ .loading #homeDialog { opacity: 0; } .loading #homeDialog::backdrop { background: none; }
 #noWebGL { position: fixed; left: 24px; top: 40%; max-width: 420px; padding: 16px; background: var(--paper); border-radius: 6px; }
@@ -132,7 +132,7 @@ button { border: 0; background: none; } button, label, select, summary { cursor:
 #overList .flag.plainFlag { margin-left: auto; color: var(--ink-soft); }
 :is(#roster, #friends, #opponents) .state .counter { width: 18px; height: 18px; margin: -4px 7px -4px -3px; vertical-align: middle; }
 #sides { margin: 18px 0 4px; }
-#firstGo { margin: 18px 0 4px; } #firstGo legend { font-weight: 700; font-size: 17px; } #firstGo select { display: block; min-width: 260px; max-width: 100%; height: 38px; margin: 8px 0 6px; padding: 0 8px; border: 1.5px solid var(--rule); border-radius: 8px; background: #fffefa; color: var(--ink); } #firstGo .note { margin: 0; }
+#firstGo { margin: 18px 0 4px; } #firstGo legend { font-weight: 700; font-size: 17px; } #gameChoices { margin: 18px 0 4px; } #gameChoices .note { margin: 8px 0 0; } #firstGo select { display: block; min-width: 260px; max-width: 100%; height: 38px; margin: 8px 0 6px; padding: 0 8px; border: 1.5px solid var(--rule); border-radius: 8px; background: #fffefa; color: var(--ink); } #firstGo .note { margin: 0; }
 #sides .side { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
 #sides legend { font-weight: 700; font-size: 17px; }
 #sides .which { flex: none; width: 74px; font-size: 14px; color: var(--ink-soft); }
@@ -247,7 +247,7 @@ dialog footer button, .twoWays button, .looks button, #playerForm button[type=su
 #roster .small:hover, #friends .small:hover { color: var(--ink); background: #1c275014; }
 .chip { flex: none; width: 28px; height: 28px; }
 
-#addPlayer, #openOnline { margin-top: 12px; padding: 8px 13px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--rule); }
+#addPlayer, #openOnline, #nextSettings { margin-top: 12px; padding: 8px 13px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--rule); }
 /* The ten computer opponents, in two columns. */
 #opponents { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-template: repeat(5, auto) / repeat(2, minmax(0, 1fr)); column-gap: 14px; }
 #opponents li { display: flex; border-bottom: 1px solid var(--rule); }
@@ -280,8 +280,13 @@ legend { padding: 0; margin-bottom: 6px; }
 .setting.slider output { flex: none; width: 2.6em; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .checking { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 4px 0 12px; } .checking button { min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; } #updateState { color: var(--ink-soft); }
+.setting button:disabled { opacity: .5; }
 .setting button { flex: none; min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; color: var(--ink); }
-/* General settings is in groups, each with a heading and a line of its own, and no lines in between */
+/* The shed's settings are in tabs, which stay where they are, and only what's under them scrolls */
+#settingsDialog.tabbed { width: min(660px, calc(100vw - 24px)); } #settingsDialog.tabbed[open] { display: flex; flex-direction: column; overflow: hidden; } .tabbed > :is(h2, footer) { flex: none; } .tabbed > section:not([hidden]) { display: flex; flex-direction: column; min-height: 0; }
+.tabs { flex: none; display: flex; flex-wrap: wrap; gap: 0 4px; border-bottom: 1.5px solid var(--ink-soft); } .tabs button { margin-bottom: -1.5px; padding: 8px 13px 9px; border: 0; border-bottom: 4px solid transparent; border-radius: 4px 4px 0 0; background: none; color: var(--ink-soft); font-weight: 600; } .tabs button:hover { background: #1c27500f; } .tabs button[aria-selected=true] { border-bottom-color: var(--ink); color: var(--ink); }
+.panes { flex: 0 1 auto; min-height: 0; margin: 0 -8px; padding: 10px 8px 0; box-sizing: content-box; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #a08f6c transparent; } .panes > .group { margin: 0; } #settingsDialog .panes > .group > h3 { display: none; } .tabbed > footer { margin-top: 16px; }
+/* A game's settings are in groups, each with a heading and a line of its own, and no lines in between */
 .group { margin-bottom: 26px; break-inside: avoid; } #settingsDialog .group h3 { margin: 0 0 8px; padding-bottom: 7px; border-bottom: 1.5px solid var(--ink-soft); font-size: 21px; line-height: 1.2; } .group .setting { padding: 9px 0; border-top: 0; } .group .note { margin: 0 0 6px; } .group .setting > button { flex: none; min-height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; }
 .recording { padding: 0 0 14px 36px; color: var(--ink-soft); }
 .recording p { margin: 0 0 8px; overflow-wrap: anywhere; }
@@ -294,7 +299,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .setting small:empty { display: none; }
 
 .setting em { display: block; font-style: normal; color: var(--red); }
-.setting em:empty { display: none; }
+.setting em:empty { display: none; } .group .fixed { margin: 0; padding: 2px 0 4px; color: var(--red); font-size: 15px; line-height: 1.4; } /* why some of them are grey */
 .setting.locked { cursor: inherit; }
 .setting.locked b, .setting.locked input, .setting.locked select { opacity: .45; }
 
@@ -321,7 +326,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .painted .sign { background: none; }
 .painted .sign * { color: transparent; } /* painted on the wood instead */
 #homeTitle { margin: 0; font-size: clamp(38px, min(6vw, 8.2vh), 110px); font-stretch: 80%; letter-spacing: .015em; line-height: .98; }
-#homeTitle small { display: block; margin-bottom: 4px; font: 600 .5em/1.2 var(--hand); color: #ffd257; letter-spacing: 0; }
+#homeTitle small { display: block; margin-bottom: 4px; font: 600 .5em/1.2 var(--hand); color: #ffd257; letter-spacing: 0; opacity: calc(1 - var(--gloom, 0)); } /* --gloom: it's night, and the lamp's been switched off */
 .edition { margin: 10px 0 0; color: #ffd257; font-size: 17px; font-weight: 600; letter-spacing: .04em; }
 .room { overflow: clip; }
 /* The flat layout is turned along with the wall it's on (see arrange() in shed.js). Each thing stands out from the wall by its own depth. */
@@ -363,7 +368,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .box { position: relative; container-type: inline-size; } /* no filter here: a browser draws anything with one at its size on the page, so the boxes would be blurred when we're close to them */
 @property --wet { syntax: "<number>"; inherits: true; initial-value: 0; }
 .room { transition: --wet 6s ease-in-out; }
-.box::after { content: ""; position: absolute; inset: 0; border-radius: 3px; background: linear-gradient(rgb(74 44 8 / calc(.13 * var(--eve, 0))) 0 0), rgb(30 38 50 / calc(.30 * var(--wet) * (1 - var(--eve, 0)))); pointer-events: none; } /* the lamp's yellower than the sun, and it's dull when it rains */
+.box::after { content: ""; position: absolute; inset: 0; border-radius: 3px; background: linear-gradient(rgb(5 7 14 / calc(.86 * var(--gloom, 0))) 0 0), linear-gradient(rgb(74 44 8 / calc(.13 * var(--eve, 0))) 0 0), rgb(30 38 50 / calc(.30 * var(--wet) * (1 - var(--eve, 0)))); pointer-events: none; } /* the lamp's yellower than the sun, and it's dull when it rains */
 .painted .box::before { display: none; } /* shed.js paints the sides */
 .box::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 13px; clip-path: polygon(1.5% 0, 98.5% 0, 100% 100%, 0 100%); background: linear-gradient(#0000 0 4px, #0007 4px 5px, #fff3 5px 6px, #0000 6px), var(--side); }
 /* Every box is the same size, and square. */
@@ -383,8 +388,8 @@ legend { padding: 0; margin-bottom: 6px; }
 .facts strong { font-size: 1.35em; }
 /* A slip of paper pinned to the edge of the shelf: how the game's going, and its settings. The paper itself is ::before, so that it can have torn edges, and the pin's ::after. */
 .ticket { position: absolute; left: 4%; right: 4%; top: calc(100% + 13px); min-height: 46px; display: flex; align-items: center; gap: 8px; padding: 9px 5px 5px 12px; color: #2a2f45; font-size: 13.5px; line-height: 1.2; font-family: var(--hand); font-weight: 600; }
-.ticket::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, #0000 48%, #00000012 49.5%, #ffffff50 50.5%, #0000 53%), linear-gradient(178deg, #0000 60%, #5a4a2a30), var(--fibre), #fbf8ee; box-shadow: 1px 3px 5px #000a, inset 0 0 0 99px rgb(30 38 50 / calc(.24 * var(--wet) * (1 - var(--eve, 0)))); border-radius: 1px 1px 7px 1px / 1px 1px 3px 1px; }
-.ticket::after { content: ""; position: absolute; left: calc(50% - 4.5px); top: 1px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff9 0 12%, #0000 34%), radial-gradient(circle at 42% 40%, var(--pin, #c4302b) 38%, #0006 100%), var(--pin, #c4302b); box-shadow: 1.5px 2.5px 2px #0008; }
+.ticket::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, #0000 48%, #00000012 49.5%, #ffffff50 50.5%, #0000 53%), linear-gradient(178deg, #0000 60%, #5a4a2a30), var(--fibre), #fbf8ee; box-shadow: 1px 3px 5px #000a, inset 0 0 0 99px rgb(5 7 14 / calc(.86 * var(--gloom, 0))), inset 0 0 0 99px rgb(30 38 50 / calc(.24 * var(--wet) * (1 - var(--eve, 0)))); border-radius: 1px 1px 7px 1px / 1px 1px 3px 1px; }
+.ticket::after { content: ""; opacity: calc(1 - .8 * var(--gloom, 0)); position: absolute; left: calc(50% - 4.5px); top: 1px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff9 0 12%, #0000 34%), radial-gradient(circle at 42% 40%, var(--pin, #c4302b) 38%, #0006 100%), var(--pin, #c4302b); box-shadow: 1.5px 2.5px 2px #0008; }
 .gameSlot:nth-child(4n+2) .ticket { --pin: #2558a8; } .gameSlot:nth-child(4n+3) .ticket { --pin: #2f7d46; } .gameSlot:nth-child(4n) .ticket { --pin: #d9a420; }
 .gameSlot:nth-child(3n+1) .ticket { --lean: -.8deg; } .gameSlot:nth-child(3n+2) .ticket { --lean: .7deg; } .gameSlot:nth-child(5n) .ticket { --lean: 1.2deg; }
 /* It's been there for years: gone yellow, torn, folded and stained. */
@@ -400,7 +405,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .later { align-self: stretch; display: flex; justify-content: center; align-items: flex-start; min-height: 220px; margin: 0; }
 .later.alone { display: none; }
 .lid nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; margin-bottom: 34px; }
-.lid nav button { min-height: 46px; padding: 0 26px; border-radius: 3px; background: #2b1a10; font-weight: 600; font-size: 16px; text-shadow: 0 1px 2px #000; }
+.lid nav button { min-height: 46px; padding: 0 26px; border-radius: 3px; background: #2b1a10; font-weight: 600; font-size: 16px; text-shadow: 0 1px 2px #000; opacity: calc(1 - .5 * var(--gloom, 0)); }
 .painted nav button { background: none; }
 .lid nav button:hover { background: #ffe0a026; }
 
@@ -408,6 +413,7 @@ legend { padding: 0; margin-bottom: 6px; }
 #near { position: fixed; inset: 0; overflow: clip; background: #2b1d12; color: #fbf3df; display: none; }
 #near:has(.room) { display: block; } :root:is([data-game=darts], [data-game=klondike]) #table { visibility: hidden; }
 #close { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.events { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .events button { min-height: 34px; padding: 4px 12px; font-size: 14px; border: 1.5px solid #1f2a4e4d; border-radius: 8px; color: var(--ink); font-weight: 600; } .events button[aria-pressed=true] { background: #2f6a52; color: #fff; }
 .place { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: opacity .3s; }
 .place { width: 300px; height: 300px; background: none; }
 .room:has(#playOut:hover) #playKlondike { box-shadow: 0 0 22px 4px #ffcf7a55; } #playDarts { border-radius: 50%; } #playKlondike { border-radius: 14px; } #playPack, #playPad, #playHanoi { border-radius: 6px; }
@@ -469,7 +475,7 @@ legend { padding: 0; margin-bottom: 6px; }
 #letterDialog { width: min(420px, calc(100vw - 24px)); } #letterPick { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; } #letterPick button { aspect-ratio: 1; border-radius: 5px; background: linear-gradient(#eedcb4, #dcc293); color: #1d1713; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #0007; font: 600 24px/1 "Gill Sans MT", "Trebuchet MS", sans-serif; } #letterPick button:hover { background: #ffe08a; }
 .worths { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 3px 14px; margin: 0 0 12px; } .worths span { display: flex; align-items: center; gap: 7px; } .worths svg { width: 25px; flex: none; }
 #rulesDialog, dialog[id$="Rules"] { width: min(680px, calc(100vw - 24px)); }
-.bits, #styleParts, #settingsDialog > section { column-gap: 34px; } :is(.bits, #styleParts, #settingsDialog > section)[data-columns]:not([data-columns="1"]) { column-rule: 1px solid var(--rule); } /* Who's playing is all in one column when there's room for it, and in two when there isn't: the people on the left, and the computers on the right. In a wide window, whatever else there is to choose has a third */ #playersParts { display: flex; flex-direction: column; } #playersParts > div { display: contents; } #foes { order: 1; } #firstGo { order: 2; } #sides { order: 3; } #diceColour { order: 4; } #playersParts[data-columns="2"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } #playersParts[data-columns="2"] > div { display: block; padding-right: 17px; } #playersParts[data-columns="2"] > div + div { padding: 0 0 0 17px; border-left: 1px solid var(--rule); } #playersParts[data-columns="2"] #opponentsTitle, #playersParts[data-columns="3"] #opponentsTitle { margin-top: 0; } #playersParts[data-columns="3"] { display: grid; grid-template-columns: minmax(0, 390fr) minmax(0, 590fr) minmax(0, 500fr); } #playersParts[data-columns="3"] > div:first-child { display: block; padding-right: 17px; } #playersParts[data-columns="3"] > div + div > * { margin-top: 0; padding: 0 17px; border-left: 1px solid var(--rule); } #playersParts[data-columns="3"] #sides { padding-right: 0; } /* a little closer together, if that's all it takes */ .snug { padding: 14px 26px; } .snug h2 { margin-bottom: 6px; } .snug > .note { margin-bottom: 6px; } .snug footer { margin-top: 10px; } .snug fieldset { margin-top: 8px; } .snug legend { margin-bottom: 3px; } .snug :is(#roster, #friends, #opponents) .pick { padding-block: 3px; } .snug #playersParts h3 { margin: 10px 0 2px; } .snug #playersParts :is(#addPlayer, #openOnline) { margin-top: 8px; padding-block: 6px; } .snug .group { margin-bottom: 14px; } .snug .group .setting { padding: 5px 0; } .snug .recording { padding-bottom: 6px; } .snug .recording p { margin-bottom: 4px; } .measuring details > :not(summary) { display: none; }
+.bits, #styleParts, #settingsDialog > section { column-gap: 34px; } :is(.bits, #styleParts, #settingsDialog > section)[data-columns]:not([data-columns="1"]) { column-rule: 1px solid var(--rule); } /* Who's playing is all in one column when there's room for it, and in two when there isn't: the people on the left, and the computers on the right. In a wide window, whatever else there is to choose has a third */ #playersParts { display: flex; flex-direction: column; } #playersParts > div { display: contents; } #foes { order: 1; } #firstGo { order: 2; } #sides { order: 3; } #diceColour { order: 4; } #playersParts[data-columns="2"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } #playersParts[data-columns="2"] > div { display: block; padding-right: 17px; } #playersParts[data-columns="2"] > div + div { padding: 0 0 0 17px; border-left: 1px solid var(--rule); } #playersParts[data-columns="2"] #opponentsTitle, #playersParts[data-columns="3"] #opponentsTitle { margin-top: 0; } #playersParts[data-columns="3"] { display: grid; grid-template-columns: minmax(0, 390fr) minmax(0, 590fr) minmax(0, 500fr); } #playersParts[data-columns="3"] > div:first-child { display: block; padding-right: 17px; } #playersParts[data-columns="3"] > div + div > * { margin-top: 0; padding: 0 17px; border-left: 1px solid var(--rule); } #playersParts[data-columns="3"] #sides { padding-right: 0; } /* a little closer together, if that's all it takes */ .snug { padding: 14px 26px; } .snug h2 { margin-bottom: 6px; } .snug > .note { margin-bottom: 6px; } .snug footer { margin-top: 10px; } .snug fieldset { margin-top: 8px; } .snug legend { margin-bottom: 3px; } .snug :is(#roster, #friends, #opponents) .pick { padding-block: 3px; } .snug #playersParts h3 { margin: 10px 0 2px; } .snug #playersParts :is(#addPlayer, #openOnline, #nextSettings) { margin-top: 8px; padding-block: 6px; } .snug .group { margin-bottom: 14px; } .snug .group .setting { padding: 5px 0; } .snug .recording { padding-bottom: 6px; } .snug .recording p { margin-bottom: 4px; } .measuring details > :not(summary) { display: none; }
 .whole .jump { display: none; } .bits[data-columns]:not([data-columns="1"]) .beside.big { display: block; } .bits > section > :first-child { margin-top: 0; } .bits > section { margin-bottom: 20px; } .bits :is(h3, .rules thead) { break-after: avoid; } .bits :is(p, li, figure, tr, .rules.games, .beside:not(.big)), #settingsDialog :is(.setting, .recording, details) { break-inside: avoid; } #settingsDialog h3 { break-after: avoid; } #settingsDialog > section > h3:first-child { margin-top: 0; } .bits .pics { break-inside: avoid; } /* or its heading could be left behind at the foot of a column */
 dialog:is(#rulesDialog, [id$="Rules"]) :is(ul, ol) { margin: 0 0 12px; padding-left: 22px; }
 dialog:is(#rulesDialog, [id$="Rules"]) li { margin-bottom: 5px; }

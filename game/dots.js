@@ -26,19 +26,9 @@ const Dots = app => {
   const LEAD = '#3d4046', PENCILS = { red: '#c22a24', orange: '#d9640f', yellow: '#b98a00', green: '#1f7f3c', teal: '#0b7f83', blue: '#2257b5', purple: '#6f3aa5', pink: '#cf3f83', ivory: '#85552c', black: '#26272d' };
   const NAMES = { red: 'Red', orange: 'Orange', yellow: 'Gold', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink', ivory: 'Brown', black: 'Black' };
   const wish = id => { const k = set.dotPencils[id] || player(id).colour; return PENCILS[k] ? k : 'red'; }; // the pencil they've picked, or the one nearest to their own colour
-  function held(ids) { // which each of them gets. Nobody shares: those who've picked one have it, and the rest make do
-    const out = [], taken = []; for (const first of [true, false]) ids.forEach((id, t) => { if (!!set.dotPencils[id] !== first) return; const k = wish(id); taken.push(out[t] = !taken.includes(k) ? k : Object.keys(PENCILS).find(x => !taken.includes(x) && !ids.some(i => wish(i) === x))); }); return out;
-  }
-  function swap(ids, t, k) { // if someone else has that one, they get yours
-    const now_ = held(ids), o = now_.indexOf(k), to = { ...set.dotPencils, [ids[t]]: k }; if (o >= 0 && o !== t) to[ids[o]] = now_[t]; set.dotPencils = to; save(); refresh();
-  }
+  const { held, picks } = app.shareOut({ kinds: PENCILS, key: 'dotPencils', wish, name: k => NAMES[k], draw: k => mark(PENCILS[k], ''), taken: 'this one', whose: 'pencil', look: 'pencils', changed: () => refresh() });
   const ink = t => set.dotColours ? PENCILS[held(g.ids)[t]] : LEAD;
-  function pencils(ids, prefix, then) { // a row of pencils to pick from for each player
-    if (!set.dotColours) return [el('p', { className: 'note', textContent: 'You’re all sharing an ordinary pencil. To pick colours, turn on Coloured pencils in Settings.' })]; const has = held(ids);
-    return ids.map((id, t) => { const row = el('div', { className: 'pencils', role: 'radiogroup' }, el('span', { className: 'name', textContent: player(id).name }), ...Object.keys(PENCILS).map(k => {
-      const i = el('input', { type: 'radio', name: prefix + id, value: k, checked: k === has[t], onchange: () => { swap(ids, t, k); then(); } }), o = has.indexOf(k); i.setAttribute('aria-label', NAMES[k]);
-      return el('label', { title: NAMES[k] + (o >= 0 && o !== t ? `. ${player(ids[o]).name} has this one, so you’d swap` : '') }, i, mark(PENCILS[k], '')); })); row.setAttribute('aria-label', `${player(id).name}’s pencil`); return row; });
-  }
+  const pencils = (...a) => set.dotColours ? picks(...a) : [el('p', { className: 'note', textContent: 'You’re all sharing an ordinary pencil. To pick colours, turn on Coloured pencils in Settings.' })];
   const plain = name => [...name.normalize('NFD').toUpperCase()].filter(Hand.can).join('');
   function letters() { // one each, or two for anyone whose first is the same as someone else's
     const names = g.ids.map((id, t) => plain(player(id).name) || String(t + 1));

@@ -4,7 +4,9 @@ Games.add('fivedive', {
   facts: ['1–6', '8+', '30'], cover: (c, ivory) => Table3D.portrait(c, [ivory, ivory, ivory, ivory, ivory]),
   parts: ['felt', 'table', 'tablewood', 'tray'], styles: { felt: 'Felt' },
   hint: 'diceClue',
-  defaults: { hints: false, totals: true, undo: false },
+  undo: ['undo', 'Lets a player take back the box they just filled in, until the next roll.'],
+  defaults: { hints: false, totals: true },
+  setup: [{ key: 'hints', called: 'Show possible scores', says: 'Pencils in faintly what each open box would score. Leave this off to work it out yourself.', live: true }],
   css: `
 [data-box=fivedive] { --side: #54246e; }
 [data-box=fivedive] b { top: 0; padding: 3.2cqw 0 3.6cqw; background: linear-gradient(#54246e, #54246ef2); font: 700 13.6cqw/1 Bahnschrift, "Trebuchet MS", var(--print); letter-spacing: .06em; text-transform: uppercase; color: #fff4dc; text-shadow: 0 .6cqw 0 #2a0f3a; border-bottom: .9cqw solid #f2d27a; }
@@ -16,9 +18,7 @@ Games.add('fivedive', {
     <button type="button" id="endGame" class="dim" hidden>End game</button>
   `,
   settings: `
-  <label class="setting"><input type="checkbox" id="setHints"><span><b>Show possible scores</b>Pencils in faintly what each open box would score. Leave this off to work it out yourself.</span></label>
   <label class="setting"><input type="checkbox" id="setTotals"><span><b>Show running totals</b>Adds up the upper, lower and grand totals as you go. When off, they’re filled in at the end of the game.</span></label>
-  <label class="setting"><input type="checkbox" id="setUndo"><span><b>Allow undo</b>Lets a player take back the box they just filled in, until the next roll.</span></label>
   `,
   rules: `
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">

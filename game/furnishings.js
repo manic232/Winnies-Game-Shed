@@ -4,7 +4,7 @@
 // y upwards and z out from the wall. map() also leaves `loc`, the place within the thing itself.
 const Furnishings = (() => {
   // Nobody puts things back in quite the same place, so each time the game starts everything's been left a little differently.
-  const any = (a, b) => a + Math.random() * (b - a), one = list => list[Math.floor(Math.random() * list.length)], near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), about = (p, d) => p.map(v => v + any(-d, d));
+  const any = (a, b) => a + Math.random() * (b - a), one = list => list[Math.floor(Math.random() * list.length)], near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const pushed = side => [any(-0.40, 0.40), side * any(0.82, 1.28), any(0, 1.57)]; // a stool: near the table, but never lined up with it
   const left = (() => {
     const order = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], at = (n, r) => { const a = order.indexOf(n) * Math.PI / 10; return [Math.sin(a) * r, Math.cos(a) * r]; };
@@ -110,7 +110,7 @@ vec4 look(vec2 P) {           // colour, already multiplied by how solid it is h
   base = vec3(0.10, 0.095, 0.09); glow = vec3(0.0); metal = 0.0; gaze = p - ro; paint(m, w, n);
   float ndl = max(dot(n, light), 0.0); vec3 E = -rd, H = normalize(light + E), R = reflect(rd, n);
   vec3 c = base * (1.0 - metal) * (keyLight() * ndl * sh * l * 0.78 * strength + ambient() * (1.0 - 0.75 * ao) * (0.55 + 0.45 * l));
-  vec3 around = mix(vec3(0.20, 0.16, 0.12), mix(vec3(1.15, 1.18, 1.25), vec3(1.30, 0.86, 0.46), uEve), smoothstep(-0.25, 0.95, dot(R, normalize(vec3(-0.45, 0.65, 0.75)))));
+  vec3 around = mix(vec3(0.20, 0.16, 0.12), mix(vec3(1.15, 1.18, 1.25), vec3(1.30, 0.86, 0.46), uEve), smoothstep(-0.25, 0.95, dot(R, normalize(vec3(-0.45, 0.65, 0.75))))) * uMoonlit;
   c += base * metal * around * l * (1.0 - 0.6 * ao) * (0.55 + 0.45 * sh) * 1.15;
   c += keyLight() * l * sh * strength * pow(max(dot(n, H), 0.0), tight) * (0.10 * shine + 0.28 * metal * dot(base, vec3(0.5)));
   vec2 v = (P / uSize - 0.5) * 2.0; c *= 1.0 - 0.30 * smoothstep(0.45, 1.35, length(v * vec2(0.85, 0.9)));
@@ -184,53 +184,54 @@ vec2 map(vec3 p) {
 uniform float uPlain; // zoomed out, so there's plain sky above what's painted
 uniform float uGoes; // whether the grass goes with the village, as it does except when we're right up at the window
 uniform vec4 uTilt; // how the village leans with the window, backwards, as one side of it and then the other
+uniform vec3 uMoon; uniform vec2 uPhase; // where the moon is in the sky, and how big, in the village's own units; then which side of it's lit, and how far across the edge of its shadow comes
 uniform vec3 uDial; uniform vec2 uHands; // the church clock, in the village's own units: its middle and its size, and which way its hands point
 float arm(vec2 p, float a, float l, float w, float px) { vec2 d = vec2(sin(a), -cos(a)); return clamp((w - length(p - d * clamp(dot(p, d), -1.4, l))) / px + 0.5, 0.0, 1.0) * min(1.0, 2.4 * w / px); }
 vec3 undo(vec3 y) { y = min(y, 0.97); vec3 a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y; return (-b + sqrt(b * b + 0.56 * a * y)) / (2.0 * a); } // finish() backwards, so the view keeps its own colours
 void paint(float m, vec3 w, vec3 n) {
   if (m > 1.8 && m < 2.2) {
     vec2 d = GAP - 0.068 - abs(w.xy); if (min(d.x, d.y) < -0.03) { base = vec3(0.030, 0.019, 0.011); shine = 0.0; return; } // past the frame there's only the dark behind it
-    vec2 uv = mat2(uTilt.xy, uTilt.zw) * (scr - uView.xy) * uView.zw; vec2 uv0 = uv; float under = uv.y; vec2 dial = (uv * vec2(1200.0, 760.0) - uDial.xy) / uDial.z; uv.x = 1.0 - abs(1.0 - mod(uv.x, 2.0)); uv.y = uPlain > 0.5 ? max(uv.y, 0.0) : abs(uv.y); uv = clamp(uv, 0.004, 0.996) * vec2(1.0, 0.5); float lod = max(0.0, log2(uView.z * float(textureSize(uArt, 0).x) / (uPx * 100.0)));
-    vec3 view = mix(textureLod(uArt, uv, lod).rgb, textureLod(uArt, uv + vec2(0.0, 0.5), lod).rgb, uEve);
-    if (length(dial) < 10.0) { float px = uView.z * 1200.0 / (uPx * 100.0 * uDial.z); view = mix(view, mix(vec3(0.94, 0.86, 0.58), vec3(0.46, 0.45, 0.45), uEve), max(arm(dial, uHands.x, 5.2, 0.90, px), arm(dial, uHands.y, 8.6, 0.62, px))); }
+    vec2 uv = mat2(uTilt.xy, uTilt.zw) * (scr - uView.xy) * uView.zw; vec2 uv0 = uv; float under = uv.y; vec2 dial = (uv * vec2(1200.0, 760.0) - uDial.xy) / uDial.z; float moon = smoothstep(1.01, 0.95, length(uv * vec2(1200.0, 760.0) - uMoon.xy) / uMoon.z); { vec2 q = (uv * vec2(1200.0, 760.0) - uMoon.xy) / uMoon.z; moon *= smoothstep(-0.05, 0.05, q.x * uPhase.x - uPhase.y * sqrt(max(1.0 - q.y * q.y, 0.0))); } uv.x = 1.0 - abs(1.0 - mod(uv.x, 2.0)); uv.y = uPlain > 0.5 ? max(uv.y, 0.0) : abs(uv.y); uv = clamp(uv, 0.004, 0.996) * vec2(1.0, 0.5); float lod = max(0.0, log2(uView.z * float(textureSize(uArt, 0).x) / (uPx * 100.0)));
+    vec3 view = mix(textureLod(uArt, uv, lod).rgb, textureLod(uArt, uv + vec2(0.0, 0.5), lod).rgb, uNight);
+    if (length(dial) < 10.0) { float px = uView.z * 1200.0 / (uPx * 100.0 * uDial.z); view = mix(view, mix(vec3(0.94, 0.86, 0.58), vec3(0.46, 0.45, 0.45), uNight), max(arm(dial, uHands.x, 5.2, 0.90, px), arm(dial, uHands.y, 8.6, 0.62, px))); }
     if (under > 0.97 && gaze.y < 0.0) { // past the foot of the garden wall there's grass, right up to the shed. The wall has to stay put on it: when the grass kept to its own place, and the village came along with the window, the wall seemed to rush at us over the lawn. So it carries on from the picture, as the same ground getting nearer. Up at the window it's a real place, and seen from wherever we are
       vec3 g = w + gaze * ((-uLawn.x - w.y) / gaze.y); vec2 at = g.xz * 1.6; float far = length(gaze) / (uLens * uPx * 100.0) * (uLawn.x + abs(g.z)) * 2.0;
       if (uGoes > 0.5) { float z = 5400.0 / (under * 760.0 - 430.0) / 1.3; g = vec3((uv0.x * 1200.0 - 600.0) * z / 900.0, 0.0, 2.0 - z); at = vec2(g.x, z) * 0.62; far = uView.z * 1200.0 / (uPx * 100.0) * z * z / 2600.0; } // the same sums as in weather.js: the horizon's at 430, and the ground's 5400 below it a metre away
       vec2 bent = at + 0.05 * (vec2(noise(at * 9.0), noise(at * 9.0 + 5.0)) - 0.5); float tuft = noise(at * 6.3) * 0.45 + noise(at * 15.0 + 7.0) * 0.35 + noise(at * 1.1 + 3.0) * 0.4, blade = mix(max(max(noise(bent * vec2(125.0, 21.0)), noise(turn(1.05) * bent * vec2(118.0, 20.0) + 9.0)), noise(turn(-1.05) * bent * vec2(132.0, 22.0) + 4.0)), 0.66, clamp(far * 7.0, 0.0, 1.0)); bool cold = uLawn.y > 0.5; // blade: the grass, lying every way
       vec3 lawn = cold ? uLawn.yzw * (0.90 + 0.09 * tuft + 0.03 * blade) : uLawn.yzw * (0.62 + 0.42 * tuft) * (0.36 + 1.10 * blade); if (cold) lawn = mix(lawn, vec3(0.40, 0.42, 0.30), 0.55 * smoothstep(0.80, 0.90, noise(at * 9.0) * 0.55 + noise(at * 31.0) * 0.45)); // a few blades come through the snow
-      lawn = mix(lawn, lawn * vec3(0.16, 0.19, 0.30), uEve); lawn += uEve * vec3(0.30, 0.18, 0.06) * exp(-dot(vec2(g.x * 0.55, g.z + 1.2), vec2(g.x * 0.55, g.z + 1.2)) * 0.9) * (0.4 + 0.6 * tuft); // after dark the window lights a patch of it
+      lawn = mix(lawn, lawn * vec3(0.16, 0.19, 0.30), uNight); lawn += uEve * vec3(0.30, 0.18, 0.06) * exp(-dot(vec2(g.x * 0.55, g.z + 1.2), vec2(g.x * 0.55, g.z + 1.2)) * 0.9) * (0.4 + 0.6 * tuft); // after dark the window lights a patch of it
       view = mix(view, lawn, smoothstep(0.97, 0.985, under)); uv.y = 0.5;
     }
     // A couple of smears where somebody wiped it with a sleeve, and dust in the corners.
     vec2 a = mat2(0.90, 0.44, -0.44, 0.90) * (w.xy - vec2(-0.46, -0.16)), b = mat2(0.80, -0.60, 0.60, 0.80) * (w.xy - vec2(0.30, 0.02)); a.y += a.x * a.x * 1.6; b.y -= b.x * b.x * 1.2;
     float smear = smoothstep(0.075, 0.01, abs(a.y)) * smoothstep(0.24, 0.05, abs(a.x)) * (0.25 + 0.75 * noise(a * vec2(6.0, 120.0))) + 0.8 * smoothstep(0.060, 0.01, abs(b.y)) * smoothstep(0.19, 0.04, abs(b.x)) * (0.25 + 0.75 * noise(b * vec2(6.0, 130.0) + 4.0));
     float dust = exp(-min(d.x, d.y) * 45.0) * 0.5 + exp(-(d.x + d.y) * 17.0) * 0.9; dust *= 0.5 + noise(w.xy * 34.0) * 0.8;
-    float most = max(view.r, max(view.g, view.b)), lit_ = max(smoothstep(0.10, 0.30, view.r - view.b), smoothstep(0.62, 0.85, most) * smoothstep(0.18, 0.40, most - min(view.r, min(view.g, view.b)))); view *= mix(vec3(1.0), mix(vec3(0.30, 0.31, 0.38), vec3(1.0), lit_), uEve); // after dark there's only the light from the windows, and the stars
-    float haze = uWear * (smear * mix(0.46, 0.34, uEve) + dust * 0.26); vec3 grey = mix(vec3(0.86, 0.87, 0.85), vec3(0.150, 0.125, 0.105), uEve);
-    float cloudy = max(uWet, uSnow) * (1.0 - 0.75 * uEve * smoothstep(0.12, 0.35, view.r - view.b) * smoothstep(0.75, 0.85, uv.y * 2.0 + 0.25)); vec3 dull = vec3(dot(view, vec3(0.30, 0.55, 0.15))) * mix(vec3(0.74, 0.79, 0.84), vec3(0.97, 1.0, 1.04), uSnow) + mix(0.02, 0.04, uSnow); // overcast, and misty further off
-    view = mix(view, mix(dull, mix(vec3(0.66, 0.70, 0.74), vec3(0.060, 0.068, 0.100), uEve), 0.62 * smoothstep(0.75, 0.20, uv.y * 2.0)), 0.72 * cloudy);
-    view *= mix(vec3(1.0), vec3(1.030, 1.0, 0.925), uWarm * (1.0 - uEve) * (1.0 - abs(uWet))) * (1.0 - 0.20 * uWet * (1.0 - 0.5 * uSnow) * (1.0 - uEve)); // golden in summer, and dull in the rain and in winter
+    float most = max(view.r, max(view.g, view.b)), lit_ = max(smoothstep(0.10, 0.30, view.r - view.b), smoothstep(0.62, 0.85, most) * smoothstep(0.18, 0.40, most - min(view.r, min(view.g, view.b)))); view *= mix(vec3(1.0), mix(vec3(0.30, 0.31, 0.38), vec3(1.0), max(lit_, moon)), uNight); // after dark there's only the light from the windows, the moon and the stars
+    float haze = uWear * (smear * mix(0.46, 0.34, uNight) + dust * 0.26); vec3 grey = mix(vec3(0.86, 0.87, 0.85), vec3(0.150, 0.125, 0.105), uNight);
+    float cloudy = max(uWet, uSnow) * (1.0 - 0.75 * uNight * smoothstep(0.12, 0.35, view.r - view.b) * smoothstep(0.75, 0.85, uv.y * 2.0 + 0.25)); vec3 dull = vec3(dot(view, vec3(0.30, 0.55, 0.15))) * mix(vec3(0.74, 0.79, 0.84), vec3(0.97, 1.0, 1.04), uSnow) + mix(0.02, 0.04, uSnow); // overcast, and misty further off
+    view = mix(view, mix(dull, mix(vec3(0.66, 0.70, 0.74), vec3(0.060, 0.068, 0.100), uNight), 0.62 * smoothstep(0.75, 0.20, uv.y * 2.0)), 0.72 * cloudy);
+    view *= mix(vec3(1.0), vec3(1.030, 1.0, 0.925), max(uWarm, 0.0) * (1.0 - uNight) * (1.0 - abs(uWet))) * (1.0 - 0.20 * uWet * (1.0 - 0.5 * uSnow) * (1.0 - uNight)); // golden in summer and autumn, as painted in the cooler months, and dull in the rain and in winter
     view = mix(view, grey, clamp(haze, 0.0, 0.6)); view = view * 0.965 + 0.018;
     vec2 q = (w.xy - vec2(-0.50, 0.26)) * vec2(1.0, 1.3); view += uEve * vec3(0.30, 0.19, 0.085) * exp(-dot(q, q) * 55.0) * 0.8; // the lamp, reflected
     glow = undo(pow(view, vec3(2.2))); base = vec3(0.004); shine = 0.25; tight = 90.0; return;
   }
   if (m > 7.5) { // turned wood
     int i = m < 8.5 ? 2 : m < 9.5 ? 0 : 1; float n = floor(w.y / 3.0 + 0.1); vec2 at = i == 2 ? vec2(w.x, w.z + w.y) * vec2(0.04, 0.10) : (turn((8.0 - n) * 1.7) * w.xz + vec2(0.0, w.y * 0.3)) * vec2(0.05, 0.11); // each disc's turned as it is in the game
-    base = timber(at, 30.0 + n, uTurned[i], uGrain[i]).rgb * 0.62; /* it's brighter by the window than on the table */ shine = 0.8; tight = 40.0; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
+    base = timber(at, 30.0 + n, uTurned[i], uGrain[i]).rgb * 0.62; /* it's brighter by the window than on the table */ shine = 0.8; tight = 40.0; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uNight); return;
   }
   if (m > 6.5) { // a bare point, paint, a metal band and a rubber, like the one that draws the lines. The paint comes down in points between its sides
-    float x = w.x, cut = -0.0963 - 0.0045 * abs(cos(atan(w.z, w.y) * 3.0)) + 0.0010; base = x < -0.1236 ? uLead : x < cut ? vec3(0.62, 0.41, 0.20) : x < 0.0954 ? uPaint : x < 0.1148 ? vec3(0.42, 0.44, 0.45) * (0.55 + 0.45 * step(0.3, fract((x - 0.0954) * 230.0))) : vec3(0.72, 0.22, 0.22); shine = 0.7; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
+    float x = w.x, cut = -0.0963 - 0.0045 * abs(cos(atan(w.z, w.y) * 3.0)) + 0.0010; base = x < -0.1236 ? uLead : x < cut ? vec3(0.62, 0.41, 0.20) : x < 0.0954 ? uPaint : x < 0.1148 ? vec3(0.42, 0.44, 0.45) * (0.55 + 0.45 * step(0.3, fract((x - 0.0954) * 230.0))) : vec3(0.72, 0.22, 0.22); shine = 0.7; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uNight); return;
   }
   if (m > 5.5) { // a game's been left on the top sheet, and the rest show as lines along the edges
     float big = uAt.z * uPx * 100.0 * uLens / uCam.z; base = vec3(0.70, 0.67, 0.57) * (0.80 + 0.20 * step(0.4, fract(w.z * 420.0))); shine = 0.1;
     if (w.z > uPadSize.z - 0.003) { vec2 q = w.xy / uPadSize.xy; base = pow(textureLod(uLid, vec2(0.754 + 0.242 * q.x, 0.5 - 0.492 * q.y), max(0.0, log2(256.0 / (2.0 * uPadSize.x) / big))).rgb, vec3(2.2)) * 0.86; }
-    glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
+    glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uNight); return;
   }
   if (m > 4.5) { // the front of the box has a picture on it, and the rest is plain
     float big = uAt.z * uPx * 100.0 * uLens / uCam.z; base = uBack * (0.94 + 0.12 * noise(w.xy * 60.0)); shine = 0.12;
     if (w.z > uDeckSize.z - 0.004) { vec2 q = w.xy / uDeckSize.xy; base = pow(textureLod(uLid, vec2(0.25 + 0.246 * q.x, 0.5 - 0.5 * q.y), max(0.0, log2(256.0 / (2.0 * uDeckSize.x) / big))).rgb, vec3(2.2)); }
     if (uWear > 0.5) { vec3 e = uDeckSize - abs(w); float near = min(max(e.x, e.y), min(max(e.y, e.z), max(e.x, e.z))); base = mix(base, vec3(0.50, 0.44, 0.34), 0.7 * smoothstep(0.006, 0.001, near) * smoothstep(0.35, 0.65, noise(w.xy * 50.0 + w.z * 40.0))); } // its corners are rubbed
-    base = mix(base, vec3(dot(base, vec3(0.36, 0.50, 0.14))), 0.12) * 0.72; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uEve); return;
+    base = mix(base, vec3(dot(base, vec3(0.36, 0.50, 0.14))), 0.12) * 0.72; glow = base * mix(vec3(0.10, 0.11, 0.125), vec3(0.004, 0.005, 0.009), uNight); return;
   }
   if (m > 3.5) { iron(0.45 * uWear); return; }
   bool up = m < 1.1 ? w.y < GAP.y : m < 1.3 || m > 2.5 ? false : abs(w.x) - GAP.x > abs(w.y) - GAP.y; float s = 12.0 + m * 5.0 + (up ? 5.0 + sign(w.x) : sign(w.y));
@@ -240,7 +241,7 @@ void paint(float m, vec3 w, vec3 n) {
   if (m > 1.1 && m < 1.3) base *= 0.8;
   if (m < 1.1) { vec2 d = vec2(abs(w.x) - GAP.x - 0.070, up ? abs(w.y) - GAP.y + 0.09 : w.y - GAP.y - 0.078); if (up || abs(w.x) > GAP.x - 0.07) { float l = length(d); base = mix(base, vec3(0.05, 0.042, 0.04), smoothstep(0.013, 0.008, l)); } } // nails
   if (m > 2.5) base *= 1.0 - 0.25 * uWear * smoothstep(0.55, 0.75, noise(w.xz * vec2(7.0, 16.0))); // rings and weather on the sill
-  float by = smoothstep(0.06, -0.16, w.z); glow = base * mix(vec3(1.00, 1.08, 1.22), vec3(0.020, 0.026, 0.050), uEve) * by * (0.25 + 0.75 * max(0.0, 0.35 - 0.65 * n.z + max(n.y, 0.0))); // daylight on the way in
+  float by = smoothstep(0.06, -0.16, w.z); glow = base * mix(vec3(1.00, 1.08, 1.22), vec3(0.020, 0.026, 0.050), uNight) * by * (0.25 + 0.75 * max(0.0, 0.35 - 0.65 * n.z + max(n.y, 0.0))); // daylight on the way in
   shine = 0.12;
 }`;
 
@@ -370,11 +371,11 @@ vec2 map(vec3 p) {
   vec3 a = vec3(abs(q.x) - 0.36, q.y - 0.085, q.z); float black = min(block(a, vec3(0.035, 0.085, 0.045), 0.015), block(a + vec3(0.0, 0.06, 0.0), vec3(0.040, 0.024, 0.215), 0.018));
   black = min(black, plate(length(q.xz - vec2(0.33, -0.01)) - 0.050, q.y - 0.925, 0.022, 0.008));
   r = both(r, vec2(black, 5.0)); r.x *= min(1.0, min(uLong.x, uLong.y));
-  // Its flex runs along the floor to a double socket on the wall, with its two switches side by side in the middle. The other half's for the tree's lights, in December: uTree is how far off the floor's flex comes up.
+  // Its flex runs along the floor to a double socket on the wall, with its two switches side by side in the middle. The other half's for the tree's lights, in December, which have a thinner one (uCord in shed.js is the rest of it, just as thin): uTree is how far off the floor's flex comes up.
   // It droops out of the back, wanders over the boards and curls up to its plug, the way a cord does: each of these is where it's heading, and it turns gently half way to the next.
   vec2 foot = vec2(-0.40, -0.13) * uLong * turn(uFire.y); vec3 a0 = vec3(foot.x, 0.22, foot.y + uFire.x), a1 = vec3(foot.x - 0.20, 0.012, foot.y + uFire.x + 0.03), a2 = vec3(-0.90, 0.012, 0.60), a3 = vec3(-0.98, 0.012, 0.26), a4 = vec3(-0.722, 0.012, 0.13), a5 = vec3(-0.722, 0.38, 0.090);
   float flex = min(min(bend(p, a0, a1, (a1 + a2) * 0.5), bend(p, (a1 + a2) * 0.5, a2, (a2 + a3) * 0.5)), min(bend(p, (a2 + a3) * 0.5, a3, (a3 + a4) * 0.5), bend(p, (a3 + a4) * 0.5, a4, a5))) - 0.012; if (uTree > 1.5) { r = vec2(9.0, 1.0); flex = 9.0; } // the heater's been put away, and there's only the socket
-  vec3 k = p - vec3(-0.81, 0.44, 0.020); vec3 q1 = k - vec3(0.088, -0.010, 0.052); if (uTree > 0.5) { q1.x = (uTree > 1.5 ? -k.x : min(abs(k.x), 1.0)) - 0.088; flex = min(flex, min(bend(p, vec3(-0.898, 0.38, 0.090), vec3(-0.898, 0.012, 0.13), vec3(-1.12, 0.012, 0.10)) - 0.012, seg(p, vec3(-1.12, 0.012, 0.10), vec3(-1.30, 0.012, 0.10), 0.012, 0.012))); }
+  vec3 k = p - vec3(-0.81, 0.44, 0.020); vec3 q1 = k - vec3(0.088, -0.010, 0.052); if (uTree > 0.5) { q1.x = (uTree > 1.5 ? -k.x : min(abs(k.x), 1.0)) - 0.088; flex = min(flex, min(bend(p, vec3(-0.898, 0.38, 0.090), vec3(-0.898, 0.007, 0.13), vec3(-1.12, 0.007, 0.10)) - 0.0068, seg(p, vec3(-1.12, 0.007, 0.10), vec3(-1.30, 0.007, 0.10), 0.0068, 0.0068))); }
   flex = min(flex, min(block(q1, vec3(0.047, 0.050, 0.030), 0.014), block(q1 + vec3(0.0, 0.052, -0.004), vec3(0.015, 0.016, 0.014), 0.006))); r = both(r, vec2(flex, 5.0));
   float plate_ = min(block(k, vec3(0.158, 0.094, 0.020), 0.012), block(vec3(abs(k.x) - 0.0205, k.y - 0.0445, k.z - 0.019) * vec3(1.0, 0.985, 1.0) + vec3(0.0, 0.0, 0.09 * (k.y - 0.0445)), vec3(0.0125, 0.0230, 0.008), 0.003)); if (plate_ < r.x) { r = vec2(plate_, 6.0); loc = k; }
   return r;
@@ -427,7 +428,7 @@ vec2 map(vec3 p) {
   return r;
 }
 void paint(float m, vec3 w, vec3 n) {
-  vec3 fire = vec3(1.0, 0.36, 0.050); float strong = mix(0.62, 1.0, uEve) * uGrin.z;
+  vec3 fire = vec3(1.0, 0.36, 0.050); float strong = mix(0.62, 1.0, uNight) * uGrin.z;
   if (m > 3.5) { float a = noise(vec2(atan(w.x, w.z) * 4.0, w.y * 14.0)); base = mix(vec3(0.17, 0.145, 0.055), vec3(0.075, 0.060, 0.028), a); shine = 0.3; return; }
   if (m > 2.5) {                                  // whatever the big table's legs are made of
     vec3 a = abs(w); bool top = w.y > 1.037, shelf = w.y > 0.369 && w.y < 0.405 && a.z < 0.305, leg = !top && !shelf && a.x > 0.341 && a.z > 0.303, side = !top && !shelf && !leg && a.x > 0.350;
@@ -562,7 +563,7 @@ void paint(float m, vec3 w, vec3 n) {
   float px = (uSideOn ? uCorner - uCam.x : uCam.z) / (uAt.z * uPx * 100.0 * uLens), k = 0.012 + px * 0.7; vec2 s = w.xy + vec2(-0.022, 0.032); base = art(vec2(0.5 + w.x / 1.68, 0.5 - w.y / 1.68), 512.0 / 1.68); shine = 0.0;
   base *= 1.0 - 0.45 * max(hand(s, uTime.x, 0.42, 0.040, k + 0.02), hand(s, uTime.y, 0.66, 0.032, k + 0.02)); base = mix(base, vec3(0.012, 0.011, 0.012), max(max(hand(w.xy, uTime.x, 0.42, 0.040, px * 0.8), hand(w.xy, uTime.y, 0.66, 0.032, px * 0.8)), smoothstep(px, -px, length(w.xy) - 0.055)));
   base *= 0.55 + 0.45 * smoothstep(0.84, 0.70, length(w.xy)); float c = w.x * 0.8 + w.y * 0.6; // the rim shades it, and the glass over it catches the light
-  glow = mix(vec3(0.050, 0.054, 0.060), vec3(0.046, 0.030, 0.015), uEve) * (smoothstep(0.10, 0.16, c) * smoothstep(0.44, 0.38, c) + 0.6 * smoothstep(0.48, 0.52, c) * smoothstep(0.60, 0.56, c)) * (1.0 - 0.5 * uWear * rough(w.xy * 7.0));
+  glow = mix(vec3(0.050, 0.054, 0.060), vec3(0.046, 0.030, 0.015), uEve) * uMoonlit * (smoothstep(0.10, 0.16, c) * smoothstep(0.44, 0.38, c) + 0.6 * smoothstep(0.48, 0.52, c) * smoothstep(0.60, 0.56, c)) * (1.0 - 0.5 * uWear * rough(w.xy * 7.0));
 }`;
 
   // A lamp with an enamelled tin shade, hung from the roof by its flex. One unit is half its width, and y starts at the shade's rim.
@@ -581,15 +582,15 @@ vec2 map(vec3 p) {
 }
 void paint(float m, vec3 w, vec3 n) {
   if (m > 3.5) { base = vec3(0.075, 0.050, 0.036) * (0.7 + 0.5 * step(0.5, fract(w.y * 9.0 + atan(w.z, w.x) * 0.32))); shine = 0.1; return; } // twisted, and covered in cloth
-  if (m > 2.5) { base = vec3(0.020, 0.018, 0.017); shine = 0.9; glow = vec3(0.10, 0.045, 0.012) * uEve * smoothstep(0.60, 0.20, w.y); return; }
-  if (m > 1.5) { base = vec3(0.62, 0.60, 0.55); shine = 1.4; tight = 80.0; glow = mix(vec3(0.05), vec3(5.2, 3.7, 1.9), uEve); return; }
+  if (m > 2.5) { base = vec3(0.020, 0.018, 0.017); shine = 0.9; glow = vec3(0.10, 0.045, 0.012) * uBurn * smoothstep(0.60, 0.20, w.y); return; }
+  if (m > 1.5) { base = vec3(0.62, 0.60, 0.55); shine = 1.4; tight = 80.0; glow = mix(vec3(0.05) * uMoonlit, vec3(5.2, 3.7, 1.9), uBurn); return; }
   bool in_ = dot(n.xz, w.xz) < 0.0 || n.y < -0.3; float r = length(w.xz), chip = uWear * smoothstep(0.66, 0.74, rough(w.xz * 6.0 + w.y * 5.0) * 0.55 + rough(w.xz * 21.0 + 7.0) * 0.45 + 0.13 * smoothstep(0.80, 1.0, r));
   base = in_ ? vec3(0.66, 0.63, 0.55) : vec3(0.020, 0.088, 0.064); shine = 1.3; tight = 55.0; base *= 1.0 - 0.45 * uWear * smoothstep(0.35, 0.75, rough(w.xz * 2.1 + 9.0)) * (in_ ? 0.5 : 1.0);
   base = mix(base, mix(vec3(0.012), vec3(0.14, 0.052, 0.018), rough(w.xz * 33.0)), chip); shine *= 1.0 - chip;
-  if (in_) glow = base * vec3(2.6, 1.55, 0.66) * uEve * (1.0 - 0.45 * r); else glow = vec3(0.012, 0.010, 0.003) * uEve;
+  if (in_) glow = base * vec3(2.6, 1.55, 0.66) * uBurn * (1.0 - 0.45 * r); else glow = vec3(0.012, 0.010, 0.003) * uBurn;
 }`;
   const LAMPLIGHT = LOOK.replace('l = lampWay(w), day', 'l = normalize(vec3(0.40, -0.72, 0.86)), day').replace('  o = s * 0.25;', `  o = s * 0.25; float d = length(vP - uBulb.xy) / uBulb.z; vec2 fade = smoothstep(vec2(3.4, 2.6), vec2(1.6, 1.0), abs(vP - uBulb.xy) / uBulb.z);
-  o.rgb += vec3(1.0, 0.62, 0.27) * uEve * step(uCut, 0.0) * fade.x * fade.y * (0.42 * exp(-d * 2.6) + 0.14 * exp(-d * 0.9)); // the glow round it`).replace('for (int i = 0; i < 4; i++) s +=', 'if (abs(vP.x - uBulb.x) < 1.25 * uBulb.z && vP.y - uBulb.y < 0.6 * uBulb.z) for (int i = 0; i < 4; i++) s +=');
+  o.rgb += vec3(1.0, 0.62, 0.27) * uBurn * mix(0.45, 1.0, uNight) * step(uCut, 0.0) * fade.x * fade.y * (0.42 * exp(-d * 2.6) + 0.14 * exp(-d * 0.9)); // the glow round it`).replace('for (int i = 0; i < 4; i++) s +=', 'if (abs(vP.x - uBulb.x) < 1.25 * uBulb.z && vP.y - uBulb.y < 0.6 * uBulb.z) for (int i = 0; i < 4; i++) s +=');
 
   // What's laid on top of the table: a game of klondike, which is yours if you've one going. `game` is as in klondike-rules.js, and without one there's nothing,
   // as closeup.js does the cards when we're sitting at the table. The box they came in stays on the windowsill.

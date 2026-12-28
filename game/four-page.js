@@ -6,12 +6,12 @@ Games.add('four', {
   facts: ['2', '6+', '10'], cover: c => Table3D.fourPortrait(c),
   parts: ['grid', 'stand', 'ones', 'twos', 'table', 'tablewood'], styles: { grid: 'Grid', stand: 'Stand', ones: 'First player’s discs', twos: 'Second player’s discs' },
   hint: 'fourClue',
-  defaults: { fourPick: false, fourHint: false, fourTurns: true, undoFour: false },
+  undo: ['undoFour', 'Lets a player take back their last move, and the computer’s reply to it.'],
+  defaults: { fourPick: false, fourHint: false, fourTurns: true },
+  setup: [{ key: 'fourHint', called: 'Show where it will land', says: 'Lights up the place your disc would drop into when you point at a column.', live: true }],
   options: [
-    { id: 'setFourHint', key: 'fourHint', then: 'refresh' },
     { id: 'setFourTurns', key: 'fourTurns' },
     { id: 'setFourPick', key: 'fourPick', then: 'refresh' },
-    { id: 'setUndoFour', key: 'undoFour', then: 'undo' },
   ],
   css: `
 [data-box=four] { --side: #1660b8; }
@@ -23,10 +23,8 @@ Games.add('four', {
     <button type="button" id="fourResign" class="dim" hidden>Resign</button>
   `,
   settings: `
-  <label class="setting"><input type="checkbox" id="setFourHint"><span><b>Show where it will land</b>Lights up the place your disc would drop into when you point at a column.</span></label>
   <label class="setting"><input type="checkbox" id="setFourTurns"><span><b>Take turns going first</b>Play again lets the other player start. You each keep your own colour.</span></label>
   <label class="setting"><input type="checkbox" id="setFourPick"><span><b>Pick up each disc</b>You click your pile to take a disc before you can drop it, as you would with the real game. When off, it’s in your hand as soon as you point at a column. You can drag it either way.</span></label>
-  <label class="setting"><input type="checkbox" id="setUndoFour"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it.</span></label>
   `,
   rules: `
 <dialog id="fourRules" aria-labelledby="fourRulesTitle">

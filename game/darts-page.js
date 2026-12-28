@@ -1,23 +1,29 @@
 // Darts: everything about it that isn't its rules or how it's played. games.js says what each of these is.
 Games.add('darts', {
-  title: 'Darts', files: ['darts.js', 'darts-rules.js', 'dartset.js', 'flags.js'],
+  title: 'Darts', files: ['darts.js', 'chalk.js', 'darts-rules.js', 'dartset.js', 'flags.js'],
   make: app => Darts(app),
   table: [0, 'mahfield', 'mahframe'], scene: () => DartSet,
   way: '#playDarts', place: 'board',
   parts: ['dartbarrels', 'dartframe'], styles: { dartbarrels: 'Dart barrels', dartframe: 'Blackboard frame' },
+  undo: ['undoDart', 'Lets you take back your last dart, and anything the computer’s thrown since.'],
   defaults: { dartFrom: 501, dartLegs: 1, dartIn: false, dartOut: true, dartHand: 'natural', dartWays: false, dartFlights: {} },
+  setup: [
+    { key: 'dartFrom', called: 'Starting score', says: 'What everyone counts down from.', pick: [[501, '501'], [301, '301']] },
+    { key: 'dartLegs', called: 'Legs', says: 'A leg is once down to nothing.', pick: [[1, 'Just one'], [2, 'First to two'], [3, 'First to three']] },
+    { key: 'dartOut', called: 'Finish on a double', says: 'The usual rule. Without it, any number will do as long as it’s exact.' },
+    { key: 'dartIn', called: 'Start on a double', says: 'Nothing counts until you’ve hit one.' },
+    { key: 'dartWays', called: 'Show ways to finish', says: 'When you can win the leg this turn, says one way to do it. You’re left to work it out otherwise.', live: true },
+  ],
   options: [
     { id: 'setDartHand', key: 'dartHand' },
-    { id: 'setDartWays', key: 'dartWays', then: 'refresh' },
   ],
   toolbar: `
     <button type="button" id="dartAgain" class="go" hidden>Play again</button>
+    <button type="button" id="dartUndo" class="dim" hidden>Undo last dart</button>
     <button type="button" id="dartEnd" class="dim" hidden>End game</button>
   `,
   settings: `
   <label class="setting choice"><span><b>Your hand</b>How much the dart moves about while you aim, and how much it matters when your flick isn’t quite straight.</span><select id="setDartHand"><option value="steady">Steady</option><option value="natural">Natural</option><option value="shaky">Shaky</option></select></label>
-  <label class="setting"><input type="checkbox" id="setDartWays"><span><b>Show ways to finish</b>When you can win the leg this turn, says one way to do it. You’re left to work it out otherwise.</span></label>
-  <p class="note">The score you start from, the number of legs and whether you need doubles are under <b>New game</b>.</p>
   `,
   rules: `
 <dialog id="dartsRules" aria-labelledby="dartsRulesTitle">
@@ -50,14 +56,14 @@ Games.add('darts', {
     <ul>
       <li>Your last dart has to be a <b>double</b>, and bring you to exactly 0. With 32 left you’d need double 16.</li>
       <li>If you go below 0, get to 1, or reach 0 without a double, you’ve gone <b>bust</b>. Your turn ends and your score goes back to what it was before it.</li>
-      <li>Under New game you can turn doubles off for finishing, or ask for one to start scoring as well.</li>
+      <li>In <b>Settings</b>, before you start, you can turn doubles off for finishing, or ask for one to start scoring as well.</li>
       <li>That wins a <b>leg</b>. You can play one leg, or be the first to two or three. Whoever threw second starts the next leg.</li>
     </ul>
   </div>
 
   <h3>Throwing</h3>
   <ul>
-    <li>Move the dart to where you want to aim. Hold the mouse button down, push the mouse quickly forwards, and let go as you do.</li>
+    <li>Move the dart to where you want to aim. Hold the mouse button down, push the mouse quickly forwards, and let go as you do. You don’t have to let go at exactly the right moment.</li>
     <li>The dart goes where you were aiming when you started to push. Your hand isn’t perfectly still, so wait for the right moment.</li>
     <li>A harder push than usual sends it high, and a softer one lets it drop. Push crooked and it goes off to that side. The game gets used to how you throw.</li>
     <li>Changed your mind? Let go without pushing, or press Esc, and you keep the dart.</li>
@@ -66,7 +72,7 @@ Games.add('darts', {
   <h3>The blackboard</h3>
   <ul>
     <li>Each player has a column, with what they have left after every turn. This turn’s darts are at the bottom.</li>
-    <li>You can have it suggest a way to finish, in Settings.</li>
+    <li>You can have it suggest a way to finish: turn that on in Settings, before you start.</li>
   </ul>
 
   <h3>Tips</h3>

@@ -7,13 +7,15 @@ Games.add('klondike', {
   way: '#playPack',
   parts: ['klonback', 'klonpattern', 'table', 'tablewood'], styles: { klonback: 'Card backs: colour', klonpattern: 'Card backs: pattern' },
   hint: 'klonClue',
-  defaults: { klonThree: false, klonTurn: false, klonShow: false, klonStuck: false, undoKlon: false, klonDouble: 'off' },
+  undo: ['undoKlon', 'Lets you take moves back, one at a time, right to the start.'],
+  defaults: { klonThree: false, klonTurn: false, klonShow: false, klonStuck: false, klonDouble: 'off' },
+  setup: [
+    { key: 'klonShow', called: 'Show where a card can go', says: 'Lights up the places for the card you’ve picked up.', live: true },
+    { key: 'klonStuck', called: 'Tell me when I’m stuck', says: 'Says so when nothing you can do from here will win the game. Some games are too complicated to be certain about, and it keeps quiet about those.', live: true },
+  ],
   options: [
     { id: 'setKlonTurn', key: 'klonTurn', then: 'refresh' },
-    { id: 'setKlonShow', key: 'klonShow', then: 'refresh' },
-    { id: 'setKlonStuck', key: 'klonStuck', then: 'refresh' },
     { id: 'setKlonDouble', key: 'klonDouble' },
-    { id: 'setUndoKlon', key: 'undoKlon', then: 'refresh' },
   ],
   toolbar: `
     <button type="button" id="klonAgain" class="go" hidden>Play again</button>
@@ -22,11 +24,7 @@ Games.add('klondike', {
   `,
   settings: `
   <label class="setting"><input type="checkbox" id="setKlonTurn"><span><b>Turn cards over for me</b>When you move the last face-up card off a column, the one under it turns over by itself. When off, you click it to turn it over.</span></label>
-  <label class="setting"><input type="checkbox" id="setKlonShow"><span><b>Show where a card can go</b>Lights up the places for the card you’ve picked up.</span></label>
-  <label class="setting"><input type="checkbox" id="setKlonStuck"><span><b>Tell me when I’m stuck</b>Says so when nothing you can do from here will win the game. Some games are too complicated to be certain about, and it keeps quiet about those.</span></label>
   <label class="setting choice"><span><b>Double-click to move a card</b>Sends the card you double-click straight to where it fits, with any cards on it. If it fits in two columns, it goes to the nearest.</span><select id="setKlonDouble"><option value="off">Off</option><option value="column">To a column</option><option value="home">To a home pile</option><option value="either">Home if it can, or a column</option></select></label>
-  <label class="setting"><input type="checkbox" id="setUndoKlon"><span><b>Allow undo</b>Lets you take moves back, one at a time, right to the start.</span></label>
-  <p class="note">Turning one card or three at a time is under <b>New game</b>.</p>
   `,
   rules: `
 <dialog id="klondikeRules" aria-labelledby="klondikeRulesTitle">
@@ -87,7 +85,7 @@ Games.add('klondike', {
   <ul>
     <li>Drag a card, or click it and then click where it should go. Click it again, or press Esc, to put it back.</li>
     <li>If you’d rather turn over the cards in the columns yourself, you can turn that off in Settings and click them.</li>
-    <li>Nobody tells you when you’re stuck, unless you turn that on in Settings. You can have undo there too.</li>
+    <li>Nobody tells you when you’re stuck, unless you turn that on in Settings, before you start. You can have undo there too.</li>
   </ul>
   <footer><button type="button" class="main" data-close>Done</button></footer>
 </dialog>

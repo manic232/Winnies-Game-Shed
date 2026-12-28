@@ -318,7 +318,7 @@ const ChessRules = (() => {
       if (Math.abs(best) < SURE && L.slack) for (const o of order) { if (o.v < best - L.slack * 2) continue; const v = o.v + (Math.random() - 0.5) * 2 * L.slack; if (v > top) { top = v; choice = o; } }
       return give(choice.m, best, depth);
     }
-    return { LIGHT, DARK, rowOf, colOf, nameOf, start, moves, play, inCheck, keyOf, tooFew, think, LEVELS, OPENINGS };
+    return { LIGHT, DARK, rowOf, colOf, nameOf, start, moves, play, inCheck, keyOf, tooFew, think, LEVELS };
   };
   return Thinking(engine);
 })();

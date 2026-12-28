@@ -1,11 +1,12 @@
 // Rain or snow outside the shed window. Most of the time it's dry. Now and then a shower comes over, gets going, and
 // clears up again, whether or not anybody's looking. In winter it's snow. shed.js says where the glass is in the picture, and
-// is told when the sky clouds over, so that it can dull the view and the sunshine. That comes first, and then the rain. There's a
+// is told when the sky clouds over, so that it can dull the view and the sunshine. It's always in the same order: it goes dull, it rains, the rain
+// stops, and then it brightens up. shed.js says when it's dull enough, so the rain can never get ahead of the clouds. There's a
 // setting to have it always dry, or always raining.
 const Weather = (() => {
-  const DULL = 20500; // how long it takes to cloud over, the way shed.js does it
+  const EASE = 9; // how many seconds it takes to come on, and to ease off again
   const any = (a, b) => a + Math.random() * (b - a), MINUTE = 60000, calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let canvas, x, tell, glass = null, evening = 0, kind = '', level = 0, want = 0, hard = 1, wind = 0, timer = null, soon = null, mode = '', going = false, then = 0;
+  let canvas, x, tell, glass = null, evening = 0, kind = '', level = 0, want = 0, hard = 1, wind = 0, timer = null, bright = null, coming = '', turn = 0, mode = '', going = false, then = 0;
   let beads = [], runs = [], fresh = 0; // drops on the glass, and the ones running down it
   const FLAKES = 700, DROPS = 620, FLAT = 430, EYE = 5400, NEAR = 3.2, FAR = 170, WALL = 21; let flakes = [], spread = false; // the most at once; then how to turn places outside into places in village.js's picture: the height of the horizon, and how much the ground drops below it a metre away, from the nearest to the furthest that anything falls, and where the garden wall is
   const drift = (o, d) => o.slide ? o.slide(Math.min(FLAT + EYE / d, 1170)) : [0, 0]; // when you're looking out of the window, what's falling nearby slides past what's further off
@@ -19,16 +20,21 @@ const Weather = (() => {
   const cancel = j => { if (j) { clearTimeout(j.id); jobs.delete(j); } };
   function hold(on) { if (on === held) return; held = on; for (const j of jobs) if (!on) run(j); else if (j.id) { clearTimeout(j.id); j.left = Math.max(0, j.left - (performance.now() - j.at)); j.id = 0; } wake(); }
   function start(minutes = any(2, 9)) {
-    cancel(timer); cancel(soon); tell(Village.snowy() ? -1 : 1); soon = after(fall, want ? 0 : DULL); timer = after(stop, mode === 'wet' ? Infinity : minutes * MINUTE + DULL); // it's dull before the first drops
+    cancel(timer); cancel(bright); coming = now_(); const mine = ++turn; tell(coming === 'snow' ? -1 : 1, () => { if (mine === turn) { coming = ''; fall(); timer = after(stop, mode === 'wet' ? Infinity : minutes * MINUTE); } }); // it's dull before the first drops
+  }
+  const now_ = () => Village.snowy() ? 'snow' : 'rain'; // what it would be if it started now. coming: the same, while it's clouding over
+  function turned() { // it's another month. If it was snowing and it's too warm for that now, or the other way round, it's over at once, and the rain has to start from the beginning like any other
+    if (!want && !coming || (want ? kind : coming) === now_()) return; if (want) { want = level = 0; beads = []; runs = []; flakes = []; dispatchEvent(new Event('weatherchange')); } start();
   }
   function fall() {
-    const snow = Village.snowy() ? 'snow' : 'rain'; if (snow !== kind) beads = [], runs = [], flakes = [];
+    const snow = now_(); if (snow !== kind) beads = [], runs = [], flakes = [];
     kind = snow; hard = any(0.3, 1); wind = any(-0.30, 0.04); want = 1; wake(); dispatchEvent(new Event('weatherchange'));
   }
   function choose(m) { // '' as it comes, 'dry' or 'wet'
-    if (m === mode) return; mode = m; if (!canvas) return; if (m === 'wet') { if (want || soon && jobs.has(soon)) { cancel(timer); timer = after(stop, Infinity); } else start(); } else if (want || jobs.has(soon)) { if (m) stop(); else { cancel(timer); timer = after(stop, any(2, 9) * MINUTE); } } else { cancel(timer); timer = after(start, m ? Infinity : any(6, 35) * MINUTE); }
+    if (m === mode) return; mode = m; if (!canvas) return; if (m === 'wet') { if (want) { cancel(timer); timer = after(stop, Infinity); } else if (!coming) start(); } else if (want || coming) { if (m) stop(); else if (want) { cancel(timer); timer = after(stop, any(2, 9) * MINUTE); } } else { cancel(timer); timer = after(start, m ? Infinity : any(6, 35) * MINUTE); }
   }
-  function stop(minutes = any(12, 45)) { cancel(timer); cancel(soon); timer = after(start, mode === 'dry' ? Infinity : minutes * MINUTE); want = 0; tell(0); wake(); dispatchEvent(new Event('weatherchange')); }
+  function stop(minutes = any(12, 45)) { cancel(timer); cancel(bright); turn++; coming = ''; timer = after(start, mode === 'dry' ? Infinity : minutes * MINUTE); bright = after(() => tell(0), want ? EASE * 1000 : 0); want = 0; wake(); // it doesn't brighten up until the last of it has fallen
+    dispatchEvent(new Event('weatherchange')); }
 
   // `panes` are two outlines, [x, y] in page pixels: the glass, and the frame we're seeing it through.
   // The village leans a bit with the window, and everything that's out there goes with it: it's all drawn as if it were upright, and lean() does the rest. seen_ is how much of the upright picture that takes, to fill the glass: left, top, right and bottom.
@@ -50,7 +56,7 @@ const Weather = (() => {
   function step(now) {
     if (!quick && now - then < 30 && seen()) { requestAnimationFrame(step); return; }
     const dt = Math.min(0.1, (now - then) / 1000); then = now; if (!seen()) { going = false; return; }
-    if (!held) level += Math.max(-dt / 9, Math.min(dt / 9, want - level)); // it comes on, and eases off, over several seconds
+    if (!held) level += Math.max(-dt / EASE, Math.min(dt / EASE, want - level)); // it comes on, and eases off, over several seconds
     if (calm.matches) level = want; if (kind === 'snow') white(calm.matches ? 0 : dt); else if (!calm.matches) wet(dt);
     const show = lit(); draw(now / 1000, dt); quick = show || level > 0 || beads.length > 0 || flakes.some(f => f.on); going = !calm.matches && (Life.moving && !!glass.outlook || show || level > 0 || beads.length > 0 || flakes.some(f => f.on)); if (going) requestAnimationFrame(step);
   }
@@ -114,6 +120,6 @@ const Weather = (() => {
     x.restore();
   }
 
-  return { init, start, stop, choose, hold, after, cancel, turned() { if (want) start(); }, place, // turned: when it's become winter, or stopped being
+  return { init, start, stop, choose, hold, after, cancel, turned, place,
     setEvening(v) { evening = v; wake(); }, get kind() { return want ? kind : ''; } };
 })();

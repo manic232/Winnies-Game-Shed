@@ -6,12 +6,12 @@ Games.add('chess', {
   facts: ['2', '8+', '45'], cover: c => Table3D.chessPortrait(c),
   parts: ['set', 'chequers', 'surround', 'darkmen', 'lightmen', 'table', 'tablewood'], styles: { set: 'Style of piece', chequers: 'Board', surround: 'Board frame', darkmen: 'Dark pieces', lightmen: 'Light pieces' },
   hint: 'chessClue',
-  defaults: { chessMoves: false, chessLetters: true, swapChess: true, undoChess: false },
+  undo: ['undoChess', 'Lets a player take back their last move, and the computer’s reply to it.'],
+  defaults: { chessMoves: false, chessLetters: true, swapChess: true },
+  setup: [{ key: 'chessMoves', called: 'Show possible moves', says: 'Lights up the pieces you can move, where the one you’ve picked up can go, and what it can take.', live: true }],
   options: [
-    { id: 'setChessMoves', key: 'chessMoves', then: 'refresh' },
     { id: 'setLetters', key: 'chessLetters', then: 'refresh' },
     { id: 'setSwapChess', key: 'swapChess' },
-    { id: 'setUndoChess', key: 'undoChess', then: 'undo' },
   ],
   css: `
 [data-box=chess] { --side: #8a5c1c; }
@@ -24,10 +24,8 @@ Games.add('chess', {
     <button type="button" id="chessResign" class="dim" hidden>Resign</button>
   `,
   settings: `
-  <label class="setting"><input type="checkbox" id="setChessMoves"><span><b>Show possible moves</b>Lights up the pieces you can move, where the one you’ve picked up can go, and what it can take.</span></label>
   <label class="setting"><input type="checkbox" id="setLetters"><span><b>Letters and numbers</b>Shows a to h and 1 to 8 round the edge of the board, as chess books and puzzles use.</span></label>
   <label class="setting"><input type="checkbox" id="setSwapChess"><span><b>Swap sides each game</b>Play again gives each player the other pieces, so you take turns going first.</span></label>
-  <label class="setting"><input type="checkbox" id="setUndoChess"><span><b>Allow undo</b>Lets a player take back their last move, and the computer’s reply to it.</span></label>
   `,
   rules: `
 <dialog id="chessRules" aria-labelledby="chessRulesTitle">
@@ -131,7 +129,7 @@ Games.add('chess', {
   <h3>In this game</h3>
   <ul>
     <li>Click a piece and then the square to move it to, or drag it there. Click it again, or press Esc, to put it back.</li>
-    <li>If a move isn’t allowed, a message tells you why. While you’re learning, you can turn on <b>Show possible moves</b> in <b>Settings</b>.</li>
+    <li>If a move isn’t allowed, a message tells you why. While you’re learning, you can turn on <b>Show possible moves</b> in <b>Settings</b>, before you start.</li>
     <li>The pieces you take stand beside the board on your right, and the slip of paper counts them.</li>
     <li>If you can’t save the game, you can press <b>Resign</b>.</li>
     <li>Choose who has which pieces under <b>New game</b>. <b>Play again</b> swaps the sides, so you take turns going first. You can turn that off in <b>Settings</b>.</li>
