@@ -3,7 +3,7 @@ Games.add('four', {
   title: '4 In Line', files: ['four.js', 'four-rules.js', 'rack.js'],
   make: app => Four(app),
   table: [0, 'board', 'frame'],
-  facts: ['2', '6+', '10'], cover: c => Table3D.fourPortrait(c),
+  facts: ['2', '6+', '10'], box: [0.93, 0.87], cover: c => Table3D.fourPortrait(c),
   parts: ['grid', 'stand', 'ones', 'twos', 'table', 'tablewood'], styles: { grid: 'Grid', stand: 'Stand', ones: 'First player’s discs', twos: 'Second player’s discs' },
   hint: 'fourClue',
   undo: ['undoFour', 'Lets a player take back their last move, and the computer’s reply to it.'],

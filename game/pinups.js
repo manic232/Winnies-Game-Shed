@@ -100,7 +100,7 @@ const Pinups = (() => {
   }
 
   // ---- this year's calendar ---- A game for every month. The days that have gone are crossed off, and today has a ring round it.
-  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], CAL = { tile: 12, w: 0.31, h: 0.495 };
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], CAL = { tile: 12, w: 0.325, h: 0.495, turn: 0.030 }; // turn: nobody's ever got it to hang quite straight
   const chequers = (x, a, b, n, m, s, dark, pale) => { for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { x.fillStyle = (i + j) & 1 ? dark : pale; x.fillRect(a + i * s, b + j * s, s + 0.5, s + 0.5); } };
   const counter = (x, a, b, r, c, edge) => { x.fillStyle = edge; x.beginPath(); x.ellipse(a, b + r * 0.28, r, r * 0.62, 0, 0, 7); x.fill(); x.fillStyle = c; x.beginPath(); x.ellipse(a, b, r, r * 0.62, 0, 0, 7); x.fill(); x.strokeStyle = edge; x.lineWidth = r * 0.07; x.beginPath(); x.ellipse(a, b, r * 0.68, r * 0.42, 0, 0, 7); x.stroke(); };
   const die = (x, a, b, s, turn, c, spots) => { x.save(); x.translate(a, b); x.rotate(turn); x.shadowColor = '#0007'; x.shadowBlur = 16; x.shadowOffsetY = 8; x.fillStyle = c; x.beginPath(); x.roundRect(-s, -s, 2 * s, 2 * s, s * 0.32); x.fill(); x.shadowColor = '#0000'; for (const [p, q] of spots) disc(x, p * s * 0.52, q * s * 0.52, s * 0.17, '#fff8e8'); x.restore(); };
@@ -135,10 +135,11 @@ const Pinups = (() => {
 
   // It hangs by a loop of wire from a hook screwed into the wall, so there's some bare wall above it in its tile.
   function hook(x, page, l, t) {
-    const W = TW - 2 * EDGE, H = TH - 2 * EDGE, c = l + W / 2, top = t + LOOP, w = W * 0.94; x.save(); x.shadowColor = '#000a'; x.shadowBlur = 7; x.shadowOffsetX = 4; x.shadowOffsetY = 5; x.drawImage(page, c - w / 2, top, w, H - LOOP); x.lineCap = x.lineJoin = 'round';
-    x.strokeStyle = '#8f9096'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(c - 74, top + 8); x.lineTo(c - 6, t + 36); x.quadraticCurveTo(c, t + 31, c + 6, t + 36); x.lineTo(c + 74, top + 8); x.stroke();
-    disc(x, c, t + 15, 13, '#5d4a2c'); x.shadowColor = '#0000'; disc(x, c - 2, t + 13, 10, '#a98b52'); disc(x, c - 4, t + 11, 4, '#e6cf98'); // the plate of the hook
-    for (const [k, v] of [[9, '#5d4a2c'], [6, '#b89a5e'], [2, '#ead7a6']]) { x.strokeStyle = v; x.lineWidth = k; x.beginPath(); x.moveTo(c, t + 15); x.lineTo(c, t + 32); x.quadraticCurveTo(c, t + 45, c + 11, t + 43); x.quadraticCurveTo(c + 18, t + 41, c + 17, t + 30); x.stroke(); } x.restore();
+    const W = TW - 2 * EDGE, H = TH - 2 * EDGE, c = l + W / 2, top = t + LOOP, w = W * 0.895, swung = draw => { x.save(); x.translate(c, t + 37); x.rotate(CAL.turn); x.translate(-c, -t - 37); draw(); x.restore(); }; x.save(); x.shadowColor = '#000a'; x.shadowBlur = 7; x.shadowOffsetX = 4; x.shadowOffsetY = 5; swung(() => x.drawImage(page, c - w / 2, top, w, H - LOOP - 8)); x.lineCap = x.lineJoin = 'round';
+    const brass = (from, to, wide) => { for (const [k, v, o] of [[wide, '#5d4a2c', 0], [wide - 3, '#b08f52', -0.3], [wide * 0.24, '#ead7a6', -wide * 0.14]]) { x.strokeStyle = v; x.lineWidth = k; x.beginPath(); x.moveTo(c + o, from); x.lineTo(c + o, to); x.stroke(); x.shadowColor = '#0000'; } };
+    disc(x, c, t + 15, 13, '#5d4a2c'); x.shadowColor = '#0000'; disc(x, c - 1, t + 14, 10.5, '#a98b52'); disc(x, c - 4, t + 9, 4, '#e6cf98'); x.shadowColor = '#000a'; brass(t + 17, t + 45, 9); // the plate of the hook, which points straight out at you, and the part that comes down from it
+    x.shadowColor = '#000a'; x.shadowBlur = 5; x.shadowOffsetX = 2; x.shadowOffsetY = 3; x.strokeStyle = '#a3a4aa'; x.lineWidth = 3.6; swung(() => { x.beginPath(); x.moveTo(c - 74, top + 8); x.lineTo(c - 8, t + 37); x.quadraticCurveTo(c, t + 30, c + 8, t + 37); x.lineTo(c + 74, top + 8); x.stroke(); }); // the wire lies in the hook, so it goes across in front of that
+    brass(t + 43, t + 47, 12); x.shadowColor = '#0000'; disc(x, c - 1.5, t + 41.5, 2.6, '#f3e6c0'); x.restore(); // and the end of the hook, turned up in front of it
   }
   const LOOP = 78;
 
@@ -202,23 +203,31 @@ const Pinups = (() => {
   }
   const ROOM = 12, MOST = 12; // the calendar, what's always there, and up to nine more
 
-  // ---- the rug ---- Seventies waves in thick wool that never took the dye quite evenly, made one knot at a time.
-  const KNOTS = [312, 214], EDGING = 12, RUG = { w: 1.82, h: 1.25, x: any(-0.10, 0.10), z: any(-0.04, 0.06), turn: any(-0.13, 0.13) };
+  // ---- the rug ---- Rounded squares in creams and browns on dark brown, in a thick cut pile, made one tuft at a time. Where two of them overlap their wools are mixed, and some are flecked. It's bound all round with a thicker edge.
+  const KNOTS = [320, 282], EDGING = 12, RUG = { w: 2.10, h: 1.85, x: any(-0.10, 0.10), z: any(-0.04, 0.06), turn: any(-0.13, 0.13) };
   function rug(worn) {
     const [N, M] = KNOTS, c = document.createElement('canvas'), x = c.getContext('2d'), K = 5, F = EDGING; c.width = N * K + 2 * F; c.height = M * K + 2 * F; seed = 77;
-    const GROUND = [76, 40, 34], BANDS = [[206, 158, 74], [190, 106, 60], [150, 74, 50], [122, 58, 44], [98, 48, 39]], WARP = [150, 126, 96];
-    // Three waves run the length of it, each a band of five colours that doubles back on itself. b is how far across the band we are: it's measured from the middle of the bends on one side, and up to the bends on the other.
-    const BEND = 26, REACH = 12, WIDE = 4.2, FROM = (BEND - 5 * WIDE) / 2, near_ = (v, odd) => { const q = ((v / BEND + odd) % 2 + 2) % 2; return Math.min(q, 2 - q) * BEND; };
-    const knot = (i, j) => {
-      if (Math.min(i, N - 1 - i, j, M - 1 - j) < 2) return GROUND; // bound round the edge
-      const row = M / 3, v = j - row * (Math.floor(j / row) + 0.5), u = i - 9, b = v > -REACH ? Math.hypot(Math.max(v - REACH, 0), near_(u, 0)) : BEND - Math.hypot(v + REACH, near_(u, 1)), n = Math.floor((b - FROM) / WIDE); return BANDS[4 - n] || GROUND;
+    const GROUND = [86, 71, 59], WARP = [128, 112, 92], WOOL = { white: [209, 204, 193], cream: [204, 193, 171], pale: [181, 169, 146], tan: [194, 170, 134], stone: [160, 148, 123], olive: [146, 133, 105], brown: [150, 134, 108], grey: [205, 199, 191] }, FLECK = { brown: [0.50, [97, 81, 65]], grey: [0.36, [108, 92, 88]], stone: [0.22, [134, 121, 97]], pale: [0.22, [156, 143, 119]] }; // FLECK: how much of another colour there is in it
+    // Each square is [across, down, its wool] on a grid that's about three fifths of a square, so that its corners lap over its neighbours'.
+    const TILES = [[0, 0, 'brown'], [2, 0, 'pale'], [6, 0, 'cream'], [1, 1, 'white'], [3, 1, 'olive'], [5, 1, 'stone'], [7, 1, 'brown'], [0, 2, 'tan'], [2, 2, 'grey'], [4, 2, 'white'], [6, 2, 'grey'], [8, 2, 'olive'], [1, 3, 'brown'], [3, 3, 'stone'], [5, 3, 'olive'], [7, 3, 'white'], [2, 4, 'pale'], [6, 4, 'brown'], [8, 4, 'pale']];
+    const LONG = M / 169, STEP = N * 0.0779, DOWN = N * 0.0800 * LONG, SIDE = N * 0.1290, ROUND = N * 0.0240, LEFT = (N - 8 * STEP - SIDE) / 2, TOP = (M - 4 * DOWN - SIDE * LONG) / 2, BOUND = 5;
+    // LONG: we see the floor from low down, which squashes everything on it, so the squares are longer from back to front than they are across, and look square from where we are.
+    const inside = (u, v) => { const a = Math.max(Math.abs(u - SIDE / 2) - SIDE / 2 + ROUND, 0), b = Math.max(Math.abs(v - SIDE / 2) - SIDE / 2 + ROUND, 0); return Math.hypot(a, b) <= ROUND; };
+    const knot = (i, j) => { // the wool for one tuft. A few of those along the outlines lean over into the next colour
+      const p = i + 0.5 + rand(-0.55, 0.55), q = j + 0.5 + rand(-0.55, 0.55), on = TILES.filter(([a, b]) => inside(p - LEFT - a * STEP, (q - TOP - b * DOWN) / LONG)); if (!on.length) return GROUND.map(v => v * rand(0.90, 1.12));
+      const wools = on.map(([, , k]) => { const f = FLECK[k]; return f && rand(0, 1) < f[0] * (on.length > 1 ? 0.7 : 1) ? f[1] : WOOL[k]; }); return [0, 1, 2].map(n => wools.reduce((s, w) => s + w[n], 0) / wools.length);
     };
     const G = 24, v = Array.from({ length: (G + 2) * (G + 2) }, () => rand()), soft = (a, b) => { const i = Math.floor(a), j = Math.floor(b), f = a - i, g = b - j, s = t => t * t * (3 - 2 * t), at = (p, q) => v[(q % G) * (G + 2) + p % G]; return (at(i, j) * (1 - s(f)) + at(i + 1, j) * s(f)) * (1 - s(g)) + (at(i, j + 1) * (1 - s(f)) + at(i + 1, j + 1) * s(f)) * s(g); };
-    for (let j = 0; j < M; j++) { const row = 0.92 + 0.16 * soft(3.3, j / 9); for (let i = 0; i < N; i++) {
-      const e = Math.min(i, N - 1 - i, j, M - 1 - j); if (worn && e < 3 && soft(i / 5 + 3, j / 5 + 3) > 0.62 + 0.12 * e) continue; // nibbled at the edges
-      let k = knot(i, j).map(q => q * row * rand(0.88, 1.10)); if (worn) { const patch_ = 0.6 * soft(i / 34 + 2, j / 34 + 5) + 0.4 * soft(i / 9, j / 9 + 7), walk = Math.exp(-(((i - N * 0.46) / 84) ** 2) - ((j - M * 0.55) / 50) ** 2), fade = 0.20 + 0.20 * walk, grey = (k[0] * 0.4 + k[1] * 0.45 + k[2] * 0.15); k = k.map((q, n) => q + (grey * 0.55 + [92, 80, 62][n] * 0.5 - q) * fade); const bare = Math.max(0, Math.min(1, (patch_ + walk * 0.22 - 0.72) * 7)) * 0.75; k = k.map((q, n) => q + (WARP[n] * rand(0.72, 1) - q) * bare); const dirt = Math.max(0, Math.min(1, (soft(i / 26 + 11, j / 26 + 1) - 0.62) * 4)) * 0.42; k = k.map((q, n) => q * (1 - dirt) + [46, 31, 18][n] * dirt); }
-      const css = f => `rgb(${k.map(q => Math.min(255, q * f)).join()})`, X = F + i * K, Y = F + j * K; x.fillStyle = css(0.72); x.fillRect(X, Y, K, K); x.fillStyle = css(1.10); x.fillRect(X + 0.4, Y + 0.3, K - 1.6, K - 1.8); x.fillStyle = css(1.26); x.fillRect(X + 1, Y + 0.6, 1.8, 1.8); } }
-    x.lineCap = 'round'; if (worn) for (let i = 0; i < 70; i++) { x.strokeStyle = pick(['#c8903f90', '#5a2a1c90', '#b0623a80']); x.lineWidth = rand(1, 2.2); const a = rand(F, c.width - F), b = rand(0, c.height), t = rand(0, 6.3); x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + Math.cos(t) * 14, b + Math.sin(t) * 14, a + Math.cos(t + 1) * 22, b + Math.sin(t + 1) * 22); x.stroke(); } // loose ends
+    x.lineCap = 'round'; x.fillStyle = `rgb(${GROUND.map(q => q * 0.5).join()})`; x.fillRect(F + 2, F + 2, N * K - 4, M * K - 4); // what's down between the tufts
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+      const e = Math.min(i, N - 1 - i, j, M - 1 - j); if (worn && e < 2 && soft(i / 5 + 3, j / 5 + 3) > 0.80 + 0.10 * e) continue; // a little frayed at the edges
+      const bound = e < BOUND, lie = 0.90 + 0.20 * soft(i / 15 + 6, j / 15 + 2); let k = (bound ? GROUND.map(q => q * 1.06) : knot(i, j)).map(q => q * rand(0.90, 1.08) * lie); // lie: the pile's been brushed this way and that
+      if (worn) { const patch_ = 0.6 * soft(i / 34 + 2, j / 34 + 5) + 0.4 * soft(i / 9, j / 9 + 7), walk = Math.exp(-(((i - N * 0.46) / 84) ** 2) - ((j - M * 0.55) / 50) ** 2), fade = 0.10 + 0.12 * walk, grey = (k[0] * 0.4 + k[1] * 0.45 + k[2] * 0.15); k = k.map((q, n) => q + (grey * 0.6 + [92, 80, 62][n] * 0.4 - q) * fade); const bare = bound ? 0 : Math.max(0, Math.min(1, (patch_ + walk * 0.22 - 0.80) * 7)) * 0.55; k = k.map((q, n) => q + (WARP[n] * rand(0.72, 1) - q) * bare); const dirt = Math.max(0, Math.min(1, (soft(i / 26 + 11, j / 26 + 1) - 0.62) * 4)) * 0.34; k = k.map((q, n) => q * (1 - dirt) + [46, 31, 18][n] * dirt); }
+      const roll = bound ? [0.80, 1.30, 1.52, 1.40, 0.95][e] : e === BOUND ? 0.36 : e === BOUND + 1 ? 0.70 : 1, css = f => `rgb(${k.map(q => Math.min(255, q * f * roll)).join()})`, X = F + (i + 0.5) * K, Y = F + (j + 0.5) * K; // roll: the binding's thicker than the rest, and there's a groove inside it
+      if (bound) { const up = Math.min(j, M - 1 - j) < Math.min(i, N - 1 - i), [a, b] = up ? [0.9, 2.2] : [2.2, 0.9]; x.lineWidth = 3.6; x.strokeStyle = css(0.80); x.beginPath(); x.moveTo(X - a, Y - b); x.lineTo(X + a, Y + b); x.stroke(); x.lineWidth = 1.7; x.strokeStyle = css(1.14); x.beginPath(); x.moveTo(X - a - 0.4, Y - b); x.lineTo(X + a - 0.4, Y + b - 0.6); x.stroke(); continue; } // stitched over and over
+      const t = 0.9 + 2.2 * (soft(i / 11 + 1, j / 11 + 9) - 0.5) + rand(-0.9, 0.9), a = Math.cos(t) * 1.5, b = Math.sin(t) * 1.5, u = X + rand(-0.8, 0.8), w = Y + rand(-0.8, 0.8); x.lineWidth = 4.2; x.strokeStyle = css(0.78); x.beginPath(); x.moveTo(u - a, w - b); x.lineTo(u + a, w + b); x.stroke(); x.lineWidth = 2.5; x.strokeStyle = css(1.06); x.beginPath(); x.moveTo(u - a - 0.4, w - b - 0.6); x.lineTo(u + a * 0.5 - 0.4, w + b * 0.5 - 0.6); x.stroke(); x.fillStyle = css(1.22); x.fillRect(u - a - 0.9, w - b - 1.1, 1.5, 1.4); // each tuft: its shaded side, its top, and the end where it's cut
+    }
+    if (worn) for (let i = 0; i < 34; i++) { x.strokeStyle = pick(['#b9a98a80', '#4a382c90', '#d2c8b470']); x.lineWidth = rand(1, 1.9); const a = rand(F, c.width - F), b = rand(0, c.height), t = rand(0, 6.3); x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + Math.cos(t) * 10, b + Math.sin(t) * 10, a + Math.cos(t + 1) * 16, b + Math.sin(t + 1) * 16); x.stroke(); } // loose ends
     return c;
   }
 

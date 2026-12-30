@@ -9,6 +9,12 @@ const Cards = (() => {
   // ---- where they go ----
   const X0 = -0.624, STEP = 0.208, TOP = -0.430, FIRST = -0.127, END = 0.760; // in the middle, and far enough down to leave the far corners for the mug and the Newton's cradle: the columns, the row along the back, the first card of each column, and how near the player one can reach
   const column = i => X0 + i * STEP, stock = [column(0), TOP], waste = [column(1), TOP], home = i => [column(i + 3), TOP], fan = 0.052;
+  const over = i => -0.70 + i * 0.20, down_ = across => (i, n, down) => spread(n, down).map(z => [across(i), z]), one = () => 0;
+  const FREECELL = { column: over, pile: down_(over), stock: [0, TOP], waste: [0, TOP], home: i => [over(i + 4), TOP], free: i => [over(i), TOP], slid: one, half: 0.80, fan }, KLONDIKE = { column, pile: down_(column), stock, waste, home, free: () => [0, TOP], slid: one, half: 0.80, fan }; // FreeCell has eight columns, with its free cells and home piles along the back
+  const ten = i => (i - 4.5) * 0.198, SPIDER = { column: ten, pile: down_(ten), stock: [ten(0), TOP], waste: [0, TOP], home: i => [-0.290 + i * 0.154, TOP], free: () => [0, TOP], slid: i => Math.min(4, Math.floor(i / 10)) * 0.024, half: 1, fan }; // slid: how far along each card of the pack is. Spider's is in tens, one for each row that's still to be dealt
+  const inRow = i => { const r = Math.floor((Math.sqrt(8 * i + 1) - 1) / 2); return [r, i - r * (r + 1) / 2]; }, heap = i => { const [r, n] = inRow(i); return [(n - r / 2) * 0.207, TOP + r * 0.158]; }, PYRAMID = { column: i => heap(i)[0], pile: i => [heap(i)], stock, waste, home: () => [-stock[0], TOP], free: () => [0, TOP], slid: one, half: 0.80, fan: 0.036 }; // each card has a place of its own
+  const laid = game => game?.cells ? FREECELL : game?.game === 'spider' ? SPIDER : game?.game === 'pyramid' ? PYRAMID : KLONDIKE; // half: how far it all reaches to each side of the middle
+  const face = (k, game) => game?.suits ? k % (13 * game.suits) : k; // which card it is. Spider has two packs, with the spades standing in for the rest, or the spades and the hearts, if it's played with fewer suits
   const THICK = 0.0012;
   // How far down its column each card of a pile goes. They close up when there are too many for the table.
   function spread(n, down) {
@@ -175,10 +181,10 @@ const Cards = (() => {
     for (let i = 0; i < 52 + BACKS; i++) { const [a, b] = cell(i); x.save(); x.translate((a + 0.5) * w, (b + 0.5) * h); x.scale(size, size); x.fillStyle = EDGE; x.fillRect(-W / 2, -H / 2, W, H); i < 52 ? front(x, i) : back(x, hex); if (worn) use(x, i); x.restore(); }
     return c;
   }
-  const shuffled = () => { const a = Array.from({ length: 52 }, (_, i) => i); for (let i = 51; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const shuffled = (n = 52) => { const a = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // How crooked each card lies: nobody puts them down perfectly straight. The same card on the same sheet is always the same.
   const lean = (k, seed = 1) => { const a = Math.sin(k * 12.9898 + seed * 78.233) * 43758.5453, r = a - Math.floor(a), b = Math.sin(k * 39.346 + seed * 11.135) * 24634.6345, q = b - Math.floor(b); const far = v => (v - 0.5) * (0.6 + 0.8 * Math.abs(v - 0.5) * 2); return [far(r) * 0.052, far(q) * 0.0115, far(r * 7 % 1) * 0.011]; }; // turn, across, down. Most are nearly straight, and a few aren't
   const backOf = (k, seed = 1) => { const a = Math.sin(k * 91.73 + seed * 47.11) * 9631.77; return 52 + Math.floor((a - Math.floor(a)) * BACKS); }; // which of the backs it has, so that they can't be told apart by it from one game to the next
 
-  return { W, H, ROUND, THICK, COLS, ROWS, cell, rank, red, called, NAMES, SUITS, column, stock, waste, home, fan, spread, outline, suit, front, back, PATTERNS, get pattern() { return pattern; }, set pattern(to) { pattern = PATTERNS[to] ? to : 'rosette'; }, sheet, use, shuffled, lean, backOf, EDGE };
+  return { W, H, ROUND, THICK, COLS, ROWS, cell, rank, red, called, NAMES, SUITS, column, stock, waste, home, laid, face, inRow, fan, spread, outline, suit, front, back, PATTERNS, get pattern() { return pattern; }, set pattern(to) { pattern = PATTERNS[to] ? to : 'rosette'; }, sheet, use, shuffled, lean, backOf, EDGE };
 })();

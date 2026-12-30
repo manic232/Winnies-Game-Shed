@@ -4,18 +4,20 @@ const Mahjong = app => {
   const { $, el, store, save, everyone, player, ask, look, confetti, calm, shapeTo, erase, noGames, tally, svgOf, tokenOf } = app;
   const data = store.mahjong, set = store.settings, R = MahjongRules, M = MahjongSet, { LAYOUTS } = R, smooth = Solid.smooth; // data: { games, lineup, current }
 
-  // ids: who's playing; board: the layout; tiles: the picture on each; gone: the pairs that have been taken off, in order; hints: how many were asked for; sheet: the marks on the paper.
+  // ids: who's playing; board: the layout; tiles: the picture on each; gone: the pairs that have been taken off, in order; lie: where each of those is lying beside the board, as { p, o }; hints: how many were asked for; sheet: the marks on the paper.
   let g = data.current, over = false, busy = false, active = false, run = 0, note = '';
-  let there = [], views = [], leaving = [], picked = -1, hover = -1, shown = []; // there: which tiles are left; leaving: the ones on their way off; shown: the two a hint has pointed out
+  let there = [], views = [], aside = {}, flights = [], picked = -1, hover = -1, shown = []; // there: which tiles are left; views and aside: the tiles as they're drawn, on the board and beside it; flights: the ones being tossed there, as { side, ids, going }; shown: the two a hint has pointed out
 
   const boardName = () => LAYOUTS[set.mahBoard] ? set.mahBoard : 'turtle', left = () => there.filter(Boolean).length, inPlay = () => !!(g && !over && g.gone.length), canPlay = () => active && !!g && !over && !busy, sound = () => LOOKS.mahtiles[look.mahtiles].sound, felt = () => LOOKS.mahfield[look.mahfield].sound;
   const stuck = () => !!g && left() > 0 && !R.pairs(g.board, g.tiles, there).length, plural = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
   // ---- the tiles ----
   const lean = i => { const a = Math.sin(i * 12.9898 + (g || laid || { sheet: 1 }).sheet) * 43758.5, r = a - Math.floor(a); return Q.axis(0, 1, 0, (r - 0.5) * 0.016); }, sitting = i => M.place(g ? g.board : boardName(), i); // nobody lays them perfectly straight
-  const show_ = () => Table3D.setPieces([...M.board(), ...views.filter(Boolean), ...leaving]);
+  const show_ = () => Table3D.setPieces([...M.board(), ...views.filter(Boolean), ...Object.values(aside)]);
+  const round = v => v.map(x => Math.round(x * 1e4) / 1e4), soft = () => LOOKS.table[look.table].sound === 'felt', lying = side => Object.keys(g.lie).map(Number).filter(i => Math.sign(g.lie[i].p[0]) === side), spot = i => ({ p: g.lie[i].p, q: g.lie[i].o }), put = (i, { p, q }) => { g.lie[i] = { p: round(p), o: round(q) }; };
+  function rest() { flights = []; aside = {}; if (!g) return; g.lie ??= {}; g.gone.flat().forEach((i, k) => { if (!g.lie[i]) { const side = k % 2 ? 1 : -1; put(i, { p: TileToss.gap(lying(side).map(spot), side), q: Q.axis(0, 1, 0, Math.random() * 6) }); } aside[i] = M.tileAt(g.lie[i].p, g.tiles[i], i + 1, g.lie[i].o); }); } // everything that's been taken off, where it's come to rest. A game from before they were kept has none of them yet
   let laid = null; // until there's a game to play, it's set out ready for one, as { board, tiles, sheet }
-  function lay() { if (!g && laid?.board !== boardName()) laid = { board: boardName(), tiles: R.deal(boardName()).tiles, sheet: 1 + Math.floor(Math.random() * 1e6) }; const { tiles } = g || laid; there = tiles.map(() => true); if (g) g.gone.flat().forEach(i => { there[i] = false; }); leaving = []; views = there.map((t, i) => t ? M.tileAt(sitting(i), tiles[i], i + 1, lean(i)) : null); show_(); }
+  function lay() { if (!g && laid?.board !== boardName()) laid = { board: boardName(), tiles: R.deal(boardName()).tiles, sheet: 1 + Math.floor(Math.random() * 1e6) }; const { tiles } = g || laid; there = tiles.map(() => true); if (g) g.gone.flat().forEach(i => { there[i] = false; }); rest(); views = there.map((t, i) => t ? M.tileAt(sitting(i), tiles[i], i + 1, lean(i)) : null); show_(); }
   function lift(i, up) { const v = views[i]; if (!v) return; const a = v.p[1], b = sitting(i)[1] + (up ? 0.16 : 0), job = v.job = {}; Table3D.animate(calm.matches ? 1 : 110, t => { if (v.job === job) v.p = [v.p[0], a + (b - a) * smooth(t), v.p[2]]; }); }
   function choose(i) {
     if (!canPlay() || !there[i]) return; shown = []; const why = R.bar(g.board, there, i), x = sitting(i)[0];
@@ -24,12 +26,29 @@ const Mahjong = app => {
     note = was >= 0 ? `${R.called(g.tiles[was])} and ${R.called(g.tiles[i]).toLowerCase().replace(/^(east|south|west|north)/, m => m[0].toUpperCase() + m.slice(1))} don’t match.` : ''; if (was >= 0) lift(was, false); picked = i; lift(i, true); Sound.piece(sound(), sound(), 0.14, x); refresh();
   }
   function drop() { if (picked >= 0) { lift(picked, false); Sound.piece(sound(), sound(), 0.12, sitting(picked)[0]); } picked = -1; note = ''; }
-  const away = (v, i, k) => { v.job = null; const a = v.p, side = k ? 1 : -1, end = [a[0] * 0.5 + side * 0.5, 1.6, M.size.z + M.size.hz + 7]; return Table3D.animate(calm.matches ? 1 : 520, t => { const e = t * t * (3 - 2 * t); v.p = [a[0] + (end[0] - a[0]) * e, a[1] + 1.5 * Math.sin(Math.min(1, t * 1.6) * Math.PI / 2) * (1 - e * 0.5), a[2] + (end[2] - a[2]) * t * t]; }); };
-  function take(a, b) { // a pair comes off; you can carry on with the next while they're going
-    const here = run, two = [views[a], views[b]]; picked = -1; note = ''; g.gone.push([a, b]); there[a] = there[b] = false; views[a] = views[b] = null; leaving.push(...two); two.forEach(v => { v.glow = 0; }); const done = !left(); if (done) record(); save(); show_(); Sound.piece(sound(), sound(), 0.42, sitting(a)[0]); setTimeout(() => { if (here === run) Sound.piece(sound(), sound(), 0.34, sitting(b)[0]); }, 70);
-    if (done) busy = true; refresh(); Promise.all(two.map((v, k) => away(v, k ? b : a, k))).then(() => { if (here !== run) return; leaving = leaving.filter(v => !two.includes(v)); show_(); if (done) finish(); });
+  // Off to one side, knocking about any that are in the way. Where they all end up is settled straight away, so closing the game can't lose any. If it's going to hit one that's still moving, it waits for that first.
+  function toss(i, side, late) {
+    const v = aside[i] = views[i], here = run, others = lying(side), sim = TileToss.toss({ p: v.p, q: v.q }, others.map(spot), side, soft()), ids = [i, ...others]; views[i] = null; v.glow = 0; v.job = null;
+    if (sim) sim.moved.forEach(k => put(ids[k], sim.ends[k])); else put(i, { p: TileToss.gap(others.map(spot), side), q: Q.axis(0, 1, 0, Math.random() * 6) });
+    const mine = { side, ids: new Set(sim ? sim.moved.map(k => ids[k]) : [i]) }, before = flights.filter(f => f.side === side && [...mine.ids].some(k => f.ids.has(k))).map(f => f.going); flights.push(mine);
+    return mine.going = Promise.all([...before, app.wait(late)]).then(() => here === run && (sim ? play(sim, ids) : slide(i))).then(() => { flights = flights.filter(f => f !== mine); });
   }
-  function undo() { if (!canPlay() || !set.undoMah || !g.gone.length) return; const two = g.gone.pop(); run++; leaving = []; if (picked >= 0) views[picked].p = sitting(picked); picked = -1; shown = []; note = ''; save(); two.forEach(i => { there[i] = true; const p = sitting(i), v = views[i] = M.tileAt([p[0], p[1] + 1.2, p[2] + 0.6], g.tiles[i], i + 1, lean(i)), a = v.p, job = v.job = {}; Table3D.animate(calm.matches ? 1 : 240, t => { if (v.job === job) v.p = a.map((x, k) => x + (p[k] - x) * smooth(t)); }).then(() => { if (v.job === job && active) Sound.piece(sound(), sound(), 0.3, p[0]); }); }); show_(); refresh(); }
+  function play(sim, ids) { // shows what was worked out
+    const here = run, last = sim.frames.length - 1, end = () => sim.moved.forEach(k => { const v = aside[ids[k]]; if (v) { v.p = [...sim.ends[k].p]; v.q = sim.ends[k].q; } }); if (calm.matches) { end(); return Table3D.redraw(); } Sound.clatter(sim.hits, sound());
+    return Table3D.animate(sim.duration * 1000, t => { if (here !== run) return; const f = t * last, a = Math.floor(f), b = Math.min(last, a + 1), u = f - a; for (const k of sim.moved) { const v = aside[ids[k]], A = sim.frames[a][k], B = sim.frames[b][k]; if (v) { v.p = A.p.map((x, n) => x + (B.p[n] - x) * u); v.q = Q.slerp(A.q, B.q, u); } } });
+  }
+  function slide(i) { const v = aside[i], a = v.p, q = v.q, { p, o } = g.lie[i], here = run; return Table3D.animate(calm.matches ? 1 : 520, t => { if (here !== run) return; const e = smooth(t); v.p = a.map((x, k) => x + (p[k] - x) * e + (k === 1 ? 1.5 * Math.sin(Math.PI * e) : 0)); v.q = Q.slerp(q, o, e); }).then(() => { if (here === run) Sound.piece(sound(), felt(), 0.3, p[0]); }); }
+  function take(a, b) { // a pair comes off, one to each side; you can carry on with the next while they're going
+    const here = run, two = sitting(a)[0] <= sitting(b)[0] ? [a, b] : [b, a]; picked = -1; note = ''; Sound.piece(sound(), sound(), 0.42, sitting(a)[0]); g.gone.push([a, b]); g.lie ??= {}; there[a] = there[b] = false; two.forEach((i, k) => toss(i, k ? 1 : -1, k * 70)); const done = !left(); if (done) record(); save(); show_();
+    if (done) busy = true; refresh(); if (done) Promise.all(flights.map(f => f.going)).then(() => { if (here === run) finish(); });
+  }
+  function undo() { // the last pair goes back, and any that were lying on them drop
+    if (!canPlay() || !set.undoMah || !g.gone.length) return; const two = g.gone.pop(), from = two.map(i => aside[i]), falls = []; run++; if (picked >= 0) views[picked].p = sitting(picked); picked = -1; shown = []; note = '';
+    const was = two.map(i => g.lie[i]); two.forEach(i => { delete g.lie[i]; there[i] = true; }); rest(); was.forEach(({ p }) => { const side = Math.sign(p[0]), ids = lying(side), sim = TileToss.settle(ids.map(spot), side, soft(), p); if (sim) { sim.moved.forEach(k => put(ids[k], sim.ends[k])); falls.push([sim, ids]); } }); save();
+    two.forEach((i, n) => {
+      const p = sitting(i), o = lean(i), v = views[i] = M.tileAt(from[n].p, g.tiles[i], i + 1, from[n].q), a = v.p, q = v.q, job = v.job = {}, high = Math.max(a[1], p[1]) + 1.1; Table3D.animate(calm.matches ? 1 : 460 + n * 60, t => { if (v.job !== job) return; const up = smooth(Math.min(1, t / 0.4)), along = smooth(Math.max(0, Math.min(1, (t - 0.15) / 0.6))), down = Math.max(0, (t - 0.6) / 0.4) ** 1.6; v.p = [a[0] + (p[0] - a[0]) * along, t < 0.6 ? a[1] + (high - a[1]) * up : high + (p[1] - high) * down, a[2] + (p[2] - a[2]) * along]; v.q = Q.slerp(q, o, along); }).then(() => { if (v.job === job && active) Sound.piece(sound(), sound(), 0.3, p[0]); });
+    }); show_(); falls.forEach(([sim, ids]) => play(sim, ids)); refresh();
+  }
   function hint() { if (!canPlay() || !set.mahHint || g.hints >= Hints.MOST) return; const all = R.pairs(g.board, g.tiles, there); if (picked >= 0) drop(); if (!all.length) { note = 'There are no pairs left to take.'; return refresh(); } g.hints++; save(); const now = shown.join(), next = all.filter(p => p.join() !== now); shown = (next.length ? next : all)[Math.floor(Math.random() * (next.length || all.length))]; note = `Here’s a pair: ${[...new Set(shown.map(i => R.called(g.tiles[i])))].join(' and ')}.`; refresh(); }
 
   // ---- how it ends ----
@@ -69,8 +88,10 @@ const Mahjong = app => {
   addEventListener('keydown', e => { if (active && e.key === 'Escape' && picked >= 0 && !document.querySelector('dialog[open]')) { drop(); refresh(); } });
 
   // ---- starting ----
+  const gather = old => { const from = old.map(v => [v.p, Math.random() * 0.35]); return Table3D.animate(620, t => old.forEach((v, i) => { const [a, late] = from[i], u = Math.max(0, Math.min(1, (t - late) / 0.65)); v.p = [a[0] * (1 - 0.4 * u), a[1] + 2.4 * smooth(u), a[2] + (24 - a[2]) * u * u]; })); }; // swept up, towards you and off the table
   async function start(ids, same) { // the tiles are laid out a layer at a time
-    const here = ++run, board = same ? same.board : boardName(), kept = !g && !same && laid?.board === board ? laid : null; laid = null; over = false; busy = true; picked = -1; shown = []; note = ''; g = data.current = { ids: [ids[0]], board, tiles: same ? [...same.tiles] : kept ? kept.tiles : R.deal(board).tiles, gone: [], hints: 0, sheet: kept ? kept.sheet : 1 + Math.floor(Math.random() * 1e6) }; data.lineup = [ids[0]]; save(); lay(); refresh(); app.layout();
+    const here = ++run, board = same ? same.board : boardName(), kept = !g && !same && laid?.board === board ? laid : null; laid = null; over = false; busy = true; picked = -1; shown = []; note = ''; g = data.current = { ids: [ids[0]], board, tiles: same ? [...same.tiles] : kept ? kept.tiles : R.deal(board).tiles, gone: [], lie: {}, hints: 0, sheet: kept ? kept.sheet : 1 + Math.floor(Math.random() * 1e6) }; data.lineup = [ids[0]]; save();
+    const old = [...views.filter(Boolean), ...Object.values(aside)]; if (old.length && !kept && !calm.matches) { refresh(); await gather(old); if (here !== run) return; } lay(); refresh(); app.layout();
     if (!calm.matches && !kept) {
       const places = LAYOUTS[board].places, top = Math.max(...places.map(p => p[2])) + 1, homes = views.map(v => v.p), wait_ = places.map((p, i) => (p[2] + (p[0] / 30 + p[1] / 60) * 0.9 + (i * 7 % 5) * 0.02) / (top + 0.4) * 0.8), LAND = 0.2, total = 900 + top * 260; let heard = 0;
       views.forEach((v, i) => { v.p = [homes[i][0], 40, homes[i][2]]; }); await Table3D.animate(total, t => { if (here !== run) return; let down = 0; views.forEach((v, i) => { const u = Math.max(0, Math.min(1, (t - wait_[i]) / LAND)), e = 1 - (1 - u) ** 2, h = homes[i]; v.p = u ? [h[0], h[1] + (1 - e) * 4.5, h[2] + (1 - e) * 2] : [h[0], 40, h[2]]; if (u >= 1) down++; }); if (down >= heard + 9) { heard = down; Sound.piece(sound(), felt(), 0.16 + Math.random() * 0.1, (Math.random() - 0.5) * 8); } }); if (here !== run) return; views.forEach((v, i) => { v.p = homes[i]; });
@@ -78,7 +99,7 @@ const Mahjong = app => {
     busy = false; refresh();
   }
   function show() { active = true; run++; busy = false; note = ''; picked = hover = -1; shown = []; lay(); refresh(); }
-  function hide() { active = false; run++; picked = hover = -1; leaving = []; for (const b of buttons) b.hidden = true; }
+  function hide() { active = false; run++; picked = hover = -1; flights = []; for (const b of buttons) b.hidden = true; }
   function forget(id) { // a player has been removed
     erase(data, id); if (g?.ids.includes(id)) { g = data.current = null; over = false; if (active) { show(); app.layout(); } }
   }

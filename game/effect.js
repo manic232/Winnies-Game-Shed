@@ -32,7 +32,9 @@ const Topple = (() => {
         const push = (axis, way, deep) => { // how hard it is for them to get out of each other's way like this, as they can only tip
           const n = axis.map(v => v * way), turns = S => { const q = p.map((v, i) => v - S.edge[i]), up = dot(q, S.up), o = dot(q, S.out); return dot(S.out, n) * up - dot(S.up, n) * o; }, ja = turns(A), jb = -turns(B); return { a, b, ja, jb, k2: (ja * ja + jb * jb) / INERTIA, deep, sum: 0 };
         };
-        let c = ez < ex ? push(B.side, Math.sign(z), ez) : null; if (!c || c.k2 < 0.08) c = push(B.out, Math.sign(x) || 1, ex); if (c.k2 > 1e-5) mine.push(c); // never by way of its ends: in a tight row they touch right at the top, and would hold each other up
+        // One always pushes the other on its face, as that's the only way they tip. Pushing on its narrow side, where they catch at a bend, would hold them both up, and pushing
+        // by way of its ends would too: in a tight row they touch right at the top.
+        const c = push(B.out, Math.sign(x) || 1, ex); if (c.k2 > 1e-5) mine.push(c);
       }
       if (mine.length > 5) mine.sort((c, d) => d.deep - c.deep).length = 5; out.push(...mine);
     }
@@ -62,18 +64,18 @@ const Topple = (() => {
 
 const DominoEffect = app => {
   const { $, look, calm, confetti } = app, SPACE = 0.62, MOST = 160, SPEED = 0.55, root = document.documentElement, table = $('table'); // SPEED: a little slower than real life, or it'd be over too soon
-  let on = false, list = [], first = null, state = 'build', hand = null, held = null, facing = Math.PI / 2, over = -1, back = null, spoke = '', loop = 0; // first: the one at the start of the line; state: 'build', 'fall' while they're going over, 'done', or 'swap' while they're coming or going
+  let on = false, list = [], first = null, end = null, just = null, state = 'build', hand = null, held = null, facing = Math.PI / 2, over = -1, back = null, spoke = '', loop = 0; // just: the last one you put down, while you're still near it; first: the one at the start of the line; end: the last one, while you're pointing at its button; state: 'build', 'fall' while they're going over, 'done', or 'swap' while they're coming or going
 
   const pose = b => { const { up, out, side, mid } = Topple.solid(b), m = [side, out, up]; // as a turn of the domino, which is made lying down
     const t = m[0][0] + m[1][1] + m[2][2]; let q; if (t > 0) { const s = Math.sqrt(t + 1) * 2; q = [(m[1][2] - m[2][1]) / s, (m[2][0] - m[0][2]) / s, (m[0][1] - m[1][0]) / s, s / 4]; }
     else { const i = m[0][0] > m[1][1] && m[0][0] > m[2][2] ? 0 : m[1][1] > m[2][2] ? 1 : 2, j = (i + 1) % 3, k = (i + 2) % 3, s = Math.sqrt(Math.max(0, 1 + m[i][i] - m[j][j] - m[k][k])) * 2; q = [0, 0, 0, (m[j][k] - m[k][j]) / s]; q[i] = s / 4; q[j] = (m[i][j] + m[j][i]) / s; q[k] = (m[i][k] + m[k][i]) / s; }
     return { p: [mid[0], TABLE_Y + mid[1] + (b.up || 0), mid[2]], q }; };
-  // held: the next one, in your hand over wherever you're pointing, facing the way it'll be put down. It's higher up where there isn't room for it.
+  // held: the next one, in your hand over wherever you're pointing, facing the way it'll be put down. It's higher up over the mug, the cradle and the edge of the table, but it stays where it is among the other dominoes.
   const look_ = n => ({ side: 'bones', tile: (n * 11) % 28, seed: n % 23 + 1, over: true });
-  const draw = () => { const l = list.map((b, i) => Object.assign(b.view, pose(b), { glow: state === 'build' ? i === over ? 0.35 : b === first ? 1.1 : 0 : 0 })); if (held && state === 'build') l.push({ ...look_(made + 1), ...pose({ ...Topple.stand(held.x, held.z, held.turn), up: held.up }), glow: 0 }); Table3D.setPieces(l); };
-  function hold(x, z, turn = facing) { const b = Topple.stand(x, z, turn); held = list.length < MOST && Shed.clothAt(x, z) !== 'edge' ? { x, z, turn, up: fits(b) ? 0.22 : 0.95 } : null; }
+  const draw = () => { const l = list.map((b, i) => Object.assign(b.view, pose(b), { glow: state === 'build' ? i === over ? 0.35 : b === (end ?? first) ? 1.1 : 0 : 0 })); if (held && state === 'build') l.push({ ...look_(made + 1), ...pose({ ...Topple.stand(held.x, held.z, held.turn), up: held.up }), glow: 0 }); Table3D.setPieces(l); };
+  function hold(x, z, turn = facing) { const b = Topple.stand(x, z, turn); held = list.length < MOST && Shed.clothAt(x, z) !== 'edge' ? { x, z, turn, up: foot(b).every(([x, z]) => !Shed.clothAt(x, z)) ? 0.22 : 0.95 } : null; }
   const click = (power, x) => Sound.piece(LOOKS.bones[look.bones].sound, LOOKS.table[look.table].sound, power, x);
-  let made = 0; const add = (x, z, turn) => { const b = Topple.stand(x, z, turn); if (list.length >= MOST || !fits(b)) return null; b.id = b.seq = ++made; b.view = look_(made); facing = turn; list.push(b); first ??= b; click(0.28, x); return b; };
+  let made = 0; const add = (x, z, turn) => { const b = Topple.stand(x, z, turn); if (list.length >= MOST || !fits(b)) return null; b.id = b.seq = ++made; b.view = look_(made); facing = turn; list.push(b); just = b; first ??= b; click(0.28, x); return b; };
   const foot = b => { const s = Math.sin(b.turn), c = Math.cos(b.turn); return [-1, 0, 1].flatMap(i => [-1, 1].map(j => [b.x + c * i * (BONE.w / 2 + 0.04) + s * j * (BONE.h / 2 + 0.04), b.z - s * i * (BONE.w / 2 + 0.04) + c * j * (BONE.h / 2 + 0.04)])); };
   function stops(b) { // how far over it can go each way before it lands on the table's edging, or against the mug or the cradle
     const s = Math.sin(b.turn), c = Math.cos(b.turn), LIP = (CARDTABLE.rim - CARDTABLE.cloth) * CARDTABLE.K; return [-1, 1].map(way => { let most = Math.PI / 2; for (const i of [-0.45, 0, 0.45]) for (let d = 0.05; d < BONE.l; d += 0.05) { const e = way * (BONE.h / 2 + d), on_ = Shed.clothAt(b.x + s * e + c * i * BONE.w, b.z + c * e - s * i * BONE.w); if (on_) { most = Math.min(most, on_ === 'edge' ? Math.PI / 2 - Math.atan(LIP / d) : Math.asin(d / BONE.l)); break; } } return most; });
@@ -92,6 +94,10 @@ const DominoEffect = app => {
     const follows = tip => { let n = 0; const go = [[tip, null]]; while (go.length) { const [b, from] = go.pop(); for (const o of next.get(b)) if (o !== from) { n += o.seq > b.seq ? 1 : -1; go.push([o, b]); } } return n; };
     return tips.map(b => [follows(b), b]).sort((a, b) => b[0] - a[0] || a[1].seq - b[1].seq)[0][1];
   }
+  function lastOf() { // the other end from the first, along the line. A ring's last is whichever went down last
+    const next = lineOf(first), far_ = [], go = [[first, null, 0]]; while (go.length) { const [b, from, n] = go.pop(); far_.push([b, n]); for (const o of next.get(b)) if (o !== from) go.push([o, b, n + 1]); }
+    const newest = far_.reduce((a, b) => b[0].seq > a[0].seq ? b : a)[0], tips = far_.filter(([b, n]) => n && next.get(b).length === 1); return tips.length ? tips.reduce((a, b) => b[1] > a[1] ? b : a)[0] : newest;
+  }
   const leftOf = (a, b) => b.x - a.x > Math.abs(b.z - a.z); // with only two to go by, a line starts on the left
   function inFront(b) { // it's been put down by itself: does it go before the others?
     const rest = list.filter(o => o !== b), near = rest.reduce((a, o) => !a || far(o, b) < far(a, b) ? o : a, null); if (!near || far(near, b) > REACHES) return; const next = lineOf(near, rest), start = startOf(next), second = next.get(start)[0];
@@ -105,13 +111,15 @@ const DominoEffect = app => {
     const n = list.length, fell = list.filter(Topple.down).length;
     $('status').textContent = spoke || (state === 'fall' ? 'There they go…' : state === 'done' ? fell === n ? n > 1 ? `All ${n} fell!` : 'Down it goes. Try it with a few more.' : `${fell} of ${n} fell. Stand them up again and close the gap.`
       : !n ? 'Click to stand a domino up, or drag to lay a line of them. The mouse wheel turns the one in your hand.' : `${n} ${n === 1 ? 'domino' : 'dominoes'}. The mouse wheel turns the one in your hand, or one you point at. Drag one to move it, or right-click to take it away.`);
-    $('fxTopple').hidden = state !== 'build'; $('fxTopple').disabled = !n; $('fxStand').hidden = state !== 'done'; $('fxClear').disabled = !n || state === 'fall' || state === 'swap'; $('fxBack').disabled = state === 'swap'; app.fits();
+    $('fxTopple').hidden = state !== 'build'; $('fxTopple').disabled = !n; $('fxLast').hidden = state !== 'build'; $('fxLast').disabled = n < 2; $('fxStand').hidden = state !== 'done'; $('fxClear').disabled = !n || state === 'fall' || state === 'swap'; $('fxBack').disabled = state === 'swap'; app.fits();
   }
 
   // ---- putting them out ----
   const spot = e => Table3D.fromScreen(e.clientX, e.clientY, TABLE_Y);
-  function under(e) { // the one you're pointing at: the first that a line from the eye goes through
-    for (let y = BONE.l; y >= 0; y -= 0.08) { const [x, z] = Table3D.fromScreen(e.clientX, e.clientY, TABLE_Y + y), i = list.findIndex(b => { const s = Math.sin(b.turn), c = Math.cos(b.turn), dx = x - b.x, dz = z - b.z; return Math.abs(dx * s + dz * c) < BONE.h / 2 + 0.05 && Math.abs(dx * c - dz * s) < BONE.w / 2 + 0.04; }); if (i >= 0) return i; } return -1;
+  // Going on from the one you've just put down, the next one's place may be behind it, so only its foot counts then, or the one in your hand would vanish and turn up again further on. That's until you've been well away from it.
+  const goingOn = e => { if (!just) return false; if (e.pointerType === 'touch' || !list.includes(just)) { just = null; return false; } const [x, z] = spot(e); if (Math.hypot(x - just.x, z - just.z) > 2) just = null; return !!just; };
+  function under(e, all = !goingOn(e)) { // the one you're pointing at: the first that a line from the eye goes through
+    for (let y = all ? BONE.l : 0; y >= 0; y -= 0.08) { const [x, z] = Table3D.fromScreen(e.clientX, e.clientY, TABLE_Y + y), i = list.findIndex(b => { const s = Math.sin(b.turn), c = Math.cos(b.turn), dx = x - b.x, dz = z - b.z; return Math.abs(dx * s + dz * c) < BONE.h / 2 + 0.05 && Math.abs(dx * c - dz * s) < BONE.w / 2 + 0.04; }); if (i >= 0) return i; } return -1;
   }
   function point(i, at) { const had = held; held = null; if (i < 0 && at) hold(...at); if (over !== i) { over = i; table.style.cursor = ''; } else if (!had && !held) return; draw(); } // at: where you're pointing on the table
   table.addEventListener('pointerdown', e => {
@@ -127,7 +135,7 @@ const DominoEffect = app => {
       else if (hand.last) { const off = Math.atan2(Math.sin(turn - hand.last.turn), Math.cos(turn - hand.last.turn)), was = hand.last.turn; hand.last.turn += off / 2; if (!fits(hand.last, hand.last)) hand.last.turn = was; } // the one at a bend faces halfway
       hand.last = add(...next, turn); hand.from = next;
     }
-    const last = hand.last; if (!hand.line) hold(x, z); else { hold(x, z, last && Math.hypot(x - last.x, z - last.z) > 0.1 ? Math.atan2(x - last.x, z - last.z) : facing); if (held?.up > 0.5) held = null; } // the next one in the line, once there's room for it
+    const last = hand.last; if (!hand.line) hold(x, z); else { hold(x, z, last && Math.hypot(x - last.x, z - last.z) > 0.1 ? Math.atan2(x - last.x, z - last.z) : facing); if (held && !fits(Topple.stand(held.x, held.z, held.turn))) held = null; } // the next one in the line, once there's room for it
     if (list.length >= MOST) spoke = 'That’s all the dominoes there are!'; sortOut(); draw(); tell();
   });
   function drop(e) {
@@ -136,12 +144,12 @@ const DominoEffect = app => {
     held = null; if (e && e.pointerType !== 'touch') { over = under(e); if (over < 0) hold(...spot(e)); } sortOut(); draw(); tell();
   }
   table.addEventListener('pointerup', drop); table.addEventListener('pointercancel', () => drop()); table.addEventListener('pointerleave', () => { if (on && !hand) point(-1); });
-  table.addEventListener('wheel', e => { if (!on || state !== 'build') return; const b = hand?.b || !hand && list[under(e)]; if (!b) { if (held && !hand?.line) { facing = held.turn + Math.sign(e.deltaY) * 0.15; hold(held.x, held.z); draw(); } return; } const to = { ...b, turn: b.turn + Math.sign(e.deltaY) * 0.15 }; if (fits(to, b)) { b.turn = facing = to.turn; draw(); } }, { passive: true });
-  table.addEventListener('contextmenu', e => { if (!on) return; e.preventDefault(); if (state !== 'build') return; const i = under(e); if (i >= 0) { hand = null; over = -1; click(0.2, list[i].x); list.splice(i, 1); hold(...spot(e)); sortOut(); draw(); tell(); } });
+  table.addEventListener('wheel', e => { if (!on || state !== 'build') return; e.turning = true; /* so it doesn't zoom as well */ const b = hand?.b || !hand && list[under(e)]; if (!b) { if (held && !hand?.line) { facing = held.turn + Math.sign(e.deltaY) * 0.15; hold(held.x, held.z); draw(); } return; } const to = { ...b, turn: b.turn + Math.sign(e.deltaY) * 0.15 }; if (fits(to, b)) { b.turn = facing = to.turn; draw(); } }, { passive: true });
+  table.addEventListener('contextmenu', e => { if (!on) return; e.preventDefault(); if (state !== 'build') return; const i = under(e, true); if (i >= 0) { hand = null; over = -1; click(0.2, list[i].x); list.splice(i, 1); hold(...spot(e)); sortOut(); draw(); tell(); } });
 
   // ---- and knocking them down ----
-  function topple() {
-    if (state !== 'build' || !list.length) return; state = 'fall'; over = -1; held = null; table.style.cursor = ''; spoke = ''; tell(); const a = first, b = lineOf(a).get(a)[0], mine = ++loop; for (const d of list) { d.lean = d.spin = 0; d.up = 0; d.most = stops(d); }
+  function topple(from = first) { // from: the one that's pushed, at either end of the line
+    if (state !== 'build' || !list.length) return; state = 'fall'; end = null; over = -1; held = null; table.style.cursor = ''; spoke = ''; tell(); const a = from, b = lineOf(a).get(a)[0], mine = ++loop; for (const d of list) { d.lean = d.spin = 0; d.up = 0; d.most = stops(d); }
     const way = b && Math.sin(a.turn) * (b.x - a.x) + Math.cos(a.turn) * (b.z - a.z) < 0 ? -1 : 1; let heard = 0, then = performance.now(), owed = 0;
     const game = Topple.run([a, ...list.filter(d => d !== a)], way, (power, x, floor) => { const now = performance.now(); if (now - heard < 14) return; heard = now; click((floor ? 0.12 : 0.16) + 0.5 * power, x); });
     const frame = now => {
@@ -155,7 +163,10 @@ const DominoEffect = app => {
     await Table3D.animate(calm.matches ? 60 : 900, t => { if (mine !== loop) return; list.forEach((b, i) => { const u = Math.max(0, Math.min(1, t * 1.8 - (1 - i / n) * 0.8)); b.spin = 0; b.lean = from[i] * (1 - u * u * (3 - 2 * u)); }); draw(); });
     if (mine !== loop) return; for (const b of list) b.lean = 0; state = 'build'; click(0.3, 0); draw(); tell();
   }
-  $('fxTopple').onclick = topple; $('fxStand').onclick = standUp; $('fxBack').onclick = () => leave();
+  $('fxTopple').onclick = () => topple(); $('fxLast').onclick = () => { if (first) topple(lastOf()); };
+  const show = yes => { const was = end; end = yes && on && state === 'build' && list.length > 1 ? lastOf() : null; if (end !== was && on && state === 'build') draw(); }; // it lights up, so you know which one it means
+  for (const [e, yes] of [['pointerenter', true], ['focus', true], ['pointerleave', false], ['blur', false]]) $('fxLast').addEventListener(e, () => show(yes));
+  $('fxStand').onclick = standUp; $('fxBack').onclick = () => leave();
   $('fxClear').onclick = () => { loop++; list = []; first = held = null; facing = Math.PI / 2; state = 'build'; spoke = ''; over = -1; draw(); tell(); };
   addEventListener('keydown', e => { if (on && state !== 'swap' && e.key === 'Escape' && !document.querySelector('dialog[open]')) leave(); });
 

@@ -3,7 +3,7 @@ Games.add('chess', {
   title: 'Chess', files: ['chess.js', 'chess-rules.js', 'chessmen.js'],
   make: app => Chess(app),
   table: [3, 'chequers', 'surround'],
-  facts: ['2', '8+', '45'], cover: c => Table3D.chessPortrait(c),
+  facts: ['2', '8+', '45'], box: [1.1, 1], cover: c => Table3D.chessPortrait(c),
   parts: ['set', 'chequers', 'surround', 'darkmen', 'lightmen', 'table', 'tablewood'], styles: { set: 'Style of piece', chequers: 'Board', surround: 'Board frame', darkmen: 'Dark pieces', lightmen: 'Light pieces' },
   hint: 'chessClue',
   undo: ['undoChess', 'Lets a player take back their last move, and the computer’s reply to it.'],

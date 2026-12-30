@@ -34,8 +34,8 @@ const Festive = (() => {
   const COLOURS = [[255, 96, 72], [120, 220, 130], [120, 170, 255], [255, 214, 120], [226, 130, 255], [255, 240, 214]];
   let rockets = [], sparks = [], flashes = [], next = 1.5, air = null;
   // Draws them on the glass. `out` is where the village is there, as { x, y, k }: its top left corner, and the size of one of its pixels. dt is the time since the last go.
-  function fireworks(x, w, h, out, front, dt) {
-    if ((next -= dt) < 0) { const n = Math.random() < 0.22 ? 3 : 1; for (let i = 0; i < n; i++) rockets.push({ x: any(150, 920), y: 345, to: any(70, 215), lean: any(-14, 14), wait: i * any(0.2, 0.6), c: COLOURS[Math.floor(any(0, 6))], kind: Math.random() }); next = any(0.6, 2.8); }
+  function fireworks(x, w, h, out, front, dt, many = 1) { // many: how many more of them than usual
+    if ((next -= dt) < 0) { const n = Math.random() < 0.22 ? 3 : 1; for (let i = 0; i < n; i++) rockets.push({ x: any(150, 920), y: 345, to: any(70, 215), lean: any(-14, 14), wait: i * any(0.2, 0.6), c: COLOURS[Math.floor(any(0, 6))], kind: Math.random() }); next = any(0.6, 2.8) / many; }
     for (const r of rockets) { if ((r.wait -= dt) > 0) continue; r.y -= (55 + (r.y - r.to) * 1.5) * dt; r.x += r.lean * dt; if (r.y <= r.to + 4) { r.done = true; burst(r); } }
     rockets = rockets.filter(r => !r.done); const slow = Math.exp(-dt * 1.7);
     for (const s of sparks) { s.vx *= slow; s.vy = s.vy * slow + 16 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.age += dt; s.trail.unshift([s.x, s.y]); if (s.trail.length > s.tail) s.trail.pop(); } sparks = sparks.filter(s => s.age < s.life); for (const f of flashes) f.age += dt; flashes = flashes.filter(f => f.age < 0.7);
@@ -53,8 +53,8 @@ const Festive = (() => {
 
   // ---- the ghost ---- It drifts about the shed, looking for a game, and now and then it fades away and turns up somewhere else.
   let ghost = null, room = null, floating = false;
-  function haunt(host) { // called whenever the day might have changed
-    room = host; const on = Daylight.special() === 'halloween'; if (!on) { ghost?.remove(); ghost = null; return; }
+  function haunt(host, dark) { // called whenever the day or the light might have changed. It only comes out after dark
+    room = host; const on = dark && Daylight.special() === 'halloween'; if (!on) { ghost?.remove(); ghost = null; return; }
     if (!ghost) { ghost = document.createElement('canvas'); ghost.id = 'ghost'; ghost.setAttribute('aria-hidden', 'true'); ghost.width = 420; ghost.height = 600; from = null; room.append(ghost); } if (!floating) { floating = true; requestAnimationFrame(drift); }
   }
   let last = 0, clock = any(0, 90), from = null;

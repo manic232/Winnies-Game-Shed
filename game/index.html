@@ -7,13 +7,13 @@
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <script>
-  // Starting in full screen, if that's been chosen: asked for here so it doesn't have to wait for the table to be made. main.js looks after it from then on.
-  try { if (JSON.parse(localStorage.getItem('fivedive.v1'))?.settings?.fullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch (e) {}
+  // Starting in full screen, unless that's been turned off: asked for here so it doesn't have to wait for the table to be made. main.js looks after it from then on.
+  try { if (JSON.parse(localStorage.getItem('fivedive.v1'))?.settings?.fullscreen ?? true) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch (e) {}
   // If the screen the window was on last time has gone, it's brought back to one that's there.
   { const s = screen, x = s.availLeft ?? 0, y = s.availTop ?? 0; if (outerWidth && (screenX > x + s.availWidth - 160 || screenX + outerWidth < x + 160 || screenY > y + s.availHeight - 80 || screenY < y - 40)) moveTo(x + Math.max(0, (s.availWidth - outerWidth) / 2), y + Math.max(0, (s.availHeight - outerHeight) / 2)); }
   // Black, with a word to say so, until the shed's been drawn: main.js takes it away. If something goes wrong it goes anyway, so that nothing's hidden behind it.
   const loaded = () => { const r = document.documentElement; if (!r.classList.contains('loading')) return; r.classList.remove('loading'); setTimeout(() => document.getElementById('loading')?.remove(), 800); };
-  addEventListener('error', e => { if (e.error) loaded(); }); const giveUp = setTimeout(loaded, 20000);
+  addEventListener('error', e => { if (e.error) loaded(); }); const giveUp = setTimeout(loaded, 180000); // three minutes, as a slow computer can take a while just after the cache has been cleared
 </script>
 </head>
 <body>
@@ -48,6 +48,7 @@
   <p id="status" aria-live="polite"></p>
   <div class="actions" data-for="effect">
     <button type="button" id="fxTopple" class="go">Topple the first one</button>
+    <button type="button" id="fxLast" class="dim">Topple the last one</button>
     <button type="button" id="fxStand" class="go" hidden>Stand them up again</button>
     <button type="button" id="fxClear" class="dim">Clear the table</button>
     <button type="button" id="fxBack" class="dim">Back to Dominoes</button>
@@ -79,6 +80,7 @@
     <nav>
       <button type="button" id="homeOnline">Multiplayer</button>
       <button type="button" id="homeSettings">Settings</button>
+      <button type="button" id="openHelp">Help</button>
       <button type="button" id="openAbout">About</button>
       <button type="button" id="homeExit">Exit</button>
     </nav>
@@ -89,13 +91,15 @@
   <button type="button" class="place" id="playDarts" aria-label="The dartboard"></button>
   <button type="button" class="place" id="lookOut" aria-label="The window"></button>
   <button type="button" class="place" id="lampSwitch" aria-label="The light switch"></button>
+  <button type="button" class="place" id="oddment" aria-label="A scrap of paper"></button>
   <button type="button" class="place" id="playPack" aria-label="A pack of cards"></button>
   <button type="button" class="place" id="playPad" aria-label="Paper and a pencil"></button>
   <button type="button" class="place" id="playHanoi" aria-label="Three wooden posts and a stack of discs"></button>
+  <button type="button" class="place" id="playCube" aria-label="A puzzle cube"></button>
   <button type="button" class="place" id="playKlondike" aria-label="The card table"></button>
   <button type="button" class="place" id="playOut" tabindex="-1" aria-hidden="true"></button>
-  <canvas id="close" aria-hidden="true" hidden></canvas>
   <canvas id="toys" aria-hidden="true" hidden></canvas>
+  <canvas id="close" aria-hidden="true" hidden></canvas>
   </div>
 </dialog>
 
@@ -213,6 +217,7 @@
   <h3>Appearance</h3>
   <details class="tableLooks"><summary><b>Table top</b> <small id="genTop"></small></summary><p class="note" id="tableNote">This is one table, shared by every game and by the shed. Changing it here changes it everywhere.</p><div class="looks" id="gen-table"></div></details>
   <details class="tableLooks"><summary><b>Table/stool set</b> <small id="genEdge"></small></summary><p class="note">This is one table and its stools, shared by every game and by the shed. Changing it here changes it everywhere.</p><div class="looks" id="gen-tablewood"></div></details>
+  <details class="tableLooks"><summary><b>Mouse pointer</b> <small id="genPointer"></small></summary><p class="note">The dart you point with in the shed can have any of these flights.</p><div class="looks" id="gen-pointer"></div></details>
   <label class="setting choice"><span><b>Lighting</b>Daylight, or warm lamplight in the evening. <small id="eveningNote"></small></span><select id="setEvening"><option value="auto">By time of day</option><option value="off">Always daylight</option><option value="on">Always evening</option></select></label>
   <label class="setting choice"><span><b>Weather</b>As it comes, it’s mostly dry, with a shower now and then, or snow in winter. You can also keep it dry, or have it rain or snow all the time.</span><select id="setWeather"><option value="">As it comes</option><option value="dry">Dry</option><option value="wet">Rain, or snow in winter</option></select></label>
   <label class="setting"><input type="checkbox" id="setWear"><span><b>Aged look</b>Coffee stains, cup rings, small tears in the felt, knocks on the trays, scuffs on the boards, nicks in the dice, pieces and discs, and well-used paper. The shed gets old and weathered, with leaves and mud on the floor.</span></label>
@@ -222,8 +227,8 @@
   </div>
   <div class="group" id="groupView">
   <h3>View</h3>
-  <label class="setting choice"><span><b>Viewing angle</b>Low is how you’d see it sitting at the table. Medium looks down from higher up, and Top down from straight above, in the games that suit it.</span><select id="setView"><option value="low">Low</option><option value="medium">Medium</option><option value="top">Top down</option></select></label>
-  <label class="setting choice"><span><b>Starting view</b>How much of the table you see when you sit down to a game. The Zoom out and Zoom in button changes it while you play.</span><select id="setZoom"><option value="in">Zoomed in</option><option value="out">Zoomed out</option></select></label>
+  <label class="setting choice"><span><b>Viewing angle</b>Low is how you’d see it sitting at the table. Medium looks down from higher up, and Top down from straight above, in the games that suit it. The button at the top of each game changes it while you play, and so do the forward and back buttons on the side of the mouse, if yours has them.</span><select id="setView"><option value="low">Low</option><option value="medium">Medium</option><option value="top">Top down</option></select></label>
+  <label class="setting choice"><span><b>Starting view</b>How much of the table you see when you sit down to a game. The Zoom in and Zoom out button changes it while you play, and so does the mouse wheel.</span><select id="setZoom"><option value="in">Zoomed in</option><option value="middle">Halfway</option><option value="out">Zoomed out</option></select></label>
   <label class="setting"><input type="checkbox" id="setOwnViews"><span><b>Remember each game’s view</b>Every game opens at the angle and zoom you last used for it, whatever the others are at. A game you haven’t changed yet uses the two settings above.</span></label>
   <label class="setting"><input type="checkbox" id="setFull"><span><b>Full screen</b>Fills the display at its full resolution. You can also press F11.</span></label>
   <label class="setting"><input type="checkbox" id="setStartFull"><span><b>Start in full screen</b>Goes full screen every time you open the Game Shed. Some browsers wait for your first click.</span></label>
@@ -284,14 +289,79 @@
   </footer>
 </dialog>
 
+<dialog id="helpRules" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">Help</h2>
+  <p class="note">You can press <b>F1</b> to see this at any time.</p>
+  <div class="bits">
+    <section>
+      <h3>Playing a game</h3>
+      <ul>
+        <li>Click a box on the shelf, choose who’s playing, and start.</li>
+        <li>New to a game? <b>Rules</b>, at the top, explains it from the beginning, with pictures.</li>
+        <li>To get up, click anywhere away from the game, or <b>Leave table</b>. The game stays on the table until you come back to it.</li>
+        <li>For an easier game, turn on hints, undo and other help in that game’s <b>Settings</b> before you start.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Getting a better view</h3>
+      <ul>
+        <li>The mouse wheel, or <b>Zoom in</b> at the top, takes you closer.</li>
+        <li><b>Higher view</b> and <b>Lower view</b> change the angle.</li>
+        <li><b>F11</b> goes in and out of full screen.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Stopping and starting</h3>
+      <ul>
+        <li><b>Pause</b>, or the <b>P</b> key, stops everything where it is.</li>
+        <li>Everything’s saved as you go. Close the Game Shed whenever you like, and it opens where you left off.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Playing a friend online</h3>
+      <ol>
+        <li>You both click <b>Multiplayer</b>, under the sign.</li>
+        <li>One of you gets a code, and the other types it in.</li>
+        <li>Pick a game, and choose your friend in <b>Who’s playing?</b></li>
+      </ol>
+      <p>You both need the same version of the Game Shed.</p>
+    </section>
+    <section>
+      <h3>Making it yours</h3>
+      <ul>
+        <li>The lighting, the weather and the table are in <b>Settings</b>, under <b>Appearance</b>.</li>
+        <li><b>Customise your shed</b> is there too. Move things about, put the games in your own order, or put away any you don’t play.</li>
+        <li>Not keen on spiders? Turn on <b>Arachnophobia mode</b>.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>If something’s not right</h3>
+      <ul>
+        <li><b>It’s slow or jerky:</b> choose a lower <b>Picture quality</b>, under <b>Appearance</b>.</li>
+        <li><b>It’s too loud or too quiet:</b> look under <b>Sound</b>.</li>
+        <li><b>You’d like to start again:</b> the resets are under <b>General</b>. Each one asks you first.</li>
+      </ul>
+    </section>
+  </div>
+  <footer><span class="hint">Not everything in the shed is on the shelves. Have a good look round.</span><button type="button" class="main" data-close>Done</button></footer>
+</dialog>
+
 <dialog id="aboutDialog" aria-labelledby="aboutTitle">
   <canvas id="aboutDice" width="1016" height="380" aria-hidden="true"></canvas>
   <h2 id="aboutTitle">Winnie’s Game Shed</h2>
   <p class="note" data-version></p>
   <p class="lead">This game shed is 100% AI-generated, directed and fully tested by Michael Winn.</p>
-  <p>All of the code, graphics and built-in sounds were made by Claude, an AI by Anthropic. Michael came up with the ideas, decided how it should look and play, and tested it.</p>
-  <p>The recordings of the seasons and the rain are by people who share theirs on freesound.org. They’re named in “Read me.txt” in the sounds folder.</p>
-  <p>AI isn’t for everyone, so I want to be open and honest about how it was created.</p>
+  <p>All of the code, graphics and built-in sounds were made by Claude, an AI by Anthropic. The ideas and decisions are mine. AI isn’t for everyone, so I want to be open and honest about how it was created.</p>
+  <p>A few of the sounds, such as the seasons and the rain, are real recordings by people who share theirs on freesound.org. They’re named in “Read me.txt” in the sounds folder.</p>
+  <h3>Who’s Winnie?</h3>
+  <p>I am! It’s my nickname with my close friends at work.</p>
+  <h3>Your privacy</h3>
+  <p>Nothing about you or your games is collected. The Game Shed only goes online to check for updates, or to play a friend.</p>
+  <h3>Licence</h3>
+  <p class="lead">The Game Shed is free to play. You may not sell it, or make money from it in any way.</p>
+  <p>Copyright © 2026 Michael Winn. You can’t share copies of it or make changed versions of it either. If a friend would like it, please send them to its page on GitHub. That’s the place to tell me about anything odd, too.</p>
+  <p class="copyRow"><span>github.com/manic232/Winnies-Game-Shed</span><button type="button" class="plain" id="aboutCopy">Copy address</button></p>
+  <p class="note">The full wording is the PolyForm Strict License 1.0.0, at polyformproject.org. It doesn’t cover the recordings, which belong to the people who made them.</p>
   <footer><button type="button" class="main" data-close>Done</button></footer>
 </dialog>
 
@@ -364,7 +434,7 @@
 </div>
 
 <svg width="0" height="0" class="defs" aria-hidden="true">
-  <filter id="graphite" x="-10%" y="-10%" width="120%" height="120%">
+  <filter id="graphite" x="-30%" y="-20%" width="160%" height="140%">
     <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="4" result="n"/>
     <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.600 2.420" result="grain"/>
     <feComposite in="SourceGraphic" in2="grain" operator="in"/>
@@ -393,6 +463,7 @@
 <script src="darts-page.js"></script>
 <script src="klondike-page.js"></script>
 <script src="hanoi-page.js"></script>
+<script src="cube-page.js"></script>
 
 <script src="hints.js"></script>
 <script src="undo.js"></script>
@@ -413,7 +484,12 @@
 <script src="letters-rules.js"></script>
 <script src="darts-rules.js"></script>
 <script src="klondike-rules.js"></script>
+<script src="freecell-rules.js"></script>
+<script src="spider-rules.js"></script>
+<script src="pyramid-rules.js"></script>
 <script src="hanoi-rules.js"></script>
+<script src="cube-rules.js"></script>
+<script src="cube-solve.js"></script>
 <script src="chessmen.js"></script>
 <script src="cards.js"></script>
 <script src="looks.js"></script>
@@ -423,6 +499,7 @@
 <script src="chalk.js"></script>
 <script src="audio.js"></script>
 <script src="backdrop.js"></script>
+<script src="cradlepic.js"></script>
 <script src="props.js"></script>
 <script src="rack.js"></script>
 <script src="pegboard.js"></script>
@@ -432,11 +509,15 @@
 <script src="snakesboard.js"></script>
 <script src="seaboard.js"></script>
 <script src="mahjongset.js"></script>
+<script src="tiletoss.js"></script>
 <script src="lettersboard.js"></script>
 <script src="hanoiset.js"></script>
+<script src="cubelogo.js"></script>
+<script src="cubeset.js"></script>
 <script src="bits.js"></script>
 <script src="unbox.js"></script>
 <script src="boxwear.js"></script>
+<script src="holes.js"></script>
 <script src="dartset.js"></script>
 <script src="flags.js"></script>
 <script src="pointer.js"></script>
@@ -450,9 +531,12 @@
 <script src="festive.js"></script>
 <script src="plant.js"></script>
 <script src="fir.js"></script>
+<script src="specials.js"></script>
+<script src="villagers.js"></script>
 <script src="life.js"></script>
 <script src="weather.js"></script>
 <script src="steam.js"></script>
+<script src="diary.js"></script>
 <script src="shed.js"></script>
 <script src="closeup.js"></script>
 <script src="cradle.js"></script>
@@ -476,6 +560,7 @@
 <script src="darts.js"></script>
 <script src="klondike.js"></script>
 <script src="hanoi.js"></script>
+<script src="cube.js"></script>
 <script src="rulepics.js"></script>
 <script src="chat.js"></script>
 <script src="online.js"></script>

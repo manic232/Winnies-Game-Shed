@@ -13,7 +13,7 @@ const Graphics = (() => {
     return /swiftshader|basic render|llvmpipe|softpipe|software|\bwarp\b/i.test(name) ? 'processor' : 'card';
   }
   const by = find();
-  if (by === 'processor') { $('loading').append(Object.assign(document.createElement('small'), { textContent: 'Your graphics card isn’t being used, so this may take a minute or two.' })); clearTimeout(giveUp); setTimeout(loaded, 180000); }
+  if (by === 'processor') { $('loading').append(Object.assign(document.createElement('small'), { textContent: 'Your graphics card isn’t being used, so this may take a minute or two.' })); }
 
   // The message, when you're in the shed with nothing else open. app: { home, quiet, low, isLow }
   function init(app) {

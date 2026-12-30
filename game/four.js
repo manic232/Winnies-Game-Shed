@@ -105,7 +105,7 @@ const Four = app => {
     $('overTitle').textContent = r.winner ? `${nameOf(r.winner)} wins` : 'It’s a draw'; $('overNote').textContent = r.how + Hints.note(data.games.at(-1), player);
     const used = s => g.discs.filter(d => d.s === s && d.sq >= 0).length;
     $('overList').replaceChildren(...(r.winner === -1 ? [-1, 1] : [1, -1]).map(s => el('li', {}, counter(s), el('span', { className: 'name', textContent: nameOf(s) }), el('span', { className: 'flag plainFlag', textContent: `${used(s)} disc${used(s) === 1 ? '' : 's'} played` }))));
-    Sound.win(); if (r.winner && (!isCpu(r.winner) || isCpu(1) && isCpu(-1))) confetti(220);
+    Sound.win(); if (r.winner) confetti(220, idOf(r.winner));
     $('overDialog').showModal(); refresh();
   }
 

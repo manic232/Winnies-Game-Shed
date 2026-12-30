@@ -56,12 +56,12 @@ const Props = (() => {
     }
   }
 
-  // ---- Newton's cradle ---- Michael's own one, measured in millimetres: `size` makes them table3d.js's units, where the table's as high as a real one.
-  const CRADLE = { size: CARDTABLE.K / 470, base: [178, 12, 115], high: 160, wide: 155, rail: 46, wire: 2.3, ball: 10, gap: 10 }; // high and wide: the frame, over the base; rail: how far each side of it is from the middle; ball: half a ball; gap: how far off the base they hang
+  // ---- Newton's cradle ---- Michael's own one, measured in millimetres: `size` makes them table3d.js's units, at the same scale as the mug and the games.
+  const CRADLE = { size: CARDTABLE.K / 365, base: [178, 12, 115], high: 160, wide: 155, rail: 46, wire: 2.3, ball: 10, gap: 10 }; // high and wide: the frame, over the base; rail: how far each side of it is from the middle; ball: half a ball; gap: how far off the base they hang
   CRADLE.pivot = CRADLE.base[1] + CRADLE.high - CRADLE.wire; CRADLE.drop = CRADLE.pivot - CRADLE.base[1] - CRADLE.gap - CRADLE.ball;
   function cradleFrame() {
     const s = shape(), W = CRADLE.wide / 2 - CRADLE.wire, r = 15, [bw, bh, bd] = CRADLE.base, foot = bh - 2;
-    slab(s, [0, bh / 2, 0], [bw / 2, bh / 2, bd / 2], 2.2, BLACK);
+    slab(s, [0, bh / 2, 0], [bw / 2, bh / 2, bd / 2], 3.5, BLACK);
     for (const z of [-CRADLE.rail, CRADLE.rail]) {
       const p = [[-W, foot, z]];
       for (const [cx, from] of [[-W + r, Math.PI], [W - r, Math.PI / 2]]) for (let i = 0; i <= 10; i++) {
@@ -76,6 +76,7 @@ const Props = (() => {
   function cradleBall() { // origin at the pivot
     const s = shape(), top = -CRADLE.drop + CRADLE.ball + 0.75, half = 2.5, r = 1.35;
     ball(s, [0, -CRADLE.drop, 0], CRADLE.ball, CHROME, 1, 40);
+    for (let i = 7; i < s.v.length; i += 9) s.v[i] = 1; // so table3d.js knows it's round, not a rod
     tube(s, [[0, top, -half], [0, top, half]], r, CHROME);
     for (const z of [-1, 1]) { // its open ends
       const start = s.v.length / 9; for (const [q, m] of [[r, CHROME], [r * 0.66, CHROME], [r * 0.66, BLACK], [0, BLACK]]) for (let j = 0; j <= 12; j++) { const a = j / 12 * Math.PI * 2 * z; point(s, [Math.cos(a) * q, top + Math.sin(a) * q, z * half], [0, 0, z], m); } grid(s, start, 4, 13);

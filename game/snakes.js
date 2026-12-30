@@ -79,7 +79,7 @@ const Snakes = app => {
     const here = run, r = data.games.at(-1), w = r.winner; refresh(); await wait(450); if (here !== run) return; busy = false;
     $('overTitle').textContent = `${nameOf(w)} wins`; $('overNote').textContent = `${nameOf(w)} got to 100 in ${plural(r.throws[w], 'throw')}, with ${plural(r.climbs[w], 'ladder')} and ${plural(r.slides[w], 'snake')} on the way.`;
     $('overList').replaceChildren(...g.ids.map((_, t) => t).sort((a, b) => r.at[b] - r.at[a]).map(t => el('li', {}, counterOf(t), el('span', { className: 'name', textContent: nameOf(t) }), el('span', { className: 'flag plainFlag', textContent: r.at[t] ? `Square ${r.at[t]}` : 'Not started' }))));
-    Sound.win(); if (!isCpu(w) || g.ids.every((_, t) => isCpu(t))) confetti(220); $('overDialog').showModal(); refresh();
+    Sound.win(); confetti(220, g.ids[w]); $('overDialog').showModal(); refresh();
   }
 
   // ---- moving your own counter ---- Click the square it should go to, or drag it there.

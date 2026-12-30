@@ -4,7 +4,7 @@ Games.add('draughts', {
   make: app => Draughts(app),
   table: [1, 'board', 'frame'],
   above: true,
-  facts: ['2', '6+', '20'], cover: c => Table3D.boardPortrait(c),
+  facts: ['2', '6+', '20'], box: [1.1, 0.87], cover: c => Table3D.boardPortrait(c),
   parts: ['board', 'frame', 'dark', 'light', 'table', 'tablewood'], styles: { board: 'Board', frame: 'Board frame', dark: 'Dark pieces', light: 'Light pieces' },
   hint: 'draughtsClue',
   undo: ['undoMove', 'Lets a player take back their last move, and the computer’s reply to it.'],

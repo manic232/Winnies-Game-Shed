@@ -3,7 +3,7 @@ Games.add('sea', {
   title: 'Battle at Sea', files: ['sea.js', 'sea-rules.js', 'seaboard.js'],
   make: app => Sea(app),
   table: [0, 'seagrid', 'seaframe'], scene: () => SeaBoard,
-  facts: ['2', '7+', '20'],
+  facts: ['2', '7+', '20'], box: [0.9, 0.94],
   parts: ['seagrid', 'seaframe', 'ships', 'hitpegs', 'misspegs', 'table', 'tablewood'], styles: { seagrid: 'Sea', seaframe: 'Board frame', ships: 'Ships', hitpegs: 'Hits', misspegs: 'Misses' },
   hint: 'seaClue', hintSays: 'Adds a button that shows you a good place to fire. It only goes by the pegs you can see.',
   undo: ['undoSea', 'Lets you take back your last shot, and the computer’s reply to it.'],

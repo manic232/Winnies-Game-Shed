@@ -1,10 +1,10 @@
 // Mahjong: everything about it that isn't its rules or how it's played. games.js says what each of these is.
 Games.add('mahjong', {
-  title: 'Mahjong', files: ['mahjong.js', 'mahjong-rules.js', 'mahjongset.js'],
+  title: 'Mahjong', files: ['mahjong.js', 'mahjong-rules.js', 'mahjongset.js', 'tiletoss.js'],
   make: app => Mahjong(app),
   table: [0, 'mahfield', 'mahframe'], scene: () => MahjongSet,
   above: true,
-  facts: ['1', '8+', '15'],
+  facts: ['1', '8+', '15'], box: [1.02, 0.82],
   parts: ['mahtiles', 'mahbacks', 'mahfield', 'mahframe', 'table', 'tablewood'], styles: { mahtiles: 'Tiles', mahbacks: 'Backs of the tiles', mahfield: 'Playing surface', mahframe: 'Board frame' },
   ownHint: ['mahHint', 'Adds a button that points out a pair you can take. You can have up to three in a game, and the results say how many you had.'],
   undo: ['undoMah', 'Lets you put pairs back, one at a time, right to the start.'],

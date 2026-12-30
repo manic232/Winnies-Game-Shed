@@ -28,7 +28,7 @@ const Dominoes = app => {
   const YAW = [0, -Math.PI / 2, Math.PI, Math.PI / 2], STAND = Q.axis(1, 0, 0, Math.PI / 2), OVER = Q.axis(0, 0, 1, Math.PI), yaw = a => Q.axis(0, 1, 0, a);
   const placed = (b, t = 0) => ({ p: [middle() + b.x * BONE.w + jog(t, 1) * 0.005, FLAT, -0.1 + b.z * BONE.w + jog(t, 2) * 0.005], q: yaw(Math.atan2(b.dx, b.dz) + jog(t, 3) * 0.007) });
   // The line has the whole width of the table to itself. As it gets near what's at the sides, the spare dominoes and everyone who's sitting there move out, a bit at a time, and the view goes back to take them in.
-  const wide = () => g && g.ids.length > 2 ? 8.65 : 7.3, spread = () => Math.max(0, Shed.cloth.x - 0.3 - wide()), further = () => (spread() + (spares() ? 0 : 1.2)) / BONE.w, lineOf = line => Bones.line(line, spinAt(line), rules().sevens, further());
+  const wide = () => g && g.ids.length > 2 ? 8.65 : 7.3, spread = () => Math.max(0, Shed.cloth.x * CARDTABLE.BASE / CARDTABLE.K - 0.3 - wide()), further = () => (spread() + (spares() ? 0 : 1.2)) / BONE.w, lineOf = line => Bones.line(line, spinAt(line), rules().sevens, further());
   let outFor = '', out_ = 0; function out() { // how far out they are now
     if (!g || !s().line.length) return 0; const key = [spread(), middle(), ...s().line.map(m => [m.t, m.arm, m.f])].join(); if (key === outFor) return out_; outFor = key; const m = middle(), xs = lineOf(s().line).map(b => [m + b.x * BONE.w, (Math.abs(b.dx) > 0.5 ? BONE.l : BONE.w) / 2]), right = Math.max(...xs.map(([x, h]) => x + h)), left = Math.max(...xs.map(([x, h]) => h - x)), need = Math.max(right - (spares() ? 3.6 : 6.2), left - 6.2); return out_ = need > 0 ? Math.min(spread(), Math.ceil(need / 1.5) * 1.5) : 0;
   }
@@ -130,7 +130,7 @@ const Dominoes = app => {
     const won = r.won, best = won === -2 ? [] : s().pairs ? [won, won + 2] : [won]; $('overTitle').textContent = won === -2 ? 'It’s a draw' : `${sideName(won)} ${s().pairs ? 'win' : 'wins'}`; $('overNote').textContent = s().end ? `${howItWent(r.out ? p : -1)}${s().one && rules().count ? ' The most points wins.' : ''}` : `That makes ${s().scores[won]}.`; $('overNote').textContent += Hints.note(data.games.at(-1), player);
     const order = sides().sort((a, b) => (b === won) - (a === won) || s().scores[b] - s().scores[a]), plain = s().one && !rules().count, spots = k => g.left.reduce((a, x, i) => a + (sideOf(i) === k ? x : 0), 0);
     $('overList').replaceChildren(...order.map(k => el('li', {}, counter(), el('span', { className: 'name', textContent: sideName(k) }), el('span', { className: 'flag plainFlag', textContent: plain ? `${many(spots(k), 'spot')} left` : many(s().scores[k], 'point') }))));
-    Sound.win(); if (best.some(i => !isCpu(i)) || best.length && !people().length) confetti(220); $('overDialog').showModal(); refresh();
+    Sound.win(); if (best.length) confetti(220, ...best.map(i => g.ids[i])); $('overDialog').showModal(); refresh();
   }
 
   // ---- the computer's turn ----
@@ -319,7 +319,7 @@ const Dominoes = app => {
   // What comes down when somebody wins: see bits.js.
   const bits = () => { const c = LOOKS.bones[look.bones].hex, ink = LOOKS.spots[look.spots].hex; return Array.from({ length: 14 }, () => { const [a, b] = TILES[Math.floor(Math.random() * TILES.length)]; return [Bits.block({ w: 0.72, h: 1.44, d: 0.24, colour: c, front: (x, w, h) => { Bits.spots(x, a, w / 2, h * 0.25, 0.19, 0.066, ink); Bits.spots(x, b, w / 2, h * 0.75, 0.19, 0.066, ink); x.fillRect(w * 0.12, h / 2 - 0.018, w * 0.76, 0.036); }, back: null })]; }); };
 
-  return { lie, bits, name: 'Dominoes', get starts() { const w = GAMES[kind()].lead; return w === 'always' || w === 'double' ? 'Whoever has the highest double' : 'Leave it to chance'; }, startsNote: 'This is for the first round. After that it goes by the rules of the game.', proper: true, seats: 4, noun: 'dominoes', parts: ['bones', 'spots'], rim: 'bones', rules: 'dominoRules', get corner() { return !g ? [2.9, FLAT, -4.7] : g.ids.length > 2 && spares() < 10 ? [8.2, 1, -s().hands.reduce((a, h, p) => seatOf(p) === 3 ? Math.min(11, h.length) : a, 0) * GAP / 2 + LOWER] : spares() ? [7.35, FLAT, yardTop() - 0.7] : [5.9, FLAT, -3.6]; }, choices, about: ask_,
+  return { lie, bits, get around() { return effect.on || undefined; }, /* they can go anywhere on the table then */ name: 'Dominoes', get starts() { const w = GAMES[kind()].lead; return w === 'always' || w === 'double' ? 'Whoever has the highest double' : 'Leave it to chance'; }, startsNote: 'This is for the first round. After that it goes by the rules of the game.', proper: true, seats: 4, noun: 'dominoes', parts: ['bones', 'spots'], rim: 'bones', rules: 'dominoRules', get corner() { return !g ? [2.9, FLAT, -4.7] : g.ids.length > 2 && spares() < 10 ? [8.2, 1, -s().hands.reduce((a, h, p) => seatOf(p) === 3 ? Math.min(11, h.length) : a, 0) * GAP / 2 + LOWER] : spares() ? [7.35, FLAT, yardTop() - 0.7] : [5.9, FLAT, -3.6]; }, choices, about: ask_,
     data, start, again, show, hide, refresh, placeButtons, forget, summary, results, inPlay, state, counter, disc,
     get game() { return g; }, get over() { return over; }, get busy() { return busy; }, get views() { return views; }, choose };
 };

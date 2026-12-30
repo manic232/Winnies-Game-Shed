@@ -4,7 +4,7 @@ Games.add('letters', {
   make: app => Letters(app),
   table: [0, 'letfield', 'letframe'], scene: () => LettersBoard,
   above: true,
-  facts: ['2–4', '10+', '60'],
+  facts: ['2–4', '10+', '60'], box: [1, 0.92],
   parts: ['lettiles', 'letracks', 'letfield', 'letframe', 'letbag', 'table', 'tablewood'], styles: { lettiles: 'Letters', letracks: 'Racks', letfield: 'Board', letframe: 'Board frame', letbag: 'Letter bag' },
   hint: 'letClue', hintSays: 'Adds a button that lights up some of your letters, and the squares they could go on to make a good word. What the word is, you’ll have to work out.',
   undo: ['undoLet', 'Lets you take back your last turn, and anything the computers did after it.'],

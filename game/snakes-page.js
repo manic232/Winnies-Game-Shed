@@ -4,7 +4,7 @@ Games.add('snakes', {
   make: app => Snakes(app),
   table: [0, 'snakeboard', 'snakeframe'], scene: () => SnakesBoard,
   above: true,
-  facts: ['2–6', '4+', '15'],
+  facts: ['2–6', '4+', '15'], box: [1.04, 0.8],
   parts: ['snakeboard', 'snakeframe', 'serpents', 'ladders', 'snaketray', 'table', 'tablewood'], styles: { snakeboard: 'Board', snakeframe: 'Board frame', serpents: 'Snakes', ladders: 'Ladders', snaketray: 'Dice tray' },
   undo: ['undoSnake', 'Lets you take back your last throw, and anything that’s happened since, and throw again.'],
   defaults: { snakeFinish: 'exact', snakeSix: false, snakeAuto: false, snakeMen: {} },

@@ -13,7 +13,7 @@ const Table3D = (() => {
   };
 
   let gl, canvas, region = { x: 0, y: 0, w: 1, h: 1 }, size = { w: 1, h: 1, dpr: 1 };
-  let dieProg, sceneProg, depthProg, dieMesh, pieceMesh, discMesh, kits, stageMesh, lettersTex, room, toys, rack, noiseTex, shadowTex, shadowFbo, view, viewProj, eye, lightVP;
+  let dieProg, sceneProg, depthProg, dieMesh, pieceMesh, discMesh, kits, stageMesh, lettersTex, shedTex = null, room, toys, rack, noiseTex, shadowTex, shadowFbo, view, viewProj, eye, lightVP;
   let colour = { base: [0.6, 0.02, 0.03], pip: [0.95, 0.93, 0.88], clear: 0.5 };
   let look = { ...FIRST_LOOK }, wear = true;
   let base = null, cam = null, extra = []; // camera: usual framing, current framing, points to fit in as well
@@ -111,6 +111,15 @@ vec3 room(vec3 d) {
   }
   return c;
 }
+// What bright steel shows: pale up above, dark below, and in between a band of the shed with the light catching things in it. a is how far round to the side it is, y how high, and fa and fy how much of that one dot takes in, so that nothing's too fine to show.
+float strip(float a, float at, float half_, float f) { return clamp((half_ - abs(a - at)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * half_ / f); }
+vec3 gleam(float a, float y, float fa, float fy) {
+  fa = max(fa, 0.20); fy = max(fy, 0.20); vec3 warm = mix(vec3(1.0), vec3(0.78, 0.58, 0.38), uEve);
+  vec3 above = mix(vec3(0.92, 0.94, 0.98), vec3(0.24, 0.25, 0.27), smoothstep(0.12, 0.80, y)); above = mix(above, vec3(0.85, 0.87, 0.92), smoothstep(0.82, 1.05, y)) * warm; // greyer higher up, with a bright edge
+  vec3 mid = vec3(0.085, 0.072, 0.064) + (strip(a, -0.95, 0.42, fa) + 0.55 * strip(a, 1.25, 0.24, fa) + 0.9 * strip(a, 2.5, 0.35, fa) + 0.7 * strip(a, -2.6, 0.30, fa)) * vec3(1.15, 1.18, 1.24) * warm + strip(a, 0.55, 0.16, fa) * mix(vec3(0.75, 0.42, 0.19), vec3(1.7, 0.95, 0.38), uEve);
+  vec3 c = mix(mid, above, clamp((y - 0.10) / fy + 0.5, 0.0, 1.0)); c = mix(mix(vec3(0.050, 0.047, 0.045), vec3(0.008), smoothstep(-0.2, -0.8, y)), c, clamp((y + 0.16) / fy + 0.5, 0.0, 1.0));
+  return c + smoothstep(0.30, 0.20, length(vec2(a + 0.75, (y - 0.50) * 1.6))) * mix(vec3(1.9, 1.95, 2.05), vec3(2.6, 1.8, 0.95), uEve); // the window by day, and the lamp after dark
+}
 float box(vec2 p, vec4 t) { vec2 q = abs(p - t.xy) - t.zw; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
 float lamp(vec2 p) { p.y -= 0.3; return mix(uLamp.x, uLamp.y, exp(-dot(p, p) * uLamp.z)); } // brighter in the middle
 vec3 finish(vec3 c) {
@@ -202,6 +211,7 @@ uniform vec3 uInk[2], uTint;
 uniform float uClear, uGlow, uSeed, uGilt, uDull;
 uniform int uScuffs; uniform vec4 uScuff[5]; uniform float uScuffTurn[5]; // where the board's been scuffed: the middle and size of each, and which way it runs
 uniform int uBack; uniform vec3 uBackTint; uniform float uBackClear; // the other side of a disc
+uniform sampler2D uShed; uniform float uShedIn; // what bright steel reflects: see cradlepic.js, and whether it's there yet
 uniform sampler2D uLetters; uniform float uLettered; // a to h and 1 to 8, round a chess board
 uniform sampler2D uPrint; uniform vec4 uPrintAt, uPrintBox; uniform float uPrintTop; // something printed on top: which part of the picture, the place it covers as a corner and a size, and the height it starts at
 uniform mat4 uCarry; uniform float uAll, uAway; // uAway: 1 when the game isn't on the table, so it doesn't shade it
@@ -210,6 +220,15 @@ out vec4 o;
 vec3 base, N;
 float gloss = 1.0, shine = 0.0, metal = 0.0, haze = 1.0, alpha = 1.0;
 vec4 tx(vec2 p) { return texture(uNoise, p); }
+// The shed all round, in bright steel. n is which way the steel faces, with z straight towards you.
+vec3 mirrored(vec3 n) {
+  vec3 r = vec3(2.0 * n.z * n.xy, 2.0 * n.z * n.z - 1.0); float el = asin(clamp(r.y, -1.0, 1.0)), f = max(length(dFdx(r)), length(dFdy(r))), lod = clamp(log2(f * 81.5), 0.0, 5.0), edge = exp2(lod) * 0.5 / 160.0;
+  vec2 at = vec2(atan(r.x, r.z) / 6.2832 + 0.5, clamp(0.5 - el / 2.0944, edge, 1.0 - edge) * 0.5); vec3 c = mix(textureLod(uShed, at, lod).rgb, textureLod(uShed, at + vec2(0.0, 0.5), lod).rgb, uEve);
+  c = c * 1.25 / (1.12 - 0.85 * c); vec3 warm = mix(vec3(1.0), vec3(0.78, 0.58, 0.38), uEve); // back to how bright it really is, as the window's far brighter than a picture can be
+  c = mix(c, mix(vec3(0.62, 0.64, 0.67), vec3(0.26, 0.27, 0.29), smoothstep(0.85, 1.5, el)) * warm, smoothstep(0.45, 0.95, el)); // the light from up above
+  c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, 0.85) * mix(0.30, 1.0, smoothstep(0.02, 0.50, n.z)); // steel's a little greyer than a mirror, and darker round the rim, where it only shows what's close behind it
+  return mix(mix(vec3(0.045), vec3(0.008), smoothstep(-0.45, -1.1, el)), c, smoothstep(-0.62, -0.26, el)); // and the cradle's own black base underneath, catching a little light where it's furthest off
+}
 void wood(vec2 p, vec3 dark, vec3 light) {
   float bend = tx(p * vec2(0.018, 0.07)).r;
   float ring = 0.5 + 0.5 * sin((p.y * 1.3 + bend * 9.0) * 5.0);
@@ -474,16 +493,22 @@ void counter() {
   if (disc) { base *= 0.45 + 0.55 * smoothstep(0.001, 0.007, abs(vObj.y)); shine *= 1.0 - 0.72 * face; } // the join between the two halves; and the flat faces are matt, or black ones would look white under the lamp
   if (metallic && disc && uStage == 0) { base *= 1.45; metal = 0.55; } // stood up in a grid, steel would only mirror the dark half of the room
   bool crowned = vObj.y < 0.0 && !disc; if (!crowned) base *= 1.0 - 0.30 * deep; else deep *= 0.35;
+  bool cubie = vMat.x > 25.25 && vMat.x < 25.4; // a part of the puzzle cube. 25.3
   if (uWear > 0.5) {
     vec2 w = at * 0.5; float n1 = texture(uNoise, w * 0.9 + vObj.y * 0.4).b, n2 = texture(uNoise, w * 0.5 + 0.4).g, edge = man ? max(vMat.y, 0.0) : smoothstep(0.335, 0.375, l) * smoothstep(0.065, 0.115, y) * (disc ? 0.6 : 1.0);
     float nick = edge * smoothstep(0.66, 0.73, n1 * 0.6 + n2 * 0.5), ridge = disc ? 0.0 : face * smoothstep(0.275, 0.30, l) * smoothstep(0.40, 0.62, n2);
     float sc = (man ? 0.5 : face * (1.0 - deep)) * scratches(at * 1.7);
+    if (cubie) { nick *= 0.30; sc *= 0.12; } // most of it's under the stickers, and too many would look like dust
     if (metallic) base = mix(base, base * 1.4 + 0.03, sc * 0.6);
     else {
       vec3 worn = wooden ? base * 1.45 + vec3(0.030, 0.019, 0.010) : base * 0.80 + 0.07; if (man && !rack) sc *= 1.8;
       base = mix(base, worn, clamp(nick * 0.75 + sc * 0.35 + (wooden ? ridge * 0.30 : 0.0), 0.0, 1.0));
       scuff = max(nick, sc * 0.5); gloss *= 1.0 - 0.6 * scuff;
       N = normalize(N + (vec3(n1, n2, n1 * n2 * 2.0) - 0.5) * nick * 0.8);
+    }
+    if (cubie) { // on the sides that rub together when it's turned, some have faint marks going round the middle of the whole cube
+      int k = int(uSeed + 0.5) - 1; k += k >= 13 ? 1 : 0; vec3 home = vec3(float(k / 9), float(k / 3 % 3), float(k % 3)) - 1.0, m = abs(vObj), c = vObj + home * 1.30; int a = m.x > max(m.y, m.z) ? 0 : m.y > m.z ? 1 : 2; float way = sign(vObj[a]);
+      if (home[a] * way < 0.5) { float r = length(a == 0 ? c.yz : a == 1 ? c.xz : c.xy), has = step(0.42, fract(sin(uSeed * 12.99 + float(a) * 78.2 + way * 3.7) * 437.5)), line = smoothstep(0.54, 0.66, texture(uNoise, vec2(r * 0.55, uSeed * 0.137)).b), part = smoothstep(0.42, 0.62, texture(uNoise, vObj.zx * 0.16 + vObj.y * 0.11 + uSeed * 0.31).g); base += vec3(0.050, 0.052, 0.054) * has * line * part; }
     }
     base *= 1.0 - 0.45 * (man ? 1.0 - vMat.z : deep) * smoothstep(0.35, 0.65, n2); // dirt in the grooves
     vec3 was = base; if (!cloth) handled(man && !rack ? at * 3.2 : metallic && rack ? at * 1.5 : at, man ? clamp(vMat.y, 0.0, 1.0) : smoothstep(0.26, 0.375, l), uSeed, metallic ? (rack ? 1.05 : 0.70) : man && !rack ? 1.4 : man ? 1.25 : 1.0); tinted *= min(base / max(was, vec3(0.004)), vec3(1.0)); // and less light gets through the dirt
@@ -567,19 +592,13 @@ void main() {
     if (vMat.x > 21.5 && vMat.x < 23.5) ao *= 0.70 + 0.30 * smoothstep(-0.25, 0.45, vPos.y);
   } else if (vMat.x > 2.5) {     // things on the table
     int id = int(vMat.x + 0.5); ao = mix(0.5, 1.0, smoothstep(-0.3, 0.5, vPos.y));
-    if (id == 3) {               // polished steel: soft greys, with the window and the lamp in it, and only a hint of the table's colour
-      vec3 R = reflect(-E, N), c = room(R); float down = smoothstep(0.10, -0.30, R.y);
-      if (down > 0.0) {
-        vec3 at = vPos + R * ((${TABLE_Y.toFixed(1)} - vPos.y) / min(R.y, -0.05)); vec3 n = N;
-        material(uTable, at.xz, true); N = n;
-        vec3 under = mix(vec3(dot(base, vec3(0.30, 0.59, 0.11))) + 0.03, base, 0.14) * (KEY * 0.40 + uAmb) * mix(1.0, 0.16, smoothstep(0.55, -0.25, N.y)); // the balls hang over their own black base
-        c = mix(c, under, down);
-      }
-      c += (KEY * 0.036 * max(dot(N, L), 0.0) * mix(0.4, 1.0, shadow(vPos + N * 0.03, 1.0)) + uAmb * 0.10) * vec3(0.95, 0.98, 1.05);
-      c = c * vec3(0.80, 0.82, 0.85) * (0.75 + 0.25 * ao) + KEY * pow(max(dot(N, normalize(L + E)), 0.0), 300.0) * shadow(vPos + N * 0.03, 1.0);
+    if (id == 3) {               // bright steel. It's lit as if you were looking straight across at it, or from up here the balls would be all ceiling and the posts all table
+      vec3 side = normalize(vec3(E.z, 0.0, -E.x)), up = vMat.y > 0.5 ? cross(E, side) : vec3(0.0, 1.0, 0.0), n = vec3(dot(N, side), dot(N, up), max(dot(N, cross(side, up)), 0.0));
+      float a = 2.0 * atan(n.x, n.z + 0.001), y = n.y * (1.1 - 0.1 * n.z), lit = shadow(vPos + N * 0.03, 1.0); vec3 c = gleam(a, y, length(vec2(dFdx(a), dFdy(a))), length(vec2(dFdx(y), dFdy(y)))); if (uShedIn > 0.5) c = mix(c, mirrored(normalize(n)), vMat.y > 0.5 ? 1.0 : 0.18); // the thin posts would only go brown
+      c = c * vec3(0.80, 0.82, 0.85) * (0.80 + 0.20 * ao) * mix(0.70, 1.0, lit) + KEY * pow(max(dot(N, normalize(L + E)), 0.0), 600.0) * lit;
       o = vec4(finish(c * mix(1.0, lamp(vPos.xz), 0.5)), 1.0); return;
     }
-    if (id == 4) { base = vec3(0.011); shine = 1.6; }
+    if (id == 4) { base = vec3(0.011); shine = 1.6 / (1.0 + 14.0 * dot(fwidth(N), vec3(1.0))); } // its edges are only a pixel wide from up here, and would glint in dots
     else if (id == 5) { base = vec3(0.62, 0.64, 0.66); shine = 1.4; } // nylon
     else if (id == 6) {          // blue and white china, with a drip down the side
       float h = vMat.y; vec2 q = vPos.xz * 0.13; bool plain_ = vMat.z > 0.5; base = mix(vec3(0.66, 0.63, 0.55), vec3(0.020, 0.075, 0.23), plain_ ? 0.0 : smoothstep(0.28, 0.22, abs(fract(h / 0.084 + 0.18) - 0.5)) * step(h, 0.272)); shine = 1.6;
@@ -765,7 +784,7 @@ void main() {}`;
       for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]) v.push(x, y, z, 0, 1, 0, m, 0, 0);
       idx.push(s, s + 1, s + 2, s, s + 2, s + 3);
     };
-    { const { hx, hz, K, z } = CARDTABLE, far = 1.4; quad(-hx * K * far, z - hz * K * far, hx * K * far, z + hz * K * far, TABLE_Y, 0); } // the top of the table, and more than enough of it: only what's inside the edging is drawn
+    { const { hx, hz, BASE: K, z } = CARDTABLE, far = 3; quad(-hx * K * far, z - hz * K * far, hx * K * far, z + hz * K * far, TABLE_Y, 0); } // the top of the table, and more than enough of it: only what's inside the edging is drawn
     // Rim cross-section: [distance outwards from the felt, height].
     let prof = [[0, -0.05], [0, 0.46]];
     for (let i = 0; i <= 6; i++) { const a = Math.PI - i / 6 * Math.PI / 2; prof.push([0.13 + 0.13 * Math.cos(a), 0.47 + 0.13 * Math.sin(a)]); }
@@ -882,7 +901,13 @@ void main() {}`;
   }
 
   // ---- the mug and the Newton's cradle ---- They're on the shed's table whatever's being played, near the far corners, where they're never in the way. furnishings.js says where.
-  const spot = ([x, z, turn]) => modelOf({ p: [x * CARDTABLE.K, TABLE_Y, z * CARDTABLE.K + CARDTABLE.z], q: Q.axis(0, 1, 0, turn) });
+  const spot = ([x, z, turn]) => modelOf({ p: [x * CARDTABLE.K, TABLE_Y, z * CARDTABLE.K + CARDTABLE.z], q: Q.axis(0, 1, 0, turn), size: CARDTABLE.K / CARDTABLE.BASE });
+  function reflections() { // the picture of the shed that the cradle reflects. Until it's ready, the steel shows a made-up one
+    shedTex = null; const g = gl, i = new Image(); i.onload = () => {
+      if (g !== gl || g.isContextLost()) return; const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.SRGB8_ALPHA8, g.RGBA, g.UNSIGNED_BYTE, i); g.generateMipmap(g.TEXTURE_2D);
+      for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.REPEAT], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); shedTex = t; changes++; redraw();
+    }; i.src = CRADLEPIC;
+  }
   const makeToys = () => { const made = s => mesh(s.v, 9, s.idx); return { frame: made(Props.cradleFrame()), ball: made(Props.cradleBall()) }; };
   let lean = [0, 0, 0, 0, 0]; // how far round each of the five balls is, from the left: to the right is positive. cradle.js works out how they move
   const stood = () => spot(Furnishings.left.cradle), hung = (at, i, a) => { const { ball, pivot, size: k } = Props.CRADLE; return mul(at, modelOf({ p: [(i - 2) * ball * 2 * k, pivot * k, 0], q: Q.axis(0, 0, 1, a) })); };
@@ -897,7 +922,7 @@ void main() {}`;
   function build() {
     gl.getExtension('KHR_parallel_shader_compile');
     [dieProg, sceneProg, depthProg] = programs([[DIE_VS, DIE_FS], [SCENE_VS, SCENE_FS], [DEPTH_VS, DEPTH_FS]]);
-    dieMesh = roundedCube(); stageMesh = { fivedive: scenery([TRAY, KEEP]), draughts: scenery([BOARD]) }; stageMesh.reversi = stageMesh.chess = stageMesh.draughts; stageMesh.four = stageMesh.peg = stageMesh.dominoes = stageMesh.dots = stageMesh.gammon = scenery([]); for (const k in SCENES) stageMesh[k] = stageMesh.gammon; solids = new Map(); prints = new Map(); pegKit = gamKit = null; kits = {}; rack = boneKit = null; lettersTex = gl.createTexture(); if (lettered) drawLetters(); pieceMesh = counterShape(); discMesh = discShape(); noiseTex = makeNoise(); room = surroundings(); toys = makeToys();
+    dieMesh = roundedCube(); stageMesh = { fivedive: scenery([TRAY, KEEP]), draughts: scenery([BOARD]) }; stageMesh.reversi = stageMesh.chess = stageMesh.draughts; stageMesh.four = stageMesh.peg = stageMesh.dominoes = stageMesh.dots = stageMesh.gammon = scenery([]); for (const k in SCENES) stageMesh[k] = stageMesh.gammon; solids = new Map(); prints = new Map(); pegKit = gamKit = null; kits = {}; rack = boneKit = null; lettersTex = gl.createTexture(); if (lettered) drawLetters(); pieceMesh = counterShape(); discMesh = discShape(); noiseTex = makeNoise(); room = surroundings(); toys = makeToys(); reflections();
     shadowTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, shadowTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW, SHADOW, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
@@ -928,10 +953,10 @@ void main() {}`;
   let tilt = 0, seat = 0; function setView(v) { tilt = seat = v; } // 1 is how you'd see it sitting at the table, 0 from higher up and -1 from straight above. Call frame() afterwards
   const aimAt = () => stage === 'four' ? [0, 3, 0] : [0, 0, 0.55], eyeAt = d => { const [high, low] = SCENES[stage]?.pitch || [PITCH[stage], SEATED[stage]], a = high + (tilt < 0 ? high - ABOVE : low - high) * tilt, at = aimAt(); return [at[0], at[1] + Math.sin(a) * d, at[2] + Math.cos(a) * d]; };
   const projection = () => perspective(FOV, region.w / region.h, 1, 200);
-  function fit(points, least = 6) { // least: how far away to be, whatever there is to see
+  function fit(points, least = 6, from = eyeAt, to = aimAt()) { // least: how far away to be, whatever there is to see. from and to: where it's seen from, if it isn't how this game is
     const proj = projection();
     const at = d => {
-      const m = mul(proj, lookAt(eyeAt(d), aimAt(), [0, 1, 0])), ps = points.map(c => transform(m, c));
+      const m = mul(proj, lookAt(from(d), to, [0, 1, 0])), ps = points.map(c => transform(m, c));
       return { x: Math.max(...ps.map(p => Math.abs(p[0]))), top: Math.max(...ps.map(p => p[1])), bot: Math.min(...ps.map(p => p[1])) };
     };
     let lo = least, hi = 120;
@@ -966,11 +991,20 @@ void main() {}`;
     return out;
   }
   const around = p => [-0.8, 0.8].flatMap(x => [-0.8, 0.8].map(z => [p[0] + x, p[1] + (z < 0 ? 0.5 : -0.5), p[2] + z]));
+  // Whether that's on the game, in the window, or next to it. It's as much of the table as the game needs, with anything of its own that's lying further out, and a bit all round. Everything else on the table is off it.
+  function onGame(x, y) {
+    if (!cam) return false; const gap = 0.7, c_ = Shed.cloth, lying = pieces.filter(m => m?.p && Math.abs(m.p[0]) < c_.x && Math.abs(m.p[2] - CARDTABLE.z) < c_.z).map(m => m.p), h = Shed.inside.outlineOf([...trayCorners(), ...extra.flatMap(around), ...lying].flatMap(([a, b, c]) => [0, 1, 2, 3, 4, 5, 6, 7].map(i => toScreen([a + gap * Math.cos(i * Math.PI / 4), b, c + gap * Math.sin(i * Math.PI / 4)])))); let on = false;
+    for (let i = 0, j = h.length - 1; i < h.length; j = i++) if (h[i][1] > y !== h[j][1] > y && x < (h[j][0] - h[i][0]) * (y - h[i][1]) / (h[j][1] - h[i][1]) + h[i][0]) on = !on; return on;
+  }
   // From further back, all of the cloth is in the picture, with the mug and the cradle.
-  let wide = false; const setWide = on => { wide = on; }; // Call frame() afterwards
-  const whole = () => [-1, 1].flatMap(s => [[s * 9.7, TABLE_Y, -8.5], [s * 9.2, TABLE_Y, 8.6], [s * 9.2, 2.5, -7.4]].map(([x, y, z]) => { const [a, b] = Shed.cloth.grown.map(k => Math.max(1, k)); return [x * a, y, z * b]; })), usual = () => wide ? [...trayCorners(), ...whole()] : trayCorners();
-  const backTo = () => wide ? fit(trayCorners()).d * 1.32 : 6; // some games are so tall that they fill the picture from there as well, so it's always a good way further back
-  const wanted = () => extra.length ? fit([...usual(), ...extra.flatMap(around)], backTo()) : base;
+  let wide = 0; const setWide = to => { wide = to; }; // 0 near, 1 far and 0.5 halfway. Call frame() afterwards
+  const whole = () => [-1, 1].flatMap(s => [[s * 9.7, TABLE_Y, -8.5], [s * 9.2, TABLE_Y, 8.6], [s * 9.2, 2.5, -7.4]].map(([x, y, z]) => { const k = CARDTABLE.K / CARDTABLE.BASE, [a, b] = Shed.cloth.grown.map(v => Math.max(1, v) * k); return [x * a, TABLE_Y + (y - TABLE_Y) * k, z * b]; })), usual = () => wide ? [...trayCorners(), ...whole()] : trayCorners();
+  // There are three distances to see it from: near, far and halfway between them. Far is the whole table, seen in the usual way, so that doesn't change size from one game to the next. Near is enough for a good big board, or for a smaller game to look as big as one.
+  // They only depend on the angle and the window. A game that wouldn't fit is seen from a bit further back. What's only small has a `close` of its own: how many times as far away as it'd need to be to fill the picture.
+  const USUAL = [1.08, 0.80], BIG = [-1, 1].flatMap(s => [[s * 7.1, 0.4, -4.95], [s * 7.1, TABLE_Y, 6.0]]), eyeFor = d => { const a = USUAL[0] + (tilt < 0 ? USUAL[0] - ABOVE : USUAL[1] - USUAL[0]) * tilt; return [0, Math.sin(a) * d, 0.55 + Math.cos(a) * d]; };
+  const backTo = () => { const k = SCENES[stage]?.close; return k && (!wide || SCENES[stage].held) ? fit(wide ? usual() : trayCorners()).d * k : Math.max(fit(wide ? whole() : BIG, 6, eyeFor, [0, 0, 0.55]).d, wide ? fit(trayCorners()).d * 1.15 : 0); }; /* the tallest are a good way back even when they're near, and far has to be further */
+  const framed = (more = []) => { if (wide === 0 || wide === 1) return fit([...usual(), ...more], backTo()); const had = wide, [a, b] = [0, 1].map(k => { wide = k; return framed(more); }); wide = had; return { d: Math.sqrt(a.d * b.d), mid: (a.mid + b.mid) / 2 }; }; // halfway is between the other two
+  const wanted = () => extra.length ? framed(extra.flatMap(around)) : base;
   let strayed = false, follow = () => {}; const onView = fn => { follow = fn; }; // strayed: it's being seen from somewhere else than last time, so the shed behind it has to be painted again as well
   function aim(c) {
     cam = c; eye = eyeAt(c.d); view = lookAt(eye, aimAt(), [0, 1, 0]);
@@ -983,7 +1017,7 @@ void main() {}`;
   function frame(w, h, r) {
     const same = size.w === w && size.h === h; tilt = seat; region = r; size = { w, h, dpr: (devicePixelRatio || 1) * Quality.k };
     const W = Math.round(w * size.dpr), H = Math.round(h * size.dpr); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-    base = fit(usual(), backTo()); setLight(); const to = { tilt, region, cam: wanted() }; if (going && same) { going.to = to; between(); } else { going = null; aim(to.cam); } redraw();
+    base = framed(); setLight(); const to = { tilt, region, cam: wanted() }; if (going && same) { going.to = to; between(); } else { going = null; aim(to.cam); } redraw();
   }
   let going = null; // on the way from one view to another: { from, to, e }, where e is how far, from 0 to 1
   function between() {
@@ -1023,7 +1057,7 @@ void main() {}`;
   // Where this is being seen from, for the shed to come in to: the eye, how far down it's looking, how long the lens is and where the middle of the view goes, in pixels.
   const outlook = () => ({ eye: [...eye], pitch: Math.asin((eye[1] - aimAt()[1]) / cam.d), f: region.h / 2 / Math.tan(FOV / 2), m: [region.x + region.w / 2, region.y + region.h / 2 + cam.mid * region.h / 2], w: size.w, h: size.h });
   function outlookOf(name, r, s, low) { // the same, for how a game would be seen if it were zoomed out in that part of a window
-    const had = [stage, region, size, tilt, wide, cam, eye]; [stage, region, size, tilt, wide] = [name, r, s, low, true]; cam = fit(usual(), backTo()); eye = eyeAt(cam.d); const o = outlook(); [stage, region, size, tilt, wide, cam, eye] = had; return o;
+    const had = [stage, region, size, tilt, wide, cam, eye]; [stage, region, size, tilt, wide] = [name, r, s, low, 1]; cam = fit(usual(), backTo()); eye = eyeAt(cam.d); const o = outlook(); [stage, region, size, tilt, wide, cam, eye] = had; return o;
   }
   let world = null, fade = [0, 0, 0, 0]; const setWorld = to => { world = to; redraw(); }; // world: the light on the shed's table, as { lit, way }
   const inWorld = ({ lit, way }, fn) => { const had = [sun, lightVP]; plain = lit; sun = V.norm(way); lightVP = mul(ortho(REACH(), 1, 60), lookAt(sun.map(x => x * 25), [0, 0, 0], [0, 0, -1])); fn(); plain = null; fade = [0, 0, 0, 0]; [sun, lightVP] = had; };
@@ -1121,8 +1155,8 @@ void main() {}`;
       if (u.uPiece) { gl.uniform4fv(u.uPiece, places(near)); gl.uniform1i(u.uPieces, places.n); }
     }
     gl.useProgram(sceneProg.p);
-    const top = LOOKS.table[style.table]; gl.uniform1i(sceneProg.u.uTable, top.id); gl.uniform3fv(sceneProg.u.uCloth, top.rgb || [0, 0, 0]); gl.uniform1i(sceneProg.u.uEdge, LOOKS.tablewood[style.tablewood].id); gl.uniform1f(sceneProg.u.uBare, plain ? 1 : 0); { const { x, z } = Shed.cloth, { hx, hz, half, K } = CARDTABLE; gl.uniform2f(sceneProg.u.uCloth_, ...(plain ? [x, z] : [(hx - half) * K, (hz - half) * K])); } gl.uniform1i(sceneProg.u.uRim, LOOKS.tray[game ? style[game[2]] : style.tray].id);
-    gl.uniform1i(sceneProg.u.uLetters, 2); gl.uniform1f(sceneProg.u.uLettered, stage === 'chess' && lettered ? 1 : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, lettersTex); gl.activeTexture(gl.TEXTURE0);
+    const top = LOOKS.table[style.table]; gl.uniform1i(sceneProg.u.uTable, top.id); gl.uniform3fv(sceneProg.u.uCloth, top.rgb || [0, 0, 0]); gl.uniform1i(sceneProg.u.uEdge, LOOKS.tablewood[style.tablewood].id); gl.uniform1f(sceneProg.u.uBare, plain ? 1 : 0); { const { x, z } = Shed.cloth, { hx, hz, half, BASE: K } = CARDTABLE; gl.uniform2f(sceneProg.u.uCloth_, ...(plain ? [x, z] : [(hx - half) * K, (hz - half) * K])); } gl.uniform1i(sceneProg.u.uRim, LOOKS.tray[game ? style[game[2]] : style.tray].id);
+    gl.uniform1i(sceneProg.u.uShed, 4); gl.uniform1f(sceneProg.u.uShedIn, shedTex ? 1 : 0); if (shedTex) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, shedTex); } gl.uniform1i(sceneProg.u.uLetters, 2); gl.uniform1f(sceneProg.u.uLettered, stage === 'chess' && lettered ? 1 : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, lettersTex); gl.activeTexture(gl.TEXTURE0);
     const scuffs = SCUFFS[stage] || []; gl.uniform1i(sceneProg.u.uScuffs, scuffs.length); if (scuffs.length) { gl.uniform4fv(sceneProg.u.uScuff, scuffs.flatMap(k => k.slice(0, 4))); gl.uniform1fv(sceneProg.u.uScuffTurn, scuffs.map(k => k[4])); }
     const s = sceneProg.u, board = game ? LOOKS[game[1]][style[game[1]]] : LOOKS.board[style.board];
     gl.uniform1i(s.uStage, game ? game[0] : 0); gl.uniform1i(s.uSelf, -1);
@@ -1325,9 +1359,9 @@ void main() {}`;
   function setLook(l) { look = { ...l }; setLight(); redraw(); }
   function setEvening(amount) { evening = amount; setLight(); redraw(); }
   function setWear(on) { wear = on; redraw(); }
-  function setStage(name) { stage = name; extra = []; going = null; setLight(); redraw(); } // call frame() afterwards
+  function setStage(name) { stage = name; CARDTABLE.K = CARDTABLE.BASE / (OF_REAL[name] || 1); extra = []; going = null; setLight(); redraw(); } // call frame() afterwards
   function setPieces(list) { pieces = list; if (gl) tidy(); redraw(); }
   function setHints(list) { hints = list; redraw(); }
 
-  return { dice, init, outlookOf, setWorld, onView, get corners() { return trayCorners(); }, setCarry, parts, ABOVE, boxAround, frame, include, onCloth, glide, setWide, get wide() { return wide; }, ballAt, setBalls, swinging, get tall() { return stage === 'sea' ? 1.05 : stage === 'four' ? 0.80 : 0.60; }, setLook, setView, setWear, setEvening, setStage, setPieces, setHints, setLetters, setSlide, hold, previews, portrait, boardPortrait, discPortrait, chessPortrait, fourPortrait, pegPortrait, dominoPortrait, gammonPortrait, scenePortrait, setGammon, setPegs, setBones, setPaper, manPictures, showcase, toScreen, fromScreen, fromScreenUp, redraw, animate, setColour, rest, outlook, setOut, setSheet, get changes() { return changes; } };
+  return { dice, init, outlookOf, setWorld, onView, get corners() { return trayCorners(); }, get edges() { return SCENES[stage]?.edges?.() || trayCorners(); }, /* edges: of the game as it is when it's been left out */ setCarry, onGame, parts, ABOVE, boxAround, frame, include, onCloth, glide, setWide, get wide() { return wide; }, ballAt, setBalls, swinging, get tall() { return Math.max(0.58, (SCENES[stage]?.tall || stage === 'sea' ? 1.05 : stage === 'four' ? 0.80 : 0.60) * (OF_REAL[stage] || 1)); }, setLook, setView, setWear, setEvening, setStage, setPieces, setHints, setLetters, setSlide, hold, previews, portrait, boardPortrait, discPortrait, chessPortrait, fourPortrait, pegPortrait, dominoPortrait, gammonPortrait, scenePortrait, setGammon, setPegs, setBones, setPaper, manPictures, showcase, toScreen, fromScreen, fromScreenUp, redraw, animate, setColour, rest, outlook, setOut, setSheet, get changes() { return changes; } };
 })();

@@ -86,7 +86,7 @@ const Letters = app => {
     const how = out >= 0 ? `${nameOf(out)} used up every letter${left ? `, and gains the ${many(left, 'point')} left on the other racks` : ''}.` : 'Everyone passed twice running.'; said = how; refresh(); await settle(420); await wait(700); if (here !== run) return; busy = false; refresh();
     const won = e.won; $('overTitle').textContent = won === -2 ? 'It’s a draw' : `${nameOf(won)} wins`; const top = s().best.map((b, p) => b && { ...b, p }).filter(Boolean).sort((a, b) => b.score - a.score)[0]; $('overNote').textContent = `${how} Everyone else loses what they had left.${top ? ` The best move was ${nameOf(top.p)}’s ${top.word}, for ${top.score}.` : ''}`.replace('running. Everyone else', 'running. Everyone') + Hints.note(data.games.at(-1), player);
     const order = g.ids.map((_, p) => p).sort((a, b) => (b === won) - (a === won) || s().scores[b] - s().scores[a]); $('overList').replaceChildren(...order.map(p => el('li', {}, counter(), el('span', { className: 'name', textContent: nameOf(p) }), el('span', { className: 'flag', textContent: e.left[p] ? `${e.left[p]} left over` : '' }), Hand.number(s().scores[p], 'lo' + p))));
-    Sound.win(); if (won >= 0 && !isCpu(won) || !people().length) confetti(220); $('overDialog').showModal(); refresh();
+    Sound.win(); if (won >= 0) confetti(220, g.ids[won]); $('overDialog').showModal(); refresh();
   }
 
   // ---- putting letters on the board ----

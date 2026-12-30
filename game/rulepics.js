@@ -124,13 +124,18 @@ const RulePics = (() => {
   // ---- cards and tiles ---- These use the games' own drawings of them, on a canvas.
   function sheet(w, h, paint, scale = 1) { const c = document.createElement('canvas'), k = 2; c.width = Math.round(w * scale * k); c.height = Math.round(h * scale * k); c.style.width = Math.round(w * scale) + 'px'; c.setAttribute('aria-hidden', 'true'); const x = c.getContext('2d'); x.scale(scale * k, scale * k); x.fillStyle = CLOTH; x.beginPath(); x.roundRect(0, 0, w, h, 7); x.fill(); paint(x); return c; }
   // Columns have spaces between them and the cards in each have commas: #,#,8S is two face down and the eight of spades. ? is an empty place, - is nothing,
-  // and / starts a row underneath. data-lit puts a light round some of them.
+  // and / starts a row underneath. data-lit puts a light round some of them. With data-heap, each row lies on the bottom half of the one above it, in the middle, and - is a gap.
   function cards(d) {
+    if (d.heap !== undefined) return heap(d);
     const K = 235, W = Cards.W * K, H = Cards.H * K, G = 9, rows = d.at.split('/').map(r => words(r).map(c => c.split(','))), step = l => l.reduce((a, c, i) => a + (i === l.length - 1 ? 0 : c === '#' ? 9 : 17), 0), high = r => H + Math.max(...r.map(step)), w = Math.max(...rows.map(r => r.length)) * (W + G) + G, h = rows.reduce((a, r) => a + high(r) + G + 4, G - 4), lit = words(d.lit);
     return sheet(w, h + 4, x => { let y = G; for (const r of rows) { r.forEach((l, i) => { let top = y; for (const c of l) { if (c !== '-') {
       x.save(); x.translate(G + i * (W + G) + W / 2, top + H / 2); x.scale(K, K); const k = 'SHDC'.indexOf(c[1]) * 13 + 'A23456789TJQK'.indexOf(c[0]);
       if (c === '?') { Cards.outline(x); x.strokeStyle = '#ffffff80'; x.lineWidth = 0.006; x.setLineDash([0.02, 0.014]); x.stroke(); } else { x.shadowColor = '#0008'; x.shadowBlur = 5; c === '#' ? Cards.back(x) : Cards.front(x, k); x.shadowColor = 'transparent'; Cards.outline(x); x.strokeStyle = '#0006'; x.lineWidth = 0.003; x.stroke(); if (lit.includes(c)) { x.strokeStyle = GOLD; x.lineWidth = 0.014; x.stroke(); } }
       x.restore(); } top += c === '#' ? 9 : 17; } }); y += high(r) + G + 4; } });
+  }
+  function heap(d) {
+    const K = 235, W = Cards.W * K, H = Cards.H * K, G = 9, DOWN = H * 0.56, rows = d.at.split('/').map(words), lit = words(d.lit), w = Math.max(...rows.map(r => r.length)) * (W + G) + G, h = H + (rows.length - 1) * DOWN + G * 2;
+    return sheet(w, h, x => rows.forEach((r, j) => r.forEach((c, i) => { if (c === '-') return; x.save(); x.translate(w / 2 + (i - (r.length - 1) / 2) * (W + G), G + H / 2 + j * DOWN); x.scale(K, K); x.shadowColor = '#0008'; x.shadowBlur = 5; Cards.front(x, 'SHDC'.indexOf(c[1]) * 13 + 'A23456789TJQK'.indexOf(c[0])); x.shadowColor = 'transparent'; Cards.outline(x); x.strokeStyle = lit.includes(c) ? GOLD : '#0006'; x.lineWidth = lit.includes(c) ? 0.014 : 0.003; x.stroke(); x.restore(); })));
   }
   let faces = null; // all of the mahjong tiles' pictures
   // A row of tiles by number, as in mahjong-rules.js, or [across, down, layer, number] with : between them for a heap, in half tiles. + after one lights it up.

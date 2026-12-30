@@ -158,7 +158,7 @@ const Draughts = app => {
     $('overNote').textContent = r.how + Hints.note(data.games.at(-1), player);
     const order = r.winner === LIGHT ? [LIGHT, DARK] : [DARK, LIGHT];
     $('overList').replaceChildren(...order.map(s => { const n = taken(s); return el('li', {}, counter(s), el('span', { className: 'name', textContent: nameOf(s) }), el('span', { className: 'flag plainFlag', textContent: n === 12 ? 'took all 12' : `took ${n}` })); }));
-    Sound.win(); if (r.winner && !isCpu(r.winner) || r.winner && isCpu(DARK) && isCpu(LIGHT)) confetti(220);
+    Sound.win(); if (r.winner) confetti(220, idOf(r.winner));
     $('overDialog').showModal();
   }
 

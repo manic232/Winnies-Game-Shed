@@ -13,6 +13,7 @@ const Spider = (() => {
 
   const home = () => HOME.map(v => Math.max(v, 27 * big * most) / big); // where it sits, in its own units
   let behind = null; // when it's behind the tree or the plant: the shape of that, to cut out of its picture (see veil in shed.js)
+  let ahead = []; // and what's in front of the wall when we're sitting at the table (see before in shed.js), which is cut out as well
   let corner = [0, 0], over = []; // over: what it can walk across that sticks out from the wall: [x, y, half its width, half its height, how far out]
   function init(c) { canvas = c; x = c.getContext('2d'); sit(); larder(); rest(rand(14, 28)); }
   function place(at) { if (at.join() === corner.join()) return; corner = at; if (canvas) { out ? recall() : sit(); larder(); } } // where the web is on the page
@@ -29,7 +30,7 @@ const Spider = (() => {
   const beatOf = (s, f) => ((s.beat + f.off) % 1 + 1) % 1; // where this leg is in its own stride: its foot's down until DOWN, and then in the air
   const belongs = (s, f, ahead, turned = 0) => { const a = s.a + turned + f.side * f.a; return [s.p[0] + Math.cos(s.a + turned / 2) * ahead + Math.cos(a) * f.r * f.reach, s.p[1] + Math.sin(s.a + turned / 2) * ahead + Math.sin(a) * f.r * f.reach]; };
   let self = fresh(0.8);
-  function sit() { over = []; behind = null; Shed.veil?.(null); show_(self); }
+  function sit() { over = []; ahead = []; behind = null; Shed.veil?.(null); show_(self); }
   // Close to the wall, as for darts, it's seen bigger than it is on the page, so its picture has to be finer.
   let nearer = 1; const measure = () => { const r = canvas.offsetWidth && canvas.getBoundingClientRect().width / canvas.offsetWidth; return r ? Math.max(1, Math.min(8 / Math.max(1, big * most), Math.ceil(r * 2 - 0.1) / 2)) : nearer; };
   function sharpen() { if (!canvas || canvas.hidden) return; const now = measure(); if (now === nearer) return; nearer = now; if (!out) show_(self); }
@@ -37,6 +38,7 @@ const Spider = (() => {
     const size = Math.round(S * big * most), k = devicePixelRatio * nearer, w = Math.round(size * k); if (canvas.width !== w) { canvas.width = canvas.height = w; canvas.style.width = canvas.style.height = size + 'px'; }
     const at = s.p.map(v => Math.round(v * big)), up = Math.max(0, ...over.filter(([a, b, w_, h]) => Math.abs(at[0] - a) < w_ + 12 * big * most && Math.abs(at[1] - b) < h + 12 * big * most).map(o => o[4]));
     canvas.style.transform = `translate3d(${corner[0] - at[0] - size / 2}px, ${corner[1] + at[1] - size / 2}px, ${3 + up}px) scaleX(-1)`; draw(s, k, [size / 2 / big - at[0] / big, size / 2 / big - at[1] / big]);
+    if (ahead.length) { x.save(); x.globalCompositeOperation = 'destination-out'; x.setTransform(k, 0, 0, k, (size / 2 - at[0]) * k, (size / 2 - at[1]) * k); x.globalAlpha = 1; x.fillStyle = '#000'; for (const o of ahead) { x.beginPath(); for (const p of o) x.lineTo(...p); x.fill(); } x.restore(); }
     if (behind) cut(k * big, [size / 2 / big - at[0] / big, size / 2 / big - at[1] / big], w);
   }
   function cut(k, off, w) { // three corners of its picture, and where those are in the picture of the tree, are enough to lay one over the other
@@ -62,11 +64,11 @@ const Spider = (() => {
   // ---- where it goes ----
   // The wall as squares, and whether there's room for it on each of them.
   const STEP = 0.2;
-  function chart() {
+  function chart(all = false) { // all: even where it's out of sight
     const { web, floor, left, solid, sees } = Shed.wall(), r = 0.20 * big * most, cols = Math.ceil((web[0] - left) / STEP), rows = Math.ceil((floor - web[1]) / STEP), at = i => [web[0] - (i % cols + 0.5) * STEP, web[1] + (Math.floor(i / cols) + 0.5) * STEP], n = cols * rows, clear = new Uint8Array(n);
     const inside = (o, x, y) => { let sign = 0; for (let i = 0; i < o.length; i++) { const [a, b] = o[i], [c, d] = o[(i + 1) % o.length], s = (c - a) * (y - b) - (d - b) * (x - a), l = Math.hypot(c - a, d - b) || 1; sign = i ? Math.min(sign, s / l * o.way) : s / l * o.way; } return sign > -r; }; // or near enough to it to touch
     for (const o of solid) { let a = 0; o.forEach(([x, y], i) => { const [c, d] = o[(i + 1) % o.length]; a += x * d - c * y; }); o.way = Math.sign(a) || 1; o.box = [0, 1].flatMap(k => [Math.min(...o.map(p => p[k])) - r, Math.max(...o.map(p => p[k])) + r]); }
-    for (let i = 0; i < n; i++) { const [x, y] = at(i); clear[i] = y < floor - r && x > left + r && sees(x, y, r) && !solid.some(o => x > o.box[0] && x < o.box[1] && y > o.box[2] && y < o.box[3] && inside(o, x, y)) ? 1 : 0; }
+    for (let i = 0; i < n; i++) { const [x, y] = at(i); clear[i] = y < floor - r && x > left + r && (all || sees(x, y, r)) && !solid.some(o => x > o.box[0] && x < o.box[1] && y > o.box[2] && y < o.box[3] && inside(o, x, y)) ? 1 : 0; }
     const cell = ([x, y]) => { let best = -1, least = 1e9; for (let i = 0; i < n; i++) if (clear[i]) { const [a, b] = at(i), d = (a - x) ** 2 + (b - y) ** 2; if (d < least) { least = d; best = i; } } return best; }; // the nearest one with room
     function from(start) { // how far it is to everywhere it can get to from there, and the way
       const far = new Float32Array(n).fill(-1), back = new Int32Array(n).fill(-1); let edge = [start]; if (start < 0) return { far, back }; far[start] = 0;
@@ -77,35 +79,55 @@ const Spider = (() => {
     function route(a, b) { // the corners it turns on the way from one to the other
       const { far, back } = from(a); if (b < 0 || far[b] < 0) return []; const way = [b]; while (way[0] !== a) way.unshift(back[way[0]]); const out_ = []; let i = 0; while (i < way.length - 1) { let j = Math.min(way.length - 1, i + 22); while (j > i + 1 && !open(way[i], way[j])) j--; out_.push(way[j]); i = j; } return out_;
     }
-    return { n, at, cell, from, route, own: ([x, y]) => [(web[0] - x) * 100 / big, (y - web[1]) * 100 / big], web };
+    return { n, at, clear, cell, from, route, own: ([x, y]) => [(web[0] - x) * 100 / big, (y - web[1]) * 100 / big], web };
   }
   // Most of the time it only looks round near its web. Sometimes it goes further, and once in a while as far as it can get.
+  // It can be told where to go instead. WALKS: the places it calls at, as [how far along the wall from the left end, how far down it], from 0 to 1, or round the dartboard.
+  const WALKS = { board: ([x, y, r]) => [[x + 1.25 * r, y - 0.9 * r], [x + 1.2 * r, y + 0.6 * r], [x, y + 1.3 * r], [x + 1.25 * r, y]], left: (b, at) => [at(0.02, 0.04), at(0.02, 0.35), at(0.10, 0.62), at(0.04, 0.97)], bottom: (b, at) => [at(0.04, 0.97), at(0.30, 0.97), at(0.62, 0.97), at(0.97, 0.97)] };
   function outing(kind = Math.random()) {
-    const map = chart(), start = map.cell([map.web[0] - home()[0] * big / 100, map.web[1] + home()[1] * big / 100]), { far } = map.from(start), [lo, hi] = kind < 0.60 ? [0.5, 3.6] : kind < 0.82 ? [3.2, 8] : [8, 99], all = [...far.keys()].filter(i => far[i] > 0.4); if (!all.length) return null;
+    const told = WALKS[kind], map = chart(), start = map.cell([map.web[0] - home()[0] * big / 100, map.web[1] + home()[1] * big / 100]), { far } = map.from(start), [lo, hi] = kind < 0.60 ? [0.5, 3.6] : kind < 0.82 ? [3.2, 8] : [8, 99], all = [...far.keys()].filter(i => far[i] > 0.4); if (!all.length) return null;
     const most = Math.max(...all.map(i => far[i])), pick = list => list[Math.floor(rand(0, list.length))], some = (a, b) => { const list = all.filter(i => far[i] >= Math.min(a, most * 0.7) && far[i] <= b); return pick(list.length ? list : all); }, by = (i, r) => { const [x, y] = map.at(i), list = all.filter(j => { const [a, b] = map.at(j); return Math.hypot(a - x, b - y) < r; }); return pick(list); };
-    const visits = [some(lo, hi)]; for (let k = Math.floor(rand(hi > 9 ? 1 : 0, 3.9)); k > 0; k--) visits.push(hi < 4 || Math.random() < 0.3 ? some(lo, hi) : by(visits.at(-1), 2.4)); visits.push(some(0.4, 1.4));
+    const visits = []; if (told) { const { web, floor, left, board } = Shed.wall(); visits.push(...told(board, (a, b) => [left + (web[0] - left) * a, web[1] + (floor - web[1]) * b]).map(p => { let best = start, least = 1e9; for (const i of all) { const [x, y] = map.at(i), d = Math.hypot(x - p[0], y - p[1]); if (d < least) { least = d; best = i; } } return best; })); } else visits.push(some(lo, hi)); if (!told) for (let k = Math.floor(rand(hi > 9 ? 1 : 0, 3.9)); k > 0; k--) visits.push(hi < 4 || Math.random() < 0.3 ? some(lo, hi) : by(visits.at(-1), 2.4)); if (!told) visits.push(some(0.4, 1.4));
     const stops = []; let here = start; for (const i of visits) { const way = map.route(here, i); if (!way.length) continue; way.forEach((c, k) => { const p = map.own(map.at(c)), last = k === way.length - 1; stops.push({ p: last ? p : p.map(v => v + rand(-5, 5)), stay: last ? Math.random() < 0.3 ? rand(3, 9) : rand(0.8, 3.2) : 0 }); }); here = i; }
     const own = ([x, y, w, h], up) => [(map.web[0] - x) * 100, (y - map.web[1]) * 100, w * 100, h * 100, up]; over = Shed.wall().high.map(([r, up]) => own(r, up)); stops.push(...map.route(here, start).slice(0, -1).map(c => ({ p: map.own(map.at(c)), stay: 0 })), { p: home(), stay: 0 }); return stops;
   }
 
-  function go(kind) {
-    const stops = outing(kind); if (!stops) return rest(rand(45, 110)); out = true; called = false; const s = self;
+  let stops = [], hop = null, sulking = false; // where it's off to next; the jump it's making, or about to; and whether it's had a fright, so it runs straight home and won't come out again for a good while
+  function go(kind) { if (out) return; const way = outing(kind); if (!way) return rest(rand(45, 110)); stops = way; roam(); }
+  function roam() {
+    out = true; called = false; const s = self;
     let last = performance.now(); const end = last + 300000;
     const step = now => {
       const dt = Math.min(0.04, (now - last) / 1000); last = now;
-      if (!free() || called || now > end || !stops.length) { if (Math.hypot(s.p[0] - home()[0], s.p[1] - home()[1]) > 12) self = fresh(0.8); sit(); out = false; rest(rand(45, 110)); return; } // if it's interrupted, it's back home by the time you look
-      walk(s, stops, dt); behind = Shed.veil(s.p.map((v, i) => i ? v * big / 100 : -v * big / 100), 0.62 * big * most); show_(s); requestAnimationFrame(step);
+      if (!free() || called || now > end || !stops.length) { if (Math.hypot(s.p[0] - home()[0], s.p[1] - home()[1]) > 12) self = fresh(0.8); hop = null; sit(); out = false; rest(sulking ? rand(240, 420) : rand(45, 110)); sulking = false; return; } // if it's interrupted, it's back home by the time you look
+      if (hop) leap(s, dt); else walk(s, stops, dt); behind = Shed.veil(s.p.map((v, i) => i ? v * big / 100 : -v * big / 100), 0.62 * big * most); ahead = Shed.before(); show_(s); requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   }
 
+  // A dart's on its way to this place on the wall, or it's just gone in there (`landed`). If it would have hit the spider, that stops dead and then jumps clear just before it lands, so it never does. One that lands close by makes it jump as well. Either way it runs for home.
+  const HIT = 44, CLOSE = 78, CLEAR = 54; // how near the dart has to be for each of those, and how far off it is after its jump
+  function startle(at, landed) {
+    if (!canvas || !free() || hop || sulking && landed) return; const s = self, p = at.map(v => v / big), d = Math.hypot(p[0] - s.p[0], p[1] - s.p[1]); if (d > (landed ? CLOSE : HIT)) return;
+    const map = chart(true), far = q => Math.hypot(q[0] - p[0], q[1] - p[1]), from = q => Math.hypot(q[0] - s.p[0], q[1] - s.p[1]); let best = null, least = 1e9;
+    for (let i = 0; i < map.n; i++) { if (!map.clear[i]) continue; const q = map.own(map.at(i)), l = from(q); if (l > 130 || l < 14 || far(q) < Math.max(CLEAR, d)) continue; const c = l + rand(0, 12) + (q[0] > s.p[0] + 6 ? 30 : 0); /* towards home if it can, so it needn't run back past the dart */ if (c < least) { least = c; best = q; } }
+    sulking = true; s.v = s.w = 0; hop = { from: [...s.p], to: best || [...s.p], t: 0, wait: landed ? 0.05 : 0.11, long: 0.10, after: 0.16, feet: s.feet.map(f => [...f.at]) };
+    const start = map.cell([map.web[0] - hop.to[0] * big / 100, map.web[1] + hop.to[1] * big / 100]), end = map.cell([map.web[0] - home()[0] * big / 100, map.web[1] + home()[1] * big / 100]); stops = [...map.route(start, end).slice(0, -1).map(c => ({ p: map.own(map.at(c)), stay: 0 })), { p: home(), stay: 0 }];
+    if (!out) { clearTimeout(timer); roam(); }
+  }
+  function leap(s, dt) { // it's still for a moment, then all its feet leave the wall at once, and it's still again where it comes down
+    hop.t += dt; const e = Math.max(0, Math.min(1, (hop.t - hop.wait) / hop.long)), k = e * (2 - e); s.p = hop.from.map((v, i) => v + (hop.to[i] - v) * k);
+    s.feet.forEach((f, i) => { const to = belongs(s, f, 0); if (e > 0) f.at = hop.feet[i].map((v, j) => v + (to[j] - v) * k); f.lift = 9 * Math.sin(Math.PI * e); f.t = 1; });
+    if (hop.t > hop.wait + hop.long + hop.after) { hop = null; s.want = s.v = 0; s.hold = 0; }
+  }
+
   function walk(s, stops, dt) {
     const was = s.a, [tx, ty] = stops[0].p, dx = tx - s.p[0], dy = ty - s.p[1];
-    if (Math.hypot(dx, dy) < (stops[0].stay ? 9 : stops.length > 1 ? 14 : 9)) { const { stay } = stops.shift(); if (stay || !stops.length) { s.want = 0; s.hold = stay; } }
-    s.hold -= dt;
+    if (Math.hypot(dx, dy) < (stops[0].stay ? 9 : stops.length > 1 ? sulking ? 20 : 14 : 9)) { const { stay } = stops.shift(); if (stay || !stops.length) { s.want = 0; s.hold = stay; } }
+    s.hold -= dt; if (sulking && stops.length) { s.want = 235; s.hold = 1; } // it doesn't stop for anything
     if (s.hold < 0) { const go_ = s.want === 0 || !stops.length; s.want = go_ ? rand(58, 105) : 0; s.hold = go_ ? rand(0.5, 2.2) : Math.random() < 0.12 ? rand(1.5, 4.5) : rand(0.15, 1.0); } // it runs, stops, and runs on
     s.v += (s.want - s.v) * Math.min(1, dt * 14);
-    const off = Math.atan2(dy, dx) - s.a, bend = Math.atan2(Math.sin(off), Math.cos(off)); s.a += Math.max(-3.4, Math.min(3.4, bend * 5)) * dt * Math.min(1, s.v / 45);
+    const off = Math.atan2(dy, dx) - s.a, bend = Math.atan2(Math.sin(off), Math.cos(off)); s.a += (sulking ? Math.max(-14, Math.min(14, bend * 14)) : Math.max(-3.4, Math.min(3.4, bend * 5))) * dt * Math.min(1, s.v / 45);
     const slow = Math.max(0.25, Math.cos(Math.max(-1.4, Math.min(1.4, bend)))); s.p[0] += Math.cos(s.a) * s.v * slow * dt; s.p[1] += Math.sin(s.a) * s.v * slow * dt;
     s.w = (s.a - was) / (dt || 1); // how fast it's turning
     s.tail += Math.atan2(Math.sin(s.a - s.tail), Math.cos(s.a - s.tail)) * Math.min(1, dt * 9);
@@ -155,5 +177,5 @@ const Spider = (() => {
   function setWeb(on, size = webBig) { web = on; if (size.join() !== webBig.join() || document.getElementById('flies')?.hidden === on) { webBig = size; larder(); } } // the flies go when the web does, but the spider stays
 
   function setSize(long, wide = long) { if (long === big && wide / long === slim) return; big = long; slim = wide / long; most = Math.max(1, slim); self = fresh(0.8); if (canvas && !out) sit(); }
-  return { init, go, show, setWeb, putAway, setSize, place, recall, sharpen, home, get size() { return big * most; }, setEvening(v, dark = 0) { evening = v; gloom = dark; if (canvas && !out) sit(); if (canvas) larder(); }, get out() { return out; } };
+  return { init, go, startle, show, setWeb, putAway, setSize, place, recall, sharpen, home, get size() { return big * most; }, setEvening(v, dark = 0) { evening = v; gloom = dark; if (canvas && !out) sit(); if (canvas) larder(); }, get out() { return out; } };
 })();

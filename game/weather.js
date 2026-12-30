@@ -22,7 +22,7 @@ const Weather = (() => {
 
   // How hard it's coming down, from 0 to 1. It goes by the clock and not by what's been drawn, so it carries on while you're sitting at a game and can't see the window, and the sound can go by it as well.
   let from = 0, since = 0; const amount = (ahead = 0) => held ? from : Math.max(0, Math.min(1, from + (want ? 1 : -1) * ((performance.now() - since) / 1000 + ahead) / EASE)), head = to => { from = amount(); since = performance.now(); want = to; }; // head: which way it's going from now on. ahead: in how many seconds from now
-  function init(c, changed) { canvas = c; x = c.getContext('2d'); tell = changed; Life.init(wake, () => evening > 0.15 || kind === 'rain' && amount() > 0.15); if (mode === 'wet') start(); else if (!mode && Math.random() < 0.16) start(any(1, 6)); else timer = after(start, mode ? Infinity : any(6, 35) * MINUTE); }
+  function init(c, changed) { canvas = c; x = c.getContext('2d'); tell = changed; Life.init(wake, () => evening > 0.15 || kind === 'rain' && amount() > 0.15, () => evening); if (mode === 'wet') start(); else if (!mode && Math.random() < 0.16) start(any(1, 6)); else timer = after(start, mode ? Infinity : any(6, 35) * MINUTE); }
   // Like setTimeout, but it can be made to wait: while you're customising the shed, the weather stays just as it is.
   let held = false; const jobs = new Set(), run = j => { if (j.left < 1e9) { j.at = performance.now(); j.id = setTimeout(() => { jobs.delete(j); j.f(); }, j.left); } };
   function after(f, ms) { const j = { f, left: ms, at: 0, id: 0 }; jobs.add(j); if (!held) run(j); return j; }
@@ -92,16 +92,18 @@ const Weather = (() => {
     });
   }
 
-  const lit = () => !calm.matches && glass.outlook && evening > 0.6 && Daylight.special() === 'bonfire'; // when there are fireworks
+  const lit = () => !calm.matches && glass.outlook && evening > 0.6 && (Daylight.special() === 'bonfire' || newYear() > 0 && newYear() < 900), newYear = () => Daylight.newYear(); // when there are fireworks: all evening on Bonfire Night, and for a quarter of an hour from midnight on New Year's Eve
   const part = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }; // the same for each drop every time
+  const within = (p, q, r) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > r !== p[j][1] > r && q < (p[j][0] - p[i][0]) * (r - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
+  const clear = (q, r) => { const k = devicePixelRatio * Shed.zoom * Quality.k; [q, r] = [q / k + glass.at[0], r / k + glass.at[1]]; return glass.panes.every(p => within(p, q, r)) && !glass.holes.some(p => within(p, q, r)); }; // whether you can see a dot of the picture we're drawing, with nothing in front of it
   function draw(t, dt) {
     const { w, h, panes, holes } = glass, k = devicePixelRatio * Shed.zoom * Quality.k, size = h / 330, dim = 1 - 0.45 * evening;
     x.setTransform(k, 0, 0, k, -glass.at[0] * k, -glass.at[1] * k); x.clearRect(0, 0, w, h); const show = lit(), alive = Life.moving && !!glass.outlook; if (!show && !alive && !level && !beads.length && !flakes.some(f => f.on)) return; x.save();
     for (const p of panes) { x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.clip(); }
     for (const p of holes) { x.beginPath(); x.rect(-9, -9, w + 18, h + 18); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.clip('evenodd'); }
-    if (show) Festive.fireworks(x, w, h, glass.outlook, Village.front(), dt);
+    if (show) Festive.fireworks(x, w, h, glass.outlook, Village.front(), dt, Daylight.special() === 'bonfire' ? 1 : newYear() < 300 ? 2.2 : 1.3);
     if (glass.outlook) { x.save(); lean(x); }
-    if (alive) Life.draw(x, glass.outlook, evening, t, dt, kind === 'rain' && level > 0.15, calm.matches);
+    if (alive) Life.draw(x, glass.outlook, evening, t, dt, kind === 'rain' && level > 0.15, calm.matches, clear);
     const o = glass.outlook, X = v => o.x + v * o.k, Y = v => o.y + v * o.k, night = evening > 0.5, whole = !!o?.whole, [l_, t_, r_, b_] = o ? seen_() : [0, 0, w, h], top = o && !whole ? (t_ - o.y) / o.k : 0;
     if (o && level > 0) { // it hangs like a mist in front of the hills, and thins out towards us
       const g = x.createLinearGradient(0, Y(top), 0, Y(690)), c = night ? (kind === 'snow' ? '120, 134, 160' : '58, 68, 88') : kind === 'snow' ? '232, 237, 243' : '150, 160, 171', a = level * (0.35 + 0.65 * hard) * (kind === 'snow' ? 0.62 : 0.60) * (night ? 0.45 : 1); for (const [t, k] of [[0, 0.45], [0.52, 1], [0.66, 0.70], [1, 0.10]]) g.addColorStop(t, `rgba(${c}, ${a * k})`); x.fillStyle = g; x.fillRect(l_, t_, r_ - l_, b_ - t_);

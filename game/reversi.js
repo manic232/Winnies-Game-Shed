@@ -106,7 +106,7 @@ const Reversi = app => {
     over = true; busy = false; note = ''; refresh();
     $('overTitle').textContent = r.winner ? `${nameOf(r.winner)} wins` : 'It’s a draw'; $('overNote').textContent = r.how + Hints.note(data.games.at(-1), player);
     $('overList').replaceChildren(...(r.winner === LIGHT ? [LIGHT, DARK] : [DARK, LIGHT]).map(s => el('li', {}, counter(s), el('span', { className: 'name', textContent: nameOf(s) }), el('span', { className: 'flag plainFlag', textContent: `${r.count[s === DARK ? 0 : 1]} discs` }))));
-    Sound.win(); if (r.winner && (!isCpu(r.winner) || isCpu(DARK) && isCpu(LIGHT))) confetti(220);
+    Sound.win(); if (r.winner) confetti(220, idOf(r.winner));
     $('overDialog').showModal();
   }
 

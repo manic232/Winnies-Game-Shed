@@ -8,7 +8,8 @@ Games.add('hanoi', {
   looks: ({ solid }) => ({ hanoibase: solid, hanoidiscs: solid, hanoiothers: solid }), first: { hanoibase: 'walnut', hanoidiscs: 'maple', hanoiothers: 'mahogany' },
   hint: 'hanoiClue',
   undo: ['undoHanoi', 'Lets you take moves back, one at a time, right to the start.'],
-  defaults: { hanoiShow: false },
+  // hanoiDiscs is how many you chose last, which is how many are on the windowsill, unless there's a game under way
+  defaults: { hanoiShow: false, hanoiDiscs: 8 },
   setup: [{ key: 'hanoiShow', called: 'Show where a disc can go', says: 'Lights up the posts that the disc you’ve picked up is allowed on.', live: true }],
   toolbar: `
     <button type="button" id="hanoiAgain" class="go" hidden>Play again</button>
@@ -24,7 +25,7 @@ Games.add('hanoi', {
   <div class="beside">
     <figure data-pic="hanoi" data-at="87654321//"><figcaption>The start, with all eight discs on the left post.</figcaption></figure>
     <ul>
-      <li>There are three posts, and eight discs of different sizes.</li>
+      <li>There are three posts, and up to eight discs of different sizes. You choose how many when you start, from three to all eight. Fewer is easier, and leaves out the biggest ones.</li>
       <li>They start as a tower on the left post, with the biggest at the bottom and the smallest on top.</li>
     </ul>
   </div>
@@ -40,16 +41,16 @@ Games.add('hanoi', {
   <div class="beside">
     <figure data-pic="hanoi" data-at="//87654321"><figcaption>Solved. The middle post would have done just as well.</figcaption></figure>
     <ul>
-      <li>You’ve solved it when all eight discs are on the middle post, or all eight are on the right one.</li>
+      <li>You’ve solved it when all the discs are on the middle post, or all of them are on the right one.</li>
       <li>It can always be done, however muddled it gets.</li>
-      <li>The fewest moves it can take is 255. Your best score is the fewest you’ve ever needed.</li>
+      <li>The fewest moves it can take is 255 with eight discs, 127 with seven, 63 with six, 31 with five, 15 with four and 7 with three. Your best score is the fewest you’ve ever needed with that many.</li>
     </ul>
   </div>
 
   <h3>Tips</h3>
   <ul>
-    <li>Think about the biggest disc first. It can only move when the other seven are all together on one post, so work towards that.</li>
-    <li>The same goes for those seven, and then the six on top of them, and so on. Every tower is a smaller tower on top of one more disc.</li>
+    <li>Think about the biggest disc first. It can only move when all the others are together on one post, so work towards that.</li>
+    <li>The same goes for the next biggest, and the one on top of that, and so on. Every tower is a smaller tower on top of one more disc.</li>
     <li>Practise on the top of the tower. Moving the top two discs takes 3 moves, the top three take 7, and the top four take 15.</li>
     <li>If you’re doing it in the fewest moves, the smallest disc moves every other turn, and it always goes round the posts in the same direction.</li>
   </ul>

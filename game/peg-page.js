@@ -4,7 +4,7 @@ Games.add('peg', {
   make: app => Pegs(app),
   table: [0, 'board', 'frame'],
   above: true,
-  facts: ['1', '6+', '10'], cover: c => Table3D.pegPortrait(c),
+  facts: ['1', '6+', '10'], box: [0.87, 0.77], cover: c => Table3D.pegPortrait(c),
   parts: ['pegboard', 'pegs', 'table', 'tablewood'], styles: { pegboard: 'Board', pegs: 'Pegs' },
   hint: 'pegClue',
   undo: ['undoPeg', 'Lets you take back your jumps, one at a time, right to the start.'],

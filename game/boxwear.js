@@ -34,5 +34,11 @@ const BoxWear = (() => {
   }
   // Puts it on a box's front. style.css only shows it on a used one.
   function dress(card, name) { if (card.querySelector('.wear')) return; card.append(paint(name)); card.style.setProperty('--knocked', outline(name)); }
-  return { dress, cuts };
+  // Where darts have been in the front of it, as [{ x, y }]: holes, r of the box's width across the middle. They're on the lid as well when it's taken off the shelf.
+  function pierce(card, holes, r) {
+    const N = 1024, key = holes.length ? [r, ...holes.flatMap(h => [h.x, h.y])].join() : ''; let c = card.querySelector('.holes'); if ((c?.dataset.n || '') === key) return; if (!key) return c.remove();
+    if (!c) { c = document.createElement('canvas'); c.className = 'holes'; c.setAttribute('aria-hidden', 'true'); card.append(c); } c.width = c.height = N; c.dataset.n = key; const x = c.getContext('2d'); x.fillStyle = 'rgb(3, 2, 2)';
+    for (const h of holes) { const a = h.x * 97, b = h.y * 131; x.beginPath(); for (let i = 0; i < 28; i++) { const t = i / 28 * 6.2832, k = r * N * (1 + 0.09 * Math.sin(t * 2 + a) + 0.05 * Math.sin(t * 5 + b)); x.lineTo((h.x + 1) / 2 * N + Math.cos(t) * k, (h.y + 1) / 2 * N + Math.sin(t) * k); } x.fill(); }
+  }
+  return { dress, cuts, pierce };
 })();

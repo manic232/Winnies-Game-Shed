@@ -29,7 +29,7 @@ const Unbox = (() => {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="0 0 ${w} ${w}"><foreignObject width="${w}" height="${w}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${w}px;height:${w}px;overflow:hidden">${words}</div></foreignObject></svg>`;
       const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await Promise.race([img.decode(), new Promise((_, no) => setTimeout(no, 400, 'too slow'))]); x.drawImage(img, 0, 0, n, n);
     } catch (e) { console.warn('No words for the lid', e); }
-    return c;
+    const holes = card.querySelector('.holes'); if (holes) x.drawImage(holes, 0, 0, n, n); return c;
   }
   const put = (rack, p, q, size, ink, extra) => ({ p: [p[0], TABLE_Y + p[1], p[2]], q, size, rack: `${now.name} ${now.box.half} ${rack}`, ink, seed: 3, over: true, half: now.box.half, high: now.box.tall, ...extra });
   function pieces(under, top) { // each is [place, turn, size], or nothing if it's gone

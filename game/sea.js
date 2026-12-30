@@ -115,7 +115,7 @@ const Sea = app => {
     const here = run, r = data.games.at(-1), w = r.winner; refresh(); await wait(r.resigned ? 300 : 900); if (here !== run) return; busy = false; told = false; seen = true; lay(); // everything can be seen now
     $('overTitle').textContent = `${nameOf(w)} wins`; $('overNote').textContent = r.resigned ? `${nameOf(other(w))} resigned.` : `${nameOf(w)} sank the whole fleet in ${plural(r.shots[w], 'shot')}, with ${plural(r.left, 'ship')} still afloat.`; $('overNote').textContent += Hints.note(r, player);
     $('overList').replaceChildren(...[w, other(w)].map(s => el('li', {}, counter(), el('span', { className: 'name', textContent: nameOf(s) }), el('span', { className: 'flag plainFlag', textContent: r.shots[s] ? `${plural(r.hits[s], 'hit')} from ${plural(r.shots[s], 'shot')}` : 'No shots' }))));
-    Sound.win(); if (!isCpu(w) || !people().length) confetti(220); $('overDialog').showModal(); refresh();
+    Sound.win(); confetti(220, g.ids[w]); $('overDialog').showModal(); refresh();
   }
 
   // ---- pointing, clicking and dragging ----
@@ -123,7 +123,7 @@ const Sea = app => {
   addEventListener('pointerdown', e => { if (!active || !placing() || e.target.closest?.('button:not([data-for=sea]), a, input, select, dialog, #bar')) return; if (e.button || held) return; const p = pointAt(e), i = shipUnder(e); if (i >= 0) press = { i, id: e.pointerId, x: e.clientX, y: e.clientY, grip: gripOf(i, e), p }; });
   addEventListener('mousedown', e => { if (!active || !held || e.button !== 1 && e.button !== 2 || e.target.closest?.('dialog, #bar')) return; e.preventDefault(); turnRound(); }); // this one's sent even when the left button's down already, and stopping it stops the page scrolling by itself
   addEventListener('contextmenu', e => { if (active && g?.phase === 'place' && !over) e.preventDefault(); });
-  addEventListener('wheel', e => { if (active && held && Date.now() - (held.wheel || 0) > 180) { held.wheel = Date.now(); turnRound(e.deltaY < 0 ? -1 : 1); } }, { passive: true });
+  addEventListener('wheel', e => { if (!active || !held) return; e.turning = true; /* so it doesn't zoom as well */ if (Date.now() - (held.wheel || 0) > 180) { held.wheel = Date.now(); turnRound(e.deltaY < 0 ? -1 : 1); } }, { passive: true, capture: true });
   addEventListener('pointermove', e => {
     if (!active) return; if (press && e.pointerId === press.id && !press.live && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) { press.live = true; pick(press.i, press.grip, press.p); document.body.classList.add('dragging'); }
     if (held) { held.point = pointAt(e); held.over = B.under(...held.point); const at = landing(held), was = held.at; held.at = at; hold(); if (at !== was && note) { note = ''; refresh(); } }

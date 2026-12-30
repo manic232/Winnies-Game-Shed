@@ -66,5 +66,5 @@ const KlondikeRules = (() => {
     const { from, to } = m; if (m.flip) g.down[from.pile]++; const l = (to.home !== undefined ? g.homes[to.home] : g.piles[to.pile]).splice(-m.n); (from.waste ? g.waste : from.home !== undefined ? g.homes[from.home] : g.piles[from.pile]).push(...l);
   }
   const home = g => g.homes.reduce((a, l) => a + l.length, 0);
-  return { rank, suit, red, goes, deal, cards, bar, move, covered, uncover, turn, undo, home, hint, think: E.think, ponder: E.ponder };
+  return { ALL: 52, rank, suit, red, goes, deal, cards, bar, move, covered, uncover, turn, undo, home, hint, think: E.think, ponder: E.ponder };
 })();

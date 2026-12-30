@@ -8,7 +8,7 @@ const Dots = app => {
 
   // ids: who's playing, in order; size; first: which of them started; moves: the lines, in the order they were drawn. All the rest follows from those.
   let g = data.current, now = null, over = false, active = false, run = 0, note = '';
-  let inHand = -1; // whose pencil is drawing, or still on its way out, so it isn't lying on the table as well
+  let mouse = null; // where the mouse is, while it's over the sheet
   let pending = 0, chain = Promise.resolve(); // lines still to be drawn: you can choose the next one while the pencil catches up
   let hover = -1, thinking = 0, cursor = null;
 
@@ -25,7 +25,7 @@ const Dots = app => {
   // ---- everyone's pencil, and the letters they put in their boxes ----
   const LEAD = '#3d4046', PENCILS = { red: '#c22a24', orange: '#d9640f', yellow: '#b98a00', green: '#1f7f3c', teal: '#0b7f83', blue: '#2257b5', purple: '#6f3aa5', pink: '#cf3f83', ivory: '#85552c', black: '#26272d' };
   const NAMES = { red: 'Red', orange: 'Orange', yellow: 'Gold', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink', ivory: 'Brown', black: 'Black' };
-  const wish = id => { const k = set.dotPencils[id] || player(id).colour; return PENCILS[k] ? k : 'red'; }; // the pencil they've picked, or the one nearest to their own colour
+  const FIRST = ['red', 'blue', 'green', 'ivory'], wish = (id, t = 0) => PENCILS[set.dotPencils[id]] ? set.dotPencils[id] : FIRST[t] || 'red'; // the pencil they've picked, or the usual one for where they're sitting
   const { held, picks } = app.shareOut({ kinds: PENCILS, key: 'dotPencils', wish, name: k => NAMES[k], draw: k => mark(PENCILS[k], ''), taken: 'this one', whose: 'pencil', look: 'pencils', changed: () => refresh() });
   const ink = t => set.dotColours ? PENCILS[held(g.ids)[t]] : LEAD;
   const pencils = (...a) => set.dotColours ? picks(...a) : [el('p', { className: 'note', textContent: 'You’re all sharing an ordinary pencil. To pick colours, turn on Coloured pencils in Settings.' })];
@@ -42,7 +42,8 @@ const Dots = app => {
   }
 
   // ---- where the sheet lies ---- It's a real page, with buttons and drawing on it, slanted to lie on the table in the 3D picture. All its sizes are in hundredths of a box.
-  const HEAD = 78, MARGIN = 15; let S = 0, flat_ = null, way = null, back = null; // S: how many dots of the screen a box takes up when it isn't slanted; flat_: where the sheet's drawing is on the page; way and back: from a place on the page to one on the screen, and the other way
+  const HEAD = 78, MARGIN = 15; let S = 0, flat_ = null, way = null, back = null, sized = 0; // S: how many dots of the screen a box takes up when it isn't slanted; flat_: where the sheet's drawing is on the page; way and back: from a place on the page to one on the screen, and the other way; sized: what S was for those
+  const BIG = 1.2; // how big the pencils are, beside the paper
   function page() { // how big it is, on the page and on the table
     const P = plan(), w = P.C * 100 + EDGE * 2 + MARGIN * 2, h = P.R * 100 + EDGE * 2 + HEAD + MARGIN, k = Math.min(1.62, 13.4 / w * 100, 10.6 / h * 100) / 100; return { w, h, k, W: w * k, H: h * k, z: 0.45, turn: 0.022 };
   }
@@ -51,14 +52,15 @@ const Dots = app => {
     if (!active || !g || !sheet || !app.hasGL() || !S) return; const p = page(), [a, b, c, e] = [[0, 0], [1, 0], [1, 1], [0, 1]].map(v => Table3D.toScreen(corner(...v))), X = p.w * S / 100, Y = p.h * S / 100;
     const sx = a[0] - b[0] + c[0] - e[0], sy = a[1] - b[1] + c[1] - e[1], x1 = b[0] - c[0], x2 = e[0] - c[0], y1 = b[1] - c[1], y2 = e[1] - c[1], n = x1 * y2 - x2 * y1, u = (sx * y2 - x2 * sy) / n, v = (x1 * sy - sx * y1) / n;
     const m = way = [(b[0] - a[0] + u * b[0]) / X, (e[0] - a[0] + v * e[0]) / Y, a[0], (b[1] - a[1] + u * b[1]) / X, (e[1] - a[1] + v * e[1]) / Y, a[1], u / X, v / Y, 1], cut = (i, j, k, l) => m[i] * m[l] - m[j] * m[k];
-    back = [cut(4, 5, 7, 8), -cut(1, 2, 7, 8), cut(1, 2, 4, 5), -cut(3, 5, 6, 8), cut(0, 2, 6, 8), -cut(0, 2, 3, 5), cut(3, 4, 6, 7), -cut(0, 1, 6, 7), cut(0, 1, 3, 4)];
-    $('page').style.transform = `matrix3d(${[m[0], m[3], 0, m[6], m[1], m[4], 0, m[7], 0, 0, 1, 0, m[2], m[5], 0, 1].map(q => q.toFixed(10)).join()})`; Hand.size(Math.max(0.42, Math.min(1.15, Math.hypot(b[0] - a[0], b[1] - a[1]) / p.w * 100 / 112)));
+    const was = back, k = S / (sized || S); sized = S; back = [cut(4, 5, 7, 8), -cut(1, 2, 7, 8), cut(1, 2, 4, 5), -cut(3, 5, 6, 8), cut(0, 2, 6, 8), -cut(0, 2, 3, 5), cut(3, 4, 6, 7), -cut(0, 1, 6, 7), cut(0, 1, 3, 4)];
+    $('page').style.transform = `matrix3d(${[m[0], m[3], 0, m[6], m[1], m[4], 0, m[7], 0, 0, 1, 0, m[2], m[5], 0, 1].map(q => q.toFixed(10)).join()})`; Hand.size(BIG * Math.max(0.42, Math.min(1.15, Math.hypot(b[0] - a[0], b[1] - a[1]) / p.w * 100 / 112)));
+    if (was && !(mouse && canPlay() && !pending)) Hand.shift((x, y) => { const [a, b] = through(was, x, y); return through(way, a * k, b * k); }); // it's still over the same place on the sheet, unless it's following the mouse
   }
   const through = (m, x, y) => { const k = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / k, (m[3] * x + m[4] * y + m[5]) / k]; };
-  const onto = { gone: () => { inHand = -1; if (active && app.hasGL()) Table3D.redraw(); }, flat(n) { const s = $('page').style, was = s.transform; s.transform = 'none'; const m = n.getScreenCTM(); s.transform = was; return m; }, map: (x, y) => way ? through(way, x, y) : [x, y] }; // for the pencil
+  const onto = { flat(n) { const s = $('page').style, was = s.transform; s.transform = 'none'; const m = n.getScreenCTM(); s.transform = was; return m; }, map: (x, y) => way ? through(way, x, y) : [x, y] }; // for the pencil
   const flat = () => flat_ ??= onto.flat(sheet.board);
   function dress() { // gives everything on the page its size
-    const p = page(), q = $('page').style; flat_ = null; q.setProperty('--s', S + 'px'); q.setProperty('--k', S / 100); q.width = p.w * S / 100 + 'px'; q.height = p.h * S / 100 + 'px'; sheet.board.style.width = sheet.w * S / 100 + 'px'; sheet.board.style.setProperty('--w', Math.max(3, Math.min(3.1, S * 0.030) / S * 100).toFixed(2));
+    const p = page(), q = $('page').style; flat_ = null; q.setProperty('--s', S + 'px'); q.setProperty('--k', S / 100); q.width = p.w * S / 100 + 'px'; q.height = p.h * S / 100 + 'px'; sheet.board.style.width = sheet.w * S / 100 + 'px'; sheet.board.style.setProperty('--w', (S * 0.024).toFixed(2) + 'px'); // see style.css
   }
   function size_() { // once the view has settled: about as many dots as it takes up on the screen, so that it's sharp
     if (!g || !sheet) return; const p = page(), [a, b] = [[0, 1], [1, 1]].map(v => Table3D.toScreen(corner(...v))), to = Math.max(60, Math.min(230, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / p.w * 10) * 10)); if (to !== S) { S = to; dress(); app.usePaper(); }
@@ -88,7 +90,7 @@ const Dots = app => {
     const board = svg('svg', { id: 'dotBoard', viewBox: `0 0 ${w} ${h}`, tabindex: 0, role: 'application', 'aria-label': 'The sheet. Use the arrow keys to choose a line, and Enter to draw it.' }, svg('defs', {}, ink_('dotInkLead', LEAD), ...g.ids.map((_, t) => ink_('dotInk' + t, ink(t)))), tints, hints, ghost, lines, dots, last);
     g.moves.forEach((e, i) => lines.append(lineOf(e, now.by[i]))); now.owner.forEach((t, b) => { if (t >= 0) { tints.append(tint(b, t)); lines.append(letterIn(b, t)); } });
     const heads = el('div', { className: 'dotHeads' }); sheet = { key: keyOf(), board, hints, tints, ghost, lines, dots, last, heads, w, h }; cursor = null; hover = -1;
-    board.addEventListener('pointermove', e => point(e.pointerType === 'touch' ? -1 : lineAt(e))); board.addEventListener('pointerleave', () => point(-1)); board.addEventListener('click', e => { cursor = null; choose(lineAt(e)); });
+    board.addEventListener('pointermove', e => { point(e.pointerType === 'touch' ? -1 : lineAt(e)); }); board.addEventListener('pointerleave', () => point(-1)); board.addEventListener('click', e => { cursor = null; choose(lineAt(e)); });
     board.addEventListener('keydown', keys); board.addEventListener('blur', () => { cursor = null; point(-1); }); board.addEventListener('focus', () => { if (board.matches(':focus-visible')) board.classList.add('keys'); });
     $('sheet').replaceChildren(heads, board); if (S) { dress(); placeButtons(); }
   }
@@ -101,6 +103,18 @@ const Dots = app => {
       return el('span', { className: 'dotHead' + (!over && t === now.turn ? ' now' : '') + (done && n === most ? ' best' : ''), title: `${nameOf(t)} writes ${letters()[t]}` }, el('span', { className: 'name', textContent: nameOf(t) }), s); }));
     sheet.shown = [...now.scores];
   }
+
+  // ---- the pencil in your hand ---- While you're choosing a line it's yours, and it follows the mouse. Then it's the next player's.
+  const drawn = () => !!g && !!sheet && !calm.matches && set.dotPencil;
+  function rest() { if (app.hasGL()) return Table3D.toScreen(corner(0.80, 0.84)); const r = sheet.board.getBoundingClientRect(); return [r.left + r.width * 0.80, r.top + r.height * 0.80]; } // where it's held if the mouse isn't over the sheet
+  function middle(e) { const [[a, b], [c, d]] = plan().ends(e), p = at(a, b), q = at(c, d), m = flat(); return onto.map((p[0] + q[0]) / 2 * m.a + m.e, (p[1] + q[1]) / 2 * m.d + m.f); }
+  function hold() {
+    if (!active || pending || $('homeDialog').open) return; const mine = drawn() && canPlay(); bare(); if (!drawn() || over) return Hand.drop();
+    Hand.ready(set.dotColours ? ink(now.turn) : '', rest(), mine ? mouse || cursor && middle(lineOn()) || null : null);
+  }
+  const bare = () => $('page').classList.toggle('held', active && drawn() && (!over || pending > 0)); // there's no arrow over the sheet while there's a pencil out, whoever's got it
+  function follow(ev) { mouse = ev.pointerType === 'touch' ? null : [ev.clientX, ev.clientY]; if (mouse && drawn() && canPlay() && !pending) Hand.aim(...mouse); }
+  $('page').addEventListener('pointermove', e => { if (active && sheet) follow(e); }); $('page').addEventListener('pointerleave', () => { if (active) mouse = null; });
 
   // ---- pointing at a line ----
   function lineAt(ev) { // the nearest line to the pointer
@@ -122,7 +136,7 @@ const Dots = app => {
     const P = plan(), move = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key], enter = ev.key === 'Enter' || ev.key === ' '; if (!move && !enter) return; ev.preventDefault();
     if (enter) { if (cursor && !ev.repeat) choose(lineOn()); return; }
     if (!cursor) cursor = [1, 0]; else { let [x, y] = cursor; x += move[0]; if (x < 0 || x > P.C * 2) x = cursor[0]; if (move[1] && y + move[1] >= 0 && y + move[1] <= P.R * 2) { y += move[1]; x = x % 2 ? x - 1 : Math.min(x + 1, P.C * 2 - 1); } cursor = [x, y]; }
-    point(lineOn()); sheet.board.setAttribute('aria-label', `Line ${cursor[1] % 2 ? 'down' : 'across'}, row ${Math.floor(cursor[1] / 2) + 1}, number ${Math.floor(cursor[0] / 2) + 1}, ${now.lines[hover] ? 'already drawn' : 'empty'}`);
+    point(lineOn()); if (drawn() && canPlay() && !pending) { mouse = null; Hand.aim(...middle(lineOn())); } sheet.board.setAttribute('aria-label', `Line ${cursor[1] % 2 ? 'down' : 'across'}, row ${Math.floor(cursor[1] / 2) + 1}, number ${Math.floor(cursor[0] / 2) + 1}, ${now.lines[hover] ? 'already drawn' : 'empty'}`);
   }
   const lineOn = () => { const [x, y] = cursor, P = plan(); return y % 2 ? (P.R + 1) * P.C + (y - 1) / 2 * (P.C + 1) + x / 2 : y / 2 * P.C + (x - 1) / 2; };
 
@@ -140,7 +154,7 @@ const Dots = app => {
     if (here !== run) return; const s = sheet, parts = [lineOf(e, t), ...boxes.map(b => letterIn(b, t))]; s.lines.append(...parts); if (calm.matches || !set.dotPencil) { // it just appears, and the computer's lines stand out for a moment so you can see where they went
       if (!calm.matches) parts.forEach(p => p.classList.add(isCpu(t) && p === parts[0] ? 'fresh' : 'appear')); boxes.forEach(b => s.tints.append(tint(b, t))); Sound.pencilDown(); Sound.pencilMove(0.8); await wait(90); Sound.pencilUp(); if (!calm.matches && (quick || isCpu(t))) await wait(quick ? 150 : 260); return;
     }
-    inHand = t; if (app.hasGL()) Table3D.redraw(); Hand.colour(set.dotColours ? ink(t) : ''); const pace = Math.max(0.34, (pending > 1 ? 0.5 : 0.78) - quick * 0.05); await Hand.write(parts, { pace, stay: pending > 1 || quick > 0 });
+    await Hand.swap(set.dotColours ? ink(t) : ''); if (here !== run) return; const pace = Math.max(0.34, (pending > 1 ? 0.5 : 0.78) - quick * 0.05); parts.forEach(p => p.classList.add('inking')); await Hand.write(parts, { pace }); parts.forEach(p => p.classList.replace('inking', 'dry'));
     for (const b of boxes) { const r = tint(b, t); r.classList.add('appear'); s.tints.append(r); }
   }
 
@@ -150,11 +164,11 @@ const Dots = app => {
   async function finish() {
     const here = run, won = best(now); pending++; refresh(); // the winner's score gets a ring round it
     const rings = [...sheet.heads.children].filter((_, t) => won.includes(t)).map(h => { const s = svg('svg', { class: 'dotRing', viewBox: '0 0 100 100', preserveAspectRatio: 'none' }, svg('path', { d: 'M78 14 C52 -6 12 8 5 44 C0 78 34 99 62 93 C94 86 103 46 84 22 C76 10 60 4 44 7' })); h.append(s); return s; });
-    if (!calm.matches && set.dotPencil) { Hand.colour(''); await Hand.write(rings, { pace: 1.6 }); } pending--; if (here !== run) return;
+    if (!calm.matches && set.dotPencil) { await Hand.swap(won.length === 1 && set.dotColours ? ink(won[0]) : ''); await Hand.write(rings, { pace: 1.6 }); } pending--; if (here !== run) return;
     const r = won.length === 1 ? won[0] : -1, n = now.scores; refresh();
     $('overTitle').textContent = r >= 0 ? `${nameOf(r)} wins` : 'It’s a draw'; $('overNote').textContent = r >= 0 ? `${n[r]} of the ${plan().boxes} boxes ${n[r] === 1 ? 'is' : 'are'} theirs.` : `${won.map(nameOf).join(' and ')} finished with the same number of boxes.`; $('overNote').textContent += Hints.note(data.games.at(-1), player);
     $('overList').replaceChildren(...g.ids.map((_, t) => t).sort((a, b) => n[b] - n[a]).map(t => el('li', {}, mark(ink(t), letters()[t]), el('span', { className: 'name', textContent: nameOf(t) }), el('span', { className: 'flag plainFlag', textContent: `${n[t]} box${n[t] === 1 ? '' : 'es'}` }))));
-    Sound.win(); if (r >= 0 && (!isCpu(r) || g.ids.every((_, t) => isCpu(t)))) confetti(220); $('overDialog').showModal(); refresh();
+    Sound.win(); if (r >= 0) confetti(220, g.ids[r]); $('overDialog').showModal(); refresh();
   }
 
   // ---- the computer's turn ----
@@ -169,7 +183,7 @@ const Dots = app => {
       const t = now.turn, plan_ = DotsRules.ponder(g.size, now.lines, levelOf(player(g.ids[t])), g.ids.length); if (!await pause(g.moves.length && now.by.at(-1) === t ? 160 : 720)) break;
       const got = await plan_; if (!await pause(0) || !got) break; let n = 0; for (const e of got.moves) { if (!here() || now.turn !== t) break; await play(e, got.moves.length > 1 ? Math.min(8, 1 + n++) : 0); if (!await pause(0)) break; }
     }
-    if (thinking === mine) thinking = 0; if (mine === run && !pending) { Hand.leave(); if (active && !over) refresh(); }
+    if (thinking === mine) thinking = 0; if (mine === run && !pending && active && !over) refresh();
   }
 
   // ---- messages and buttons ----
@@ -180,10 +194,10 @@ const Dots = app => {
   const hinted = (td, x) => { td.append(Hints.tag(x, player)); return td; };
   const counter = () => mark(LEAD, ''), disc = hex => mark(hex, '');
   let onSill = null; function refresh() {
-    if (spare() !== onSill) { onSill = spare(); app.showShed(); } // the pencil on the windowsill's another colour now
+    if (spare().join() !== onSill) { onSill = spare().join(); app.showShed(); } // the pencils on the windowsill are other colours now
     if (!active) return; if (!g) { sheet = null; $('sheet').replaceChildren(); } else { if (!sheet || !sheet.board.isConnected || !pending && sheet.key !== keyOf()) lay(); if (!(over && sheet.heads.querySelector('.dotRing'))) heads(over && !pending); showHints(); showGhost(); } if (app.hasGL()) { Table3D.setPaper(paper()); Table3D.redraw(); }
     app.usePaper(); const done = !!g && over && !pending; $('dotAgain').hidden = !!g && !done; $('dotAgain').textContent = g ? 'Play again' : 'Choose players'; app.whereNext('dots', done);
-    $('dotUndo').hidden = !g || over || !set.undoDots || !!g.net || !now.by.some(t => !isCpu(t)); $('dotUndo').disabled = !!pending || !canPlay(); $('dotEnd').hidden = !g || over; clue.show(); $('status').textContent = message(); app.fits();
+    $('dotUndo').hidden = !g || over || !set.undoDots || !!g.net || !now.by.some(t => !isCpu(t)); $('dotUndo').disabled = !!pending || !canPlay(); $('dotEnd').hidden = !g || over; clue.show(); $('status').textContent = message(); app.fits(); hold();
   }
   function message() {
     if (!g) return 'Choose who’s playing to start a game.'; if (over) return pending ? note : 'Game over.';
@@ -192,7 +206,7 @@ const Dots = app => {
   $('dotUndo').onclick = () => { // back to before the last line a person drew
     if (!canPlay() || pending) return; run++; let i = now.by.length - 1; while (i > 0 && isCpu(now.by[i])) i--; g.moves.length = i; now = read(); note = ''; save(); lay(); refresh(); app.layout(); computerTurn();
   };
-  $('dotEnd').onclick = async () => { if (!g || over || !await ask('End this game?', 'It won’t count in the results.', 'End game') || !g || over) return; run++; chain = Promise.resolve(); pending = 0; Hand.leave(); g = data.current = null; save(); refresh(); app.layout(); app.openPlayers(); };
+  $('dotEnd').onclick = async () => { if (!g || over || !await ask('End this game?', 'It won’t count in the results.', 'End game') || !g || over) return; run++; chain = Promise.resolve(); pending = 0; Hand.drop(); g = data.current = null; save(); refresh(); app.layout(); app.openPlayers(); };
   const again = () => { if (!g) app.openPlayers(); else if (over && !pending) start(g.ids, (g.first + 1) % g.ids.length); };
   $('dotAgain').onclick = again;
 
@@ -203,12 +217,12 @@ const Dots = app => {
     if (!calm.matches && set.dotPencil) { // the dots go on first, along one row and back along the next
       const { C } = plan(), all = [...sheet.dots.children], order = all.map((_, i) => i).sort((a, b) => Math.floor(a / (C + 1)) - Math.floor(b / (C + 1)) || (Math.floor(a / (C + 1)) % 2 ? b - a : a - b)).map(i => all[i]);
       pending++; for (const d of order) d.style.visibility = 'hidden'; Hand.colour(''); const m = flat();
-      if (m) await Hand.dab(order.map(d => onto.map(m.a * d.cx.baseVal.value + m.e, m.d * d.cy.baseVal.value + m.f)), Math.min(60, 1900 / order.length), i => { order[i].style.visibility = ''; }, () => here === run); for (const d of order) d.style.visibility = ''; Hand.leave(); if (here !== run) return; pending--;
+      if (m) await Hand.dab(order.map(d => onto.map(m.a * d.cx.baseVal.value + m.e, m.d * d.cy.baseVal.value + m.f)), Math.min(60, 1900 / order.length), i => { order[i].style.visibility = ''; }, () => here === run); for (const d of order) d.style.visibility = ''; if (here !== run) return; pending--;
     }
     refresh(); computerTurn();
   }
-  function show() { active = true; run++; Hand.onto(onto); note = ''; if (g && !over) now = read(); sheet = null; refresh(); computerTurn(); }
-  function hide() { active = false; run++; hover = -1; cursor = null; sheet = null; Hand.onto(null); const q = $('page').style; q.transform = q.width = q.height = ''; q.removeProperty('--k'); }
+  function show() { active = true; run++; mouse = null; Hand.onto(onto); note = ''; if (g && !over) now = read(); sheet = null; refresh(); computerTurn(); }
+  function hide() { active = false; run++; hover = -1; cursor = mouse = null; going = false; sheet = null; Hand.onto(null); $('page').classList.remove('held'); const q = $('page').style; q.transform = q.width = q.height = ''; q.removeProperty('--k'); }
   function forget(id, kept) { // a player has been removed, or a friend has left and the results are kept
     const { [id]: gone, ...rest } = set.dotPencils; set.dotPencils = rest;
     erase(data, id, kept);
@@ -242,10 +256,10 @@ const Dots = app => {
   }
   const state = () => inPlay() ? `Carry on: ${g.ids.map(id => player(id).name).join(' and ')}, ${now.owner.filter(t => t >= 0).length} of ${plan().boxes} boxes done`.replace(/ and (?=.* and )/g, ', ') : '2 to 4 players, 3 sizes';
 
-  // The sheet and everyone's pencils, lying on the table for when you're looking at it from the rest of the shed. table3d.js draws them. While you play, there are only the pencils nobody's using.
+  // The sheet and everyone's pencils, lying on the table for when you're looking at it from the rest of the shed. table3d.js draws them. While you play, everyone's holding their own.
   const shapes = {}, sheetOf = (key, W, H) => shapes[key] ??= (() => { const m = Solid.shape(); Solid.slab(m, 24, W / 2, H / 2, 0, 0.025, 0.02, 0.004, 0.004); return m; })(), PALE = () => ({ id: 20, rgb: [0.88, 0.82, 0.66] });
   // A pencil just like the one that draws the lines (see index.html), lying with its point away from us: the same length and thickness, with six sides, a metal band and a rubber.
-  const LONG = 4.1, ONE = LONG / 307, FLAT = 10 * ONE, OUT = FLAT / Math.cos(Math.PI / 6), YELLOW = '#f2ae08';
+  const LONG = 4.1 * BIG, ONE = LONG / 307, FLAT = 10 * ONE, OUT = FLAT / Math.cos(Math.PI / 6), YELLOW = '#f2ae08';
   const pencil_ = () => shapes.pencil ??= (() => {
     const m = Solid.shape(), at = v => v * ONE - LONG / 2, tube = (rings, sides, soft) => { for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < sides; j++) { const [[z0, r0], [z1, r1]] = [rings[i], rings[i + 1]], A = [j, j + 1].map(k => (k + 0.5) / sides * Math.PI * 2), lean = (r0 - r1) / Math.hypot(z1 - z0, r1 - r0), up = Math.sqrt(1 - lean * lean), mid = (A[0] + A[1]) / 2, p = (a, z, r) => { const n = soft ? a : mid; return [Math.sin(a) * r, Math.cos(a) * r, z, Math.sin(n) * up, Math.cos(n) * up, lean]; }; Solid.face(m, 24, p(A[0], z0, r0), p(A[0], z1, r1), p(A[1], z1, r1), p(A[1], z0, r0)); } };
     tube([[at(0), 0.004], [at(44), OUT]], 6); tube([[at(44), OUT], [at(262), OUT]], 6); tube([[at(262), 10.5 * ONE], [at(284), 10.5 * ONE], [at(284), 9.6 * ONE], [at(301), 9.6 * ONE], [at(305), 7.5 * ONE], [at(307), 0.002]], 18, true); return m;
@@ -256,9 +270,11 @@ const Dots = app => {
     x.fillStyle = '#e0b981'; for (const s of [-1, 0, 1]) { x.beginPath(); x.ellipse(s * 6.7, 43, 3.4, 6, 0, 0, 7); x.fill(); } part(hex || '#33343a', 0, 13); // where it's been sharpened, the paint comes down in points between its sides
     part('#b9c0c2', 262, 284); x.fillStyle = '#6d787c'; for (const v of [266, 271, 276, 281]) x.fillRect(-11, v, 22, 1.3); part('#e8868b', 284, 308);
   } }) }), lead = t => set.dotColours ? PENCILS[held(g.ids)[t]] : '';
-  // The one on the windowsill is yours: the colour you're drawing in, or picked last.
-  const spare = () => { if (!set.dotColours) return ''; const ids = g ? g.ids : data.lineup.length ? data.lineup : app.store.players.slice(0, 1).map(p => p.id), t = Math.max(0, ids.findIndex(id => !levelOf(player(id)))); return ids.length ? PENCILS[held(ids)[t]] : ''; };
-  const blank = () => { const { hx, hz, z } = paper(); return [{ p: [0, TABLE_Y, z], q: [0, 0, 0, 1], shape: sheetOf('blank', hx * 2 - 0.4, hz * 2 - 0.3), of: PALE, print: () => ({ key: 'dots blank', w: 16, h: 16, draw: x => { x.fillStyle = '#f7f1de'; x.fillRect(0, 0, 16, 16); }, box: [0.2 - hx, 0.15 - hz, hx * 2 - 0.4, hz * 2 - 0.3], top: 0.02 }), seed: 3, over: true }, { p: [hx + 0.55, TABLE_Y + FLAT, 0.9], q: Q.axis(0, 1, 0, 0.16), shape: pencil_(), ...painted(spare()), seed: 3 }]; }; // with nothing on it yet
+  // The four on the windowsill are the ones you're drawing with, or picked last, and then whatever's left over.
+  const spare = () => { if (!set.dotColours) return ['', '', '', '']; const ids = g ? g.ids : data.lineup.length ? data.lineup : app.store.players.slice(0, 1).map(p => p.id); return [...new Set([...(ids.length ? held(ids) : []), ...FIRST, ...Object.keys(PENCILS)])].slice(0, 4).map(k => PENCILS[k]); }, lying = (i, half, far = 0) => { const s = i % 2 ? -1 : 1; return { p: [s * (half + 0.75 + (i > 1 ? 0.65 : 0)), TABLE_Y + FLAT + far * 3, 0.9 + i * 0.35 + far * 9], q: Q.axis(0, 1, 0, 0.16 * s + (i > 1 ? 0.12 : 0)), shape: pencil_(), seed: i + 3 }; }; // lying: beside the paper, which is `half` as wide as that
+  const blank = () => { const { hx, hz, z } = paper(); return [{ p: [0, TABLE_Y, z], q: [0, 0, 0, 1], shape: sheetOf('blank', hx * 2 - 0.4, hz * 2 - 0.3), of: PALE, print: () => ({ key: 'dots blank', w: 16, h: 16, draw: x => { x.fillStyle = '#f7f1de'; x.fillRect(0, 0, 16, 16); }, box: [0.2 - hx, 0.15 - hz, hx * 2 - 0.4, hz * 2 - 0.3], top: 0.02 }), seed: 3, over: true }, ...(set.dotColours ? spare().slice(0, Math.max(2, data.lineup.length)) : ['']).map((c, i) => ({ ...lying(i, hx - 0.2), ...painted(c) }))]; }; // with nothing on it yet
+  let moved = -1e9, going = false; // when the pencils were last picked up or put down, and which
+  const setDown = () => { moved = performance.now(); going = false; Hand.drop(); }, pickUp = () => { moved = performance.now(); going = true; };
   function onTable(all) {
     if (!g) return blank(); const P = plan(), { w, h, k, W, H, z, turn } = page(), moves = [...g.moves], { by, owner, scores, turn: whose } = read(), inks = g.ids.map((_, t) => ink(t)), names = letters(), called = g.ids.map((_, t) => nameOf(t));
     const draw = x => {
@@ -268,15 +284,15 @@ const Dots = app => {
       owner.forEach((t, b) => { if (t < 0) return; const X = EDGE + b % P.C * 100, Y = EDGE + Math.floor(b / P.C) * 100, s = names[t].length > 1 ? 0.40 : 0.54; x.fillStyle = x.strokeStyle = inks[t]; x.globalAlpha = 0.16; x.fillRect(X + 4, Y + 4, 92, 92); x.globalAlpha = 1; [...names[t]].forEach((c, i) => { x.save(); x.translate(X + 50 + (i * 62 - names[t].length * 31) * s, Y + 50 - 50 * s); x.scale(s, s); x.lineWidth = 11; for (const d of Hand.strokes(c)) x.stroke(new Path2D(d)); x.restore(); }); });
       moves.forEach((e, i) => { const [[a, b], [c, d]] = P.ends(e); x.strokeStyle = inks[by[i]]; x.beginPath(); x.moveTo(...at(a, b)); x.lineTo(...at(c, d)); x.stroke(); }); x.fillStyle = LEAD; for (let y = 0; y <= P.R; y++) for (let X = 0; X <= P.C; X++) { x.beginPath(); x.arc(...at(X, y), 7, 0, 7); x.fill(); }
     };
-    const paper = sheetOf(g.size, W, H), pencil = pencil_();
+    const paper = sheetOf(g.size, W, H), t = Math.min(1, (performance.now() - moved) / 520), far = (going ? t : 1 - t) ** 2; // far: how much of the way to your hand
     const mine = set.dotColours ? inks.map((_, i) => [lead(i), i]) : [['', 0]];
     return [...(all ? [{ p: [0, TABLE_Y, z], q: Q.axis(0, 1, 0, turn), shape: paper, of: PALE, print: () => ({ key: 'dots' + g.sheet + moves.length + inks.join('') + names.join() + called.join(), w: w * 2, h: h * 2, draw, box: [-W / 2, -H / 2, W, H], top: 0.02 }), seed: 3, over: true }] : []),
-      ...mine.filter(([, i]) => all || over && !pending || set.dotColours && i !== whose && i !== inHand).map(([c, i]) => { const s = i % 2 ? -1 : 1; return { p: [s * (W / 2 + 0.75 + (i > 1 ? 0.65 : 0)), TABLE_Y + FLAT, 0.9 + i * 0.35], q: Q.axis(0, 1, 0, 0.16 * s + (i > 1 ? 0.12 : 0)), shape: pencil, ...painted(c), seed: i + 3 }; })];
+      ...((all ? !(going && t === 1 && !over) : over && !pending) ? mine.map(([c, i]) => ({ ...lying(i, W / 2, far), ...painted(c) })) : [])];
   }
 
   // What comes down when somebody wins: see bits.js.
   const bits = () => { const list = g ? held(g.ids).map(k => PENCILS[k]) : ['#c22a24', '#2257b5']; return [...list, ...list].map(c => Bits.pencil(c)).concat(list.map((c, t) => [Bits.block({ w: 0.7, h: 0.7, d: 0.02, colour: '#f7f2e4', front: (x, w) => { x.strokeStyle = c; x.lineWidth = 0.05; x.strokeRect(0.09, 0.09, w - 0.18, w - 0.18); x.fillStyle = c; x.font = '700 0.42px "Segoe Print", "Comic Sans MS", cursive'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((g ? player(g.ids[t]).name : 'W')[0].toUpperCase(), w / 2, w * 0.54); }, back: null })])); };
 
-  return { bits, name: 'Dots and Boxes', proper: true, seats: 4, noun: 'pencils', parts: [], rim: 'table', rules: 'dotRules', choices, about, data, start, again, show, hide, refresh, placeButtons, settle: size_, get pencil() { return spare(); }, forget, summary, results, inPlay, state, counter, disc, fit, onTable, sits: () => { const { hx, z } = paper(); return { foot: [0, TABLE_Y, z], half: hx - 0.2 }; }, pencils: then => pencils(g ? g.ids : data.lineup, 'stylePencil-', then),
+  return { bits, name: 'Dots and Boxes', proper: true, seats: 4, noun: 'pencils', parts: [], rim: 'table', rules: 'dotRules', choices, about, data, start, again, show, hide, refresh, placeButtons, arrive: refresh, setDown, pickUp, settle: size_, get spare() { return spare(); }, forget, summary, results, inPlay, state, counter, disc, fit, onTable, sits: () => { const { hx, z } = paper(); return { foot: [0, TABLE_Y, z], half: hx - 0.2 }; }, pencils: then => pencils(g ? g.ids : data.lineup, 'stylePencil-', then),
     get game() { return g; }, get over() { return over; }, get busy() { return pending > 0; }, get views() { return []; }, get now() { return now; }, choose, play };
 };

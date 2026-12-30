@@ -4,7 +4,7 @@ Games.add('dominoes', {
   make: app => Dominoes(app),
   table: [0, 'board', 'frame'],
   above: true,
-  facts: ['2–4', '6+', '20'], lid: '<i>Dominoes</i>', cover: c => Table3D.dominoPortrait(c),
+  facts: ['2–4', '6+', '20'], box: [0.85, 0.75], lid: '<i>Dominoes</i>', cover: c => Table3D.dominoPortrait(c),
   parts: ['bones', 'spots', 'table', 'tablewood'], styles: { bones: 'Dominoes', spots: 'Spots' },
   hint: 'dominoClue',
   undo: ['undoDomino', 'Lets you take back what you did last, and anything the computer did after it. It puts back dominoes you’ve picked up, too.'],

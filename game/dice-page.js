@@ -1,7 +1,7 @@
 // Five Dice: everything about it that isn't its rules or how it's played. games.js says what each of these is.
 Games.add('fivedive', {
   title: 'Five Dice', files: ['rules.js', 'stats.js'],
-  facts: ['1–6', '8+', '30'], cover: (c, ivory) => Table3D.portrait(c, [ivory, ivory, ivory, ivory, ivory]),
+  facts: ['1–6', '8+', '30'], box: [0.88, 0.7], cover: (c, ivory) => Table3D.portrait(c, [ivory, ivory, ivory, ivory, ivory]),
   parts: ['felt', 'table', 'tablewood', 'tray'], styles: { felt: 'Felt' },
   hint: 'diceClue',
   undo: ['undo', 'Lets a player take back the box they just filled in, until the next roll.'],

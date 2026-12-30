@@ -58,9 +58,17 @@ Pacific/Auckland -39 175|Pacific/Fiji -18 178|Pacific/Guam 13 145`;
   }
   // The same for tonight, as it is at nine o'clock, so that it only changes once a day, at noon, when there's no moon to be seen.
   function moon(now = api.now()) { const t = new Date(+now - 12 * 3600000); return Math.round(round(+new Date(t.getFullYear(), t.getMonth(), t.getDate(), 21))) % 360; }
-  // A few days of the year are different in the shed: see shed.js.
-  function special(now = api.now()) { const m = now.getMonth() + 1, d = now.getDate(); return m === 12 ? 'christmas' : m === 11 && d === 5 ? 'bonfire' : m === 10 && d === 31 ? 'halloween' : m === 4 && d === 23 ? 'george' : m === 2 && d === 14 ? 'valentine' : ''; }
+  // A few days of the year are different in the shed, or outside it: see shed.js, village.js and life.js. Christmas lasts until the morning after New Year's Eve, so that nothing's put away on the stroke of midnight,
+  // the horse comes down off the hill for the whole of midsummer's night, and April fools are over at noon.
+  function special(now = api.now()) {
+    const m = now.getMonth() + 1, d = now.getDate(), h = now.getHours(), is = (a, b) => m === a && d === b;
+    return m === 12 || is(1, 1) && h < 6 ? 'christmas' : is(11, 5) ? 'bonfire' : is(10, 31) ? 'halloween' : is(4, 23) ? 'george' : is(2, 14) ? 'valentine' : is(4, 1) && h < 12 ? 'fool' : is(...easter(now.getFullYear())) ? 'easter' : is(5, 1) ? 'may' : is(6, 24) && h >= 12 || is(6, 25) && h < 6 ? 'midsummer' : m === 8 && d >= 17 && d <= 19 ? 'fete' : '';
+  }
+  function easter(y) { // the month and the day: the first Sunday after the first full moon of spring, worked out the way the Church does it
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114; return [Math.floor(n / 31), n % 31 + 1];
+  }
+  const newYear = (now = api.now()) => (now - new Date(now.getMonth() ? now.getFullYear() + 1 : now.getFullYear(), 0, 1)) / 1000; // how many seconds it is since midnight on New Year's Eve, or until then if it's less than nothing
   // Everything that depends on the date or the time asks now(), and light() says how dark to make it for the Lighting setting.
-  const api = { now: () => new Date(), light: how => how === 'auto' ? evening() : how === 'on' ? 1 : 0, evening, tonight, height, place, special, moon };
+  const api = { now: () => new Date(), light: how => how === 'auto' ? evening() : how === 'on' ? 1 : 0, evening, tonight, height, place, special, easter, newYear, moon };
   return api;
 })();

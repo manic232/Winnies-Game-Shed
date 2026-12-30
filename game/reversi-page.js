@@ -4,7 +4,7 @@ Games.add('reversi', {
   make: app => Reversi(app),
   table: [2, 'mat', 'edge'],
   above: true,
-  facts: ['2', '7+', '20'], lid: '<i>Reversi</i>', cover: c => Table3D.discPortrait(c),
+  facts: ['2', '7+', '20'], box: [1.1, 0.83], lid: '<i>Reversi</i>', cover: c => Table3D.discPortrait(c),
   parts: ['mat', 'edge', 'darkside', 'lightside', 'table', 'tablewood'], styles: { mat: 'Board', edge: 'Board frame', darkside: 'Dark side of the discs', lightside: 'Light side of the discs' },
   hint: 'reversiClue',
   undo: ['undoDisc', 'Lets a player take back their last move, and the computer’s reply to it.'],

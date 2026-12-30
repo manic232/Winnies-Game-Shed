@@ -115,7 +115,7 @@ const Gammon = app => {
     const here = run; note = said = ''; sel = -1; refresh(); if (!over) { busy = false; Sound.place(); refresh(); computerTurn(); return; } busy = true; refresh(); await wait(600); if (here !== run) return; busy = false; const w = resigned ? other(resigned.s) : g.out.s;
     $('overTitle').textContent = g.to > 1 ? `${nameOf(w)} wins the match` : `${nameOf(w)} wins`; $('overNote').textContent = resigned ? `${nameOf(resigned.s)} resigned.` : howItWent(); $('overNote').textContent += Hints.note(data.games.at(-1), player);
     $('overList').replaceChildren(...[w, other(w)].map(s => el('li', {}, counter(s ? -1 : 1), el('span', { className: 'name', textContent: nameOf(s) }), el('span', { className: 'flag plainFlag', textContent: g.to > 1 ? plural(g.score[s], 'point') : `${list(s)[0]} off` }))));
-    Sound.win(); if (!isCpu(w) || isCpu(other(w))) confetti(220); $('overDialog').showModal(); refresh();
+    Sound.win(); confetti(220, g.ids[w]); $('overDialog').showModal(); refresh();
   }
   async function next() { // the next game of the match
     if (busy || !g || over || g.phase !== 'end') return; Online.did(g, g.net && host(), ['next']); const ahead = Math.max(...g.score) === g.to - 1; g.crawford = !g.crawford && ahead ? 1 : g.crawford ? 2 : 0; g.round++; await setUp();

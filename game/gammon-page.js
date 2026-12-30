@@ -4,7 +4,7 @@ Games.add('gammon', {
   make: app => Gammon(app),
   table: [0, 'gamfield', 'gamrail'],
   above: true,
-  facts: ['2', '8+', '20'], cover: (c, ivory) => Table3D.gammonPortrait(c, ivory),
+  facts: ['2', '8+', '20'], box: [1.05, 0.83], cover: (c, ivory) => Table3D.gammonPortrait(c, ivory),
   parts: ['gamfield', 'gampoints', 'gamrail', 'gamfirst', 'gamsecond', 'table', 'tablewood'], styles: { gamfield: 'Playing surface', gampoints: 'Points', gamrail: 'Board frame', gamfirst: 'First checkers', gamsecond: 'Second checkers' },
   hint: 'gammonClue',
   undo: ['undoGam', 'Lets you go back to your last turn after you’ve pressed Done, with the same dice, and takes back whatever the computer did in reply.'],
